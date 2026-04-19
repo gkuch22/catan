@@ -701,6 +701,20 @@
   }
 }
 
+.connection-status {
+  font-size: 12px;
+  font-weight: 500;
+  margin: -24px 0 16px;
+
+  &.connected {
+    color: #22c55e;
+  }
+
+  &.disconnected {
+    color: var(--text);
+  }
+}
+
 .reset-btn {
   padding: 10px 20px;
   background: var(--accent-bg);

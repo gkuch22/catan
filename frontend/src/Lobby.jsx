@@ -1,99 +1,76 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { Client } from '@stomp/stompjs'
+import SockJS from 'sockjs-client/dist/sockjs'
 import './App.css'
 
 function Lobby() {
   const [playerName, setPlayerName] = useState('')
   const [players, setPlayers] = useState([])
   const [currentPlayer, setCurrentPlayer] = useState(null)
-  const [ws, setWs] = useState(null)
+  const [connected, setConnected] = useState(false)
+  const stompClient = useRef(null)
 
-  // Initialize WebSocket connection
+  // Initialize STOMP connection on mount, disconnect on unmount
   useEffect(() => {
-    // TODO: Setup WebSocket connection to Spring server
-    // const websocket = new WebSocket('ws://localhost:8080/ws/lobby')
-    // 
-    // websocket.onopen = () => {
-    //   console.log('WebSocket connected')
-    // }
-    // 
-    // websocket.onmessage = (event) => {
-    //   const data = JSON.parse(event.data)
-    //   // Handle incoming messages from server
-    //   // Update players list, ready status, etc.
-    //   console.log('Message from server:', data)
-    // }
-    // 
-    // websocket.onerror = (error) => {
-    //   console.error('WebSocket error:', error)
-    // }
-    // 
-    // websocket.onclose = () => {
-    //   console.log('WebSocket disconnected')
-    // }
-    // 
-    // setWs(websocket)
-    // 
-    // return () => {
-    //   if (websocket.readyState === WebSocket.OPEN) {
-    //     websocket.close()
-    //   }
-    // }
+    const client = new Client({
+      webSocketFactory: () => new SockJS('/ws'),
+      reconnectDelay: 5000,
+      onConnect: () => {
+        setConnected(true)
+        // Receive all lobby broadcasts from server
+        client.subscribe('/topic/lobby', (message) => {
+          const event = JSON.parse(message.body)
+          if (event.type === 'PLAYER_LIST' || event.type === 'GAME_STARTED') {
+            setPlayers(event.players)
+          }
+        })
+      },
+      onDisconnect: () => setConnected(false),
+      onStompError: (frame) => console.error('STOMP error:', frame),
+    })
+
+    client.activate()
+    stompClient.current = client
+
+    return () => client.deactivate()
   }, [])
+
+
+  useEffect(() => {
+    // Notify server that lobby is opened (to trigger initial player list broadcast)
+    if (connected) {
+      publish('/app/lobby.opened', {})
+    }
+  }, [connected])
+
+  const publish = (destination, body) => {
+    if (stompClient.current?.connected) {
+      stompClient.current.publish({ destination, body: JSON.stringify(body) })
+    }
+  }
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (playerName.trim()) {
-      const newPlayer = {
-        id: Date.now(),
-        name: playerName,
-        ready: false
-      }
-      setPlayers([...players, newPlayer])
-      setCurrentPlayer(newPlayer.id)
+      const playerId = String(Date.now())
+      setCurrentPlayer(playerId)
       setPlayerName('')
-      
-      // TODO: Send player join message to Spring server via WebSocket
-      // if (ws && ws.readyState === WebSocket.OPEN) {
-      //   ws.send(JSON.stringify({
-      //     type: 'PLAYER_JOINED',
-      //     playerName: playerName,
-      //     playerId: newPlayer.id
-      //   }))
-      // }
-      
-      console.log('Player joined:', playerName)
+      publish('/app/lobby.join', { playerId, playerName: playerName.trim() })
     }
   }
 
   const toggleReady = (playerId) => {
-    setPlayers(players.map(player =>
-      player.id === playerId ? { ...player, ready: !player.ready } : player
-    ))
-
-    // TODO: Send ready status update to Spring server
-    // if (ws && ws.readyState === WebSocket.OPEN) {
-    //   const player = players.find(p => p.id === playerId)
-    //   ws.send(JSON.stringify({
-    //     type: 'PLAYER_READY_CHANGED',
-    //     playerId: playerId,
-    //     ready: !player.ready
-    //   }))
-    // }
+    const player = players.find(p => p.id === playerId)
+    if (player) {
+      publish('/app/lobby.ready', { playerId, ready: !player.ready })
+    }
   }
 
   const removePlayer = (playerId) => {
-    setPlayers(players.filter(player => player.id !== playerId))
+    publish('/app/lobby.leave', { playerId })
     if (currentPlayer === playerId) {
       setCurrentPlayer(null)
     }
-
-    // TODO: Send player leave message to Spring server
-    // if (ws && ws.readyState === WebSocket.OPEN) {
-    //   ws.send(JSON.stringify({
-    //     type: 'PLAYER_LEFT',
-    //     playerId: playerId
-    //   }))
-    // }
   }
 
   return (
@@ -103,6 +80,9 @@ function Lobby() {
         <div className="lobby-card">
           <h1>🎲 Catan</h1>
           <p className="subtitle">Join the Game</p>
+          <p className={`connection-status ${connected ? 'connected' : 'disconnected'}`}>
+            {connected ? '● Connected' : '● Connecting…'}
+          </p>
           
           {currentPlayer === null ? (
             <form onSubmit={handleSubmit} className="login-form">
@@ -176,14 +156,7 @@ function Lobby() {
             <button 
               className="start-btn"
               onClick={() => {
-                // TODO: Send start game message to Spring server
-                // if (ws && ws.readyState === WebSocket.OPEN) {
-                //   ws.send(JSON.stringify({
-                //     type: 'START_GAME',
-                //     playerIds: players.map(p => p.id)
-                //   }))
-                // }
-                console.log('Game starting with players:', players)
+                publish('/app/lobby.start', { playerIds: players.map(p => p.id) })
               }}
             >
               Start Game
