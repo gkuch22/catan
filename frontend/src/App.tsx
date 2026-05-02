@@ -7,6 +7,7 @@ function App() {
   return (
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<>hello</>} />
           <Route path="/game" element={<Game />} />
         </Routes>
       </BrowserRouter>
