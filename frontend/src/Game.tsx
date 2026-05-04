@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import type { Board } from './types/board';
-import woodHex from './assets/tree-hex-ready.png';
+import type {Board, Resource} from './types/board';
+import woodHex from './assets/tree-hex.png';
+import stoneHex from './assets/stone-hex.png';
+import brickHex from './assets/brick-hex.png';
+import wheatHex from './assets/wheat-hex.png';
+import sheepHex from './assets/sheep-hex.png';
+import desertHex from './assets/desert-hex.png';
 
 const PNG_ASPECT = 219 / 262;
 
@@ -91,6 +96,15 @@ function useBoard(): Board | null {
   return board;
 }
 
+const resourceToImage = new Map<Resource, string>([
+    ["WOOD", woodHex],
+    ["STONE", stoneHex],
+    ["BRICK", brickHex],
+    ["WHEAT", wheatHex],
+    ["SHEEP", sheepHex],
+    ["DESERT", desertHex]
+]);
+
 export default function Game() {
   const board = useBoard();
   const R = useViewportR();
@@ -112,12 +126,13 @@ export default function Game() {
           <g transform={`translate(${TX}, ${TY})`}>
 
             {hexMatrix.flatMap((hexRow, row) =>
-                hexRow.map((_, col) => {
+                hexRow.map((hex, col) => {
                   const { cx, cy } = getHexPixelCenter(HEX_DX, HEX_DY, hexRow.length, row, col);
+                  const image = resourceToImage.get(hex.resource);
                   return (
                       <image
                           key={`hex-${row}-${col}`}
-                          href={woodHex}
+                          href={image}
                           x={cx - HEX_W / 2}
                           y={cy - HEX_H / 2}
                           width={HEX_W}
