@@ -1,4 +1,10 @@
 
+import './App.css'
+
 export default function Game() {
-  return <h1>Game</h1>;
+  return (
+    <main className="game-page">
+      <h1 className="game-title">Game</h1>
+    </main>
+  )
 }
