@@ -4,9 +4,9 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
-*Dockerfile*
-docker-compose.yml
-*.dockerignore
+# *Dockerfile*
+# docker-compose.yml
+# *.dockerignore
 
 ### STS ###
 .apt_generated
