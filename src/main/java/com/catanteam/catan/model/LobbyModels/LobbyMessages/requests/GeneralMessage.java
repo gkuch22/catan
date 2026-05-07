@@ -4,6 +4,6 @@ import lombok.NoArgsConstructor;
 
 @Data
 @NoArgsConstructor
-public class LeaveRequest {
+public class GeneralMessage {
     private String playerId;
 }

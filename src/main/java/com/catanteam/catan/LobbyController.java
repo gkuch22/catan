@@ -2,15 +2,15 @@ package com.catanteam.catan;
 
 import com.catanteam.catan.model.LobbyModels.LobbyState;
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.JoinMessage;
-import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.LeaveRequest;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.AbstractResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.JoinResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.PageOpenResponse;
-import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.OpenPageMessage;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.LeaveResponse;
-import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.ReadyRequest;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.ReadyResponse;
-
+import com.catanteam.catan.model.LobbyModels.LobbyEventType;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.GameStartedResponse;
 
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
@@ -47,7 +47,7 @@ public class LobbyController {
     // send only to the player who opened the page
     @MessageMapping("/lobby.opened")
     @SendToUser("/queue/lobby")
-    public PageOpenResponse opened(OpenPageMessage message) {
+    public PageOpenResponse opened(GeneralMessage message) {
         System.out.println("Received lobby opened event from player: " + message.getPlayerId());
         PlayerLobbyState player = lobbyState.getPlayerById(message.getPlayerId());
         PlayerLobbyState[] players = lobbyState.getPlayers();
@@ -56,7 +56,7 @@ public class LobbyController {
 
     @MessageMapping("/lobby.ready")
     @SendTo("/topic/lobby")
-    public ReadyResponse ready(ReadyRequest message) {
+    public ReadyResponse ready(GeneralMessage message) {
         PlayerLobbyState player = lobbyState.getPlayerById(message.getPlayerId());
         if (player != null) {
             player.setReady(!player.isReady());
@@ -66,7 +66,7 @@ public class LobbyController {
 
     @MessageMapping("/lobby.leave")
     @SendTo("/topic/lobby")
-    public LeaveResponse leave(LeaveRequest message) {
+    public LeaveResponse leave(GeneralMessage message) {
         System.out.println("Received leave request from player: " + message.getPlayerId());
         boolean removed = lobbyState.removePlayerById(message.getPlayerId());
         if (removed) {
@@ -75,14 +75,20 @@ public class LobbyController {
             return new LeaveResponse("error");
         }
     }
-    // @MessageMapping("/lobby.start")
-    // @SendTo("/topic/lobby")
-    // public LobbyEvent start(LobbyMessage message) {
-    //     gameStarted = true;
-    //     return new LobbyEvent(LobbyEventType.GAME_STARTED, playerList());
-    // }
+    @MessageMapping("/lobby.start")
+    @SendTo("/topic/lobby")
+    public GameStartedResponse start(GeneralMessage message) {
+        if (lobbyState.isGameStarted()) {
+            // Do not send message if game already started
+            return null;
+        }
 
-    // private List<Player> playerList() {
-    //     return new ArrayList<>(players.values());
-    // }
+        // check if message.playerId is the real player
+        PlayerLobbyState player = lobbyState.getPlayerById(message.getPlayerId());
+        if (player == null) {
+            return new GameStartedResponse("error");
+        }
+        lobbyState.setGameStarted(true);
+        return new GameStartedResponse("ok", lobbyState.getCurrentPlayerIds());
+    }
 }

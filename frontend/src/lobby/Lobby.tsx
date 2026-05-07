@@ -4,14 +4,12 @@ import './Lobby.css'
 import { EventOrganizer } from './LobbyEventOrginizer.ts'
 import * as LobbyConfig from './LobbyConfig.ts'
 import type { JoinResponse } from './LobbyMessages/Responses/JoinResponse.ts'
-import type { AbstractRequest } from './LobbyMessages/Requests/AbstractRequest.ts'
+import { AbstractRequest } from './LobbyMessages/Requests/AbstractRequest.ts'
 import { JoinRequest } from './LobbyMessages/Requests/JoinRequest.ts'
 import type { PageOpenResponse } from './LobbyMessages/Responses/PageOpenResponse.ts'
-import { OpenPageRequest } from './LobbyMessages/Requests/OpenPageRequest.ts'
-import { LeaveRequest } from './LobbyMessages/Requests/LeaveRequest.ts'
 import type { LeaveResponse } from './LobbyMessages/Responses/LeaveResponse.ts'
-import { ReadyRequest } from './LobbyMessages/Requests/ReadyRequest.ts'
 import type { ReadyResponse } from './LobbyMessages/Responses/ReadyResponse.ts'
+import type { GameStartedResponse } from './LobbyMessages/Responses/GameStarteResponse.ts'
 
 
 function Lobby() {
@@ -79,7 +77,15 @@ function Lobby() {
             )
           )
         }
-      }
+      },
+      [LobbyEventType.START]: (event: GameStartedResponse) => {
+        console.log('Received GAME_STARTED event:', event.status, event.type)
+        if (event.status === 'ok' && event.playerIds.includes(currentPlayerIdRef.current ?? '')) {
+          window.location.href = '/game'
+        } else if (event.status === 'error') {
+          setStatusMessage('Only the player can start a game')
+        }
+      },
     }),
   )
 
@@ -132,7 +138,7 @@ function Lobby() {
       return
     }
 
-    publish(LobbyConfig.LOBBY_READY_URL, new ReadyRequest(playerId))
+    publish(LobbyConfig.LOBBY_READY_URL, new AbstractRequest(playerId))
   }
 
   const handleLeave = () => {
@@ -140,14 +146,17 @@ function Lobby() {
       return
     }
     localStorage.removeItem('playerId')
-    publish(LobbyConfig.LOBBY_LEAVE_URL, new LeaveRequest(currentPlayer.id))
+    publish(LobbyConfig.LOBBY_LEAVE_URL, new AbstractRequest(currentPlayer.id))
   }
 
   const handleStart = () => {
-    publish(LobbyConfig.LOBBY_START_URL, { playerIds: players.map((player) => player.id) })
+    if (!currentPlayer) {
+      return
+    }
+    publish(LobbyConfig.LOBBY_START_URL, new AbstractRequest(currentPlayer.id))
   }
 
-  const canStart = players.length >= 2 && players.every((player) => player.ready)
+  const canStart = useMemo(() => players.length >= 1 && players.every((player) => player.ready), [players])
 
   return (
     <div className="lobby-shell">

@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class LobbyState {
     private Map<String, PlayerLobbyState> players = new ConcurrentHashMap<>();
-    // private boolean gameStarted = false;
+    private boolean gameStarted = false;
 
     public PlayerLobbyState addPlayer(String playerId, String playerName) throws IllegalArgumentException {
         boolean playerExist = players.values().stream().anyMatch(p -> p.getName().toLowerCase().equals(playerName.toLowerCase()));
@@ -31,6 +31,18 @@ public class LobbyState {
 
     public boolean removePlayerById(String playerId) {
         return players.remove(playerId) != null;
+    }
+
+    public boolean isGameStarted() {
+        return gameStarted;
+    }
+
+    public void setGameStarted(boolean gameStarted) {
+        this.gameStarted = gameStarted;
+    }
+
+    public String[] getCurrentPlayerIds() {
+        return players.keySet().toArray(new String[0]);
     }
 
 }

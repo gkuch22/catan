@@ -2,15 +2,14 @@ import { Client, type IMessage } from '@stomp/stompjs'
 import SockJS from 'sockjs-client'
 import * as LobbyConfig from './LobbyConfig'
 import type { AbstractResponse } from './LobbyMessages/Responses/AbstractResponse'
-import type { AbstractRequest } from './LobbyMessages/Requests/AbstractRequest'
-import { OpenPageRequest } from './LobbyMessages/Requests/OpenPageRequest'
+import { AbstractRequest } from './LobbyMessages/Requests/AbstractRequest'
 
 export const LobbyEventType = {
   PAGE_OPENED: 'PAGE_OPENED',
   JOIN: 'JOIN',
   READY: 'READY',
   LEAVE: 'LEAVE',
-  GAME_STARTED: 'GAME_STARTED',
+  START: 'START',
 } as const
 
 export type LobbyEventType =
@@ -77,7 +76,7 @@ export class LobbySocket{
 
         const playerId: string = localStorage.getItem('playerId') ?? '';
         // send page open event to get current lobby state
-        client.publish({ destination: LobbyConfig.LOBBY_OPENED_URL, body: JSON.stringify(new OpenPageRequest(playerId)) })
+        client.publish({ destination: LobbyConfig.LOBBY_OPENED_URL, body: JSON.stringify(new AbstractRequest(playerId)) })
       },
       onDisconnect: () => {
         options.onDisconnected()
