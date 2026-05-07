@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LobbyEventType, LobbySocket, Player } from './LobbySocket.ts'
 import './Lobby.css'
 import { EventOrganizer } from './LobbyEventOrginizer.ts'
@@ -10,20 +10,27 @@ import type { PageOpenResponse } from './LobbyMessages/Responses/PageOpenRespons
 import { OpenPageRequest } from './LobbyMessages/Requests/OpenPageRequest.ts'
 import { LeaveRequest } from './LobbyMessages/Requests/LeaveRequest.ts'
 import type { LeaveResponse } from './LobbyMessages/Responses/LeaveResponse.ts'
+import { ReadyRequest } from './LobbyMessages/Requests/ReadyRequest.ts'
+import type { ReadyResponse } from './LobbyMessages/Responses/ReadyResponse.ts'
 
 
 function Lobby() {
   const [playerName, setPlayerName] = useState('')
   const [players, setPlayers] = useState<Player[]>([])
-  const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null)
+  const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null)
   const [connected, setConnected] = useState(false)
   const [statusMessage, setStatusMessage] = useState('Connecting to lobby server...')
   const lobbySocketRef = useRef<LobbySocket | null>(null)
-  const currentPlayerRef = useRef<Player | null>(null)
+  const currentPlayerIdRef = useRef<string | null>(null)
 
   useEffect(() => {
-    currentPlayerRef.current = currentPlayer
-  }, [currentPlayer])
+    currentPlayerIdRef.current = currentPlayerId
+  }, [currentPlayerId])
+
+  const currentPlayer = useMemo(
+    () => players.find((player) => player.id === currentPlayerId) ?? null,
+    [players, currentPlayerId],
+  )
 
 
   
@@ -40,7 +47,7 @@ function Lobby() {
         // JOIN is broadcast to all clients; only set current player for this browser session.
         const localPlayerId = localStorage.getItem('playerId')
         if (localPlayerId && event.playerId === localPlayerId) {
-          setCurrentPlayer(new Player(event.playerId, event.playerName, false))
+          setCurrentPlayerId(event.playerId)
         }
       },
       [LobbyEventType.PAGE_OPENED]: (event:PageOpenResponse) => {
@@ -49,17 +56,28 @@ function Lobby() {
         setPlayers(event.players.map((player) => new Player(player.id, player.name, player.ready)))
         // update current player and forbid joining
         if (event.currentPlayer && event.currentPlayer.id==localStorage.getItem('playerId')) {
-          setCurrentPlayer(new Player(event.currentPlayer.id, event.currentPlayer.name, event.currentPlayer.ready))
+          setCurrentPlayerId(event.currentPlayer.id)
         }
       },
       [LobbyEventType.LEAVE]: (event: LeaveResponse) => {
-        console.log('Received LEAVE event:', event.playerId,currentPlayerRef.current?.id, event.status, event.type)
+        console.log('Received LEAVE event:', event.playerId,currentPlayerIdRef.current, event.status, event.type)
         if (event.status === 'ok') {
           setPlayers((prev) => prev.filter((player) => player.id !== event.playerId))
-          if(event.playerId === currentPlayerRef.current?.id) {
-            setCurrentPlayer(null)
+          if(event.playerId === currentPlayerIdRef.current) {
+            setCurrentPlayerId(null)
             localStorage.removeItem('playerId')
           }
+        }
+      },
+      [LobbyEventType.READY]: (event: ReadyResponse) => {
+        console.log('Received READY event:', event.status, event.type)
+        if (event.status === 'ok') {
+          console.log('Toggling ready status for playerId:', event.playerId)
+          setPlayers((prev) =>
+            prev.map((player) =>
+              player.id === event.playerId ? new Player(player.id, player.name, !player.ready) : player,
+            )
+          )
         }
       }
     }),
@@ -104,16 +122,20 @@ function Lobby() {
       setStatusMessage('Player name cannot be empty')
       return
     }
-    localStorage.setItem('playerId', name)
-    publish(LobbyConfig.LOBBY_JOIN_URL, new JoinRequest(name))
+    // generate sha256 hash of the name+timestamp to use as player id;
+    const playerId = crypto.randomUUID()
+
+    localStorage.setItem('playerId', playerId)
+    publish(LobbyConfig.LOBBY_JOIN_URL, new JoinRequest(name, playerId))
   }
 
   const handleToggleReady = (playerId: string) => {
-    const player = players.find((entry) => entry.id === playerId)
-    if (!player) {
+    console.log('Toggling ready for playerId:', playerId)
+    if (playerId !== currentPlayer?.id) {
       return
     }
-    publish(LobbyConfig.LOBBY_READY_URL, { playerId, ready: !player.ready })
+
+    publish(LobbyConfig.LOBBY_READY_URL, new ReadyRequest(playerId))
   }
 
   const handleLeave = () => {
@@ -122,20 +144,11 @@ function Lobby() {
     }
     localStorage.removeItem('playerId')
     publish(LobbyConfig.LOBBY_LEAVE_URL, new LeaveRequest(currentPlayer.id))
-    // if (sent) {
-    //   setCurrentPlayerId(null)
-    //   setStatusMessage('You left the lobby')
-    // }
   }
 
   const handleStart = () => {
     publish(LobbyConfig.LOBBY_START_URL, { playerIds: players.map((player) => player.id) })
   }
-
-  // const currentPlayer = useMemo(
-  //   () => players.find((player) => player.id === currentPlayerId) ?? null,
-  //   [players, currentPlayerId],
-  // )
 
   const canStart = players.length >= 2 && players.every((player) => player.ready)
 
@@ -178,7 +191,7 @@ function Lobby() {
       <section className="card card-players">
         <div className="players-head">
           <h2>Players ({players.length}/4)</h2>
-          <button type="button" onClick={handleStart} disabled={!canStart || !connected}>
+          <button type="button" onClick={handleStart} disabled={!canStart || !connected || !currentPlayer}>
             Start game
           </button>
         </div>

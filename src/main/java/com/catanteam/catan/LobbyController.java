@@ -1,61 +1,79 @@
 package com.catanteam.catan;
 
-import com.catanteam.catan.model.LobbyEvent;
-import com.catanteam.catan.model.LobbyMessage;
 import com.catanteam.catan.model.Player;
+import com.catanteam.catan.model.LobbyModels.LobbyState;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.JoinMessage;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.LeaveRequest;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.JoinResponse;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.PageOpenResponse;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.OpenPageMessage;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.LeaveResponse;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.ReadyRequest;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.ReadyResponse;
+
+
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
+import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Controller
 public class LobbyController {
-
-    // In-memory lobby state; keyed by player ID
-    private final Map<String, Player> players = new ConcurrentHashMap<>();
+    private LobbyState lobbyState = new LobbyState();
 
     @MessageMapping("/lobby.join")
     @SendTo("/topic/lobby")
-    public LobbyEvent join(LobbyMessage message) {
-        players.put(message.getPlayerId(),
-                new Player(message.getPlayerId(), message.getPlayerName(), false));
-        return new LobbyEvent("PLAYER_LIST", playerList());
+    public JoinResponse join(JoinMessage message) {
+        System.out.println("Received join request from player: " + message.getPlayerName());
+        try {
+            System.out.println("Attempting to join player: " + message.getPlayerName());
+            Player newPlayer = lobbyState.addPlayer(message.getPlayerId(), message.getPlayerName());
+            return new JoinResponse("success", newPlayer.getId(), newPlayer.getName());
+        } catch (IllegalArgumentException e) {
+            System.err.println("Error joining lobby: " + e.getMessage());
+            return new JoinResponse("error");
+        }
     }
 
+    // send only to the player who opened the page
     @MessageMapping("/lobby.opened")
-    @SendTo("/topic/lobby")
-    public LobbyEvent opened(LobbyMessage message) {
-        return new LobbyEvent("PLAYER_LIST", playerList());
+    @SendToUser("/queue/lobby")
+    public PageOpenResponse opened(OpenPageMessage message) {
+        System.out.println("Received lobby opened event from player: " + message.getPlayerId());
+        Player player = lobbyState.getPlayerById(message.getPlayerId());
+        Player[] players = lobbyState.getPlayers();
+        return new PageOpenResponse("success", players, player);
     }
 
     @MessageMapping("/lobby.ready")
     @SendTo("/topic/lobby")
-    public LobbyEvent ready(LobbyMessage message) {
-        Player player = players.get(message.getPlayerId());
+    public ReadyResponse ready(ReadyRequest message) {
+        Player player = lobbyState.getPlayerById(message.getPlayerId());
         if (player != null) {
-            player.setReady(message.isReady());
+            player.setReady(!player.isReady());
         }
-        return new LobbyEvent("PLAYER_LIST", playerList());
+        return new ReadyResponse("ok", message.getPlayerId());
     }
 
     @MessageMapping("/lobby.leave")
     @SendTo("/topic/lobby")
-    public LobbyEvent leave(LobbyMessage message) {
-        players.remove(message.getPlayerId());
-        return new LobbyEvent("PLAYER_LIST", playerList());
+    public LeaveResponse leave(LeaveRequest message) {
+        System.out.println("Received leave request from player: " + message.getPlayerId());
+        boolean removed = lobbyState.removePlayerById(message.getPlayerId());
+        if (removed) {
+            return new LeaveResponse("ok", message.getPlayerId());
+        } else {
+            return new LeaveResponse("error");
+        }
     }
+    // @MessageMapping("/lobby.start")
+    // @SendTo("/topic/lobby")
+    // public LobbyEvent start(LobbyMessage message) {
+    //     gameStarted = true;
+    //     return new LobbyEvent(LobbyEventType.GAME_STARTED, playerList());
+    // }
 
-    @MessageMapping("/lobby.start")
-    @SendTo("/topic/lobby")
-    public LobbyEvent start(LobbyMessage message) {
-        return new LobbyEvent("GAME_STARTED", playerList());
-    }
-
-    private List<Player> playerList() {
-        return new ArrayList<>(players.values());
-    }
+    // private List<Player> playerList() {
+    //     return new ArrayList<>(players.values());
+    // }
 }
