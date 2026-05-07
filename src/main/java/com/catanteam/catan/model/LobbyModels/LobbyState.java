@@ -1,16 +1,14 @@
 package com.catanteam.catan.model.LobbyModels;
 
-import com.catanteam.catan.model.Player;
-
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 
 public class LobbyState {
-    private Map<String, Player> players = new ConcurrentHashMap<>();
+    private Map<String, PlayerLobbyState> players = new ConcurrentHashMap<>();
     // private boolean gameStarted = false;
 
-    public Player addPlayer(String playerId, String playerName) throws IllegalArgumentException {
+    public PlayerLobbyState addPlayer(String playerId, String playerName) throws IllegalArgumentException {
         boolean playerExist = players.values().stream().anyMatch(p -> p.getName().toLowerCase().equals(playerName.toLowerCase()));
         if (playerExist) {
             // Handle duplicate player name case (e.g., throw an exception or return an error response)
@@ -18,16 +16,16 @@ public class LobbyState {
         }   
 
         // generate player id
-        Player newPlayer = new Player(playerId, playerName, false);
+        PlayerLobbyState newPlayer = new PlayerLobbyState(playerId, playerName, false);
         players.put(playerId, newPlayer);
         return newPlayer;
     }
 
-    public Player[] getPlayers() {
-        return players.values().toArray(new Player[0]);
+    public PlayerLobbyState[] getPlayers() {
+        return players.values().toArray(new PlayerLobbyState[0]);
     }
 
-    public Player getPlayerById(String playerId) {
+    public PlayerLobbyState getPlayerById(String playerId) {
         return players.get(playerId);
     }
 

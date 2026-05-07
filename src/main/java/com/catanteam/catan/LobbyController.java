@@ -1,7 +1,7 @@
 package com.catanteam.catan;
 
-import com.catanteam.catan.model.Player;
 import com.catanteam.catan.model.LobbyModels.LobbyState;
+import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.JoinMessage;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.LeaveRequest;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.JoinResponse;
@@ -21,13 +21,22 @@ import org.springframework.stereotype.Controller;
 public class LobbyController {
     private LobbyState lobbyState = new LobbyState();
 
+    @MessageMapping("/lobby")
+    public String lobby(){
+        System.out.println("Received message in lobby controller");
+        // DOTO: 
+        // if lobby.gameStarted redirect to game page
+        // else return lobby page
+        return "ok";
+    }
+
     @MessageMapping("/lobby.join")
     @SendTo("/topic/lobby")
     public JoinResponse join(JoinMessage message) {
         System.out.println("Received join request from player: " + message.getPlayerName());
         try {
             System.out.println("Attempting to join player: " + message.getPlayerName());
-            Player newPlayer = lobbyState.addPlayer(message.getPlayerId(), message.getPlayerName());
+            PlayerLobbyState newPlayer = lobbyState.addPlayer(message.getPlayerId(), message.getPlayerName());
             return new JoinResponse("success", newPlayer.getId(), newPlayer.getName());
         } catch (IllegalArgumentException e) {
             System.err.println("Error joining lobby: " + e.getMessage());
@@ -40,15 +49,15 @@ public class LobbyController {
     @SendToUser("/queue/lobby")
     public PageOpenResponse opened(OpenPageMessage message) {
         System.out.println("Received lobby opened event from player: " + message.getPlayerId());
-        Player player = lobbyState.getPlayerById(message.getPlayerId());
-        Player[] players = lobbyState.getPlayers();
+        PlayerLobbyState player = lobbyState.getPlayerById(message.getPlayerId());
+        PlayerLobbyState[] players = lobbyState.getPlayers();
         return new PageOpenResponse("success", players, player);
     }
 
     @MessageMapping("/lobby.ready")
     @SendTo("/topic/lobby")
     public ReadyResponse ready(ReadyRequest message) {
-        Player player = lobbyState.getPlayerById(message.getPlayerId());
+        PlayerLobbyState player = lobbyState.getPlayerById(message.getPlayerId());
         if (player != null) {
             player.setReady(!player.isReady());
         }
