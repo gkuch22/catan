@@ -3,6 +3,7 @@ import SockJS from 'sockjs-client'
 import * as LobbyConfig from './LobbyConfig'
 import type { AbstractResponse } from './LobbyMessages/Responses/AbstractResponse'
 import type { AbstractRequest } from './LobbyMessages/Requests/AbstractRequest'
+import { OpenPageRequest } from './LobbyMessages/Requests/OpenPageRequest'
 
 export const LobbyEventType = {
   PAGE_OPENED: 'PAGE_OPENED',
@@ -15,7 +16,7 @@ export const LobbyEventType = {
 export type LobbyEventType =
   (typeof LobbyEventType)[keyof typeof LobbyEventType]
 
-export class Player {
+export class PlayerLobbyState {
   id: string
   name: string
   ready: boolean
@@ -74,7 +75,9 @@ export class LobbySocket{
           onMessage(message)
         })
 
-        // client.publish({ destination: LobbyConfig.LOBBY_OPENED_URL, body: '{}' })
+        const playerId: string = localStorage.getItem('playerId') ?? '';
+        // send page open event to get current lobby state
+        client.publish({ destination: LobbyConfig.LOBBY_OPENED_URL, body: JSON.stringify(new OpenPageRequest(playerId)) })
       },
       onDisconnect: () => {
         options.onDisconnected()

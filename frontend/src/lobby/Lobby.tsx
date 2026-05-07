@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LobbyEventType, LobbySocket, Player } from './LobbySocket.ts'
+import { LobbyEventType, LobbySocket, PlayerLobbyState } from './LobbySocket.ts'
 import './Lobby.css'
 import { EventOrganizer } from './LobbyEventOrginizer.ts'
 import * as LobbyConfig from './LobbyConfig.ts'
@@ -16,7 +16,7 @@ import type { ReadyResponse } from './LobbyMessages/Responses/ReadyResponse.ts'
 
 function Lobby() {
   const [playerName, setPlayerName] = useState('')
-  const [players, setPlayers] = useState<Player[]>([])
+  const [players, setPlayers] = useState<PlayerLobbyState[]>([])
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null)
   const [connected, setConnected] = useState(false)
   const [statusMessage, setStatusMessage] = useState('Connecting to lobby server...')
@@ -43,7 +43,7 @@ function Lobby() {
           return
         }
         console.log('Received JOIN event:', event.playerId, event.playerName, event.status, event.type)
-        setPlayers((prev) => [...prev, new Player(event.playerId, event.playerName, false)])
+        setPlayers((prev) => [...prev, new PlayerLobbyState(event.playerId, event.playerName, false)])
         // JOIN is broadcast to all clients; only set current player for this browser session.
         const localPlayerId = localStorage.getItem('playerId')
         if (localPlayerId && event.playerId === localPlayerId) {
@@ -53,7 +53,7 @@ function Lobby() {
       [LobbyEventType.PAGE_OPENED]: (event:PageOpenResponse) => {
         // update player ready status in the player list
         console.log('Received PAGE_OPENED event:', event.currentPlayer, event.players, event.status, event.type)
-        setPlayers(event.players.map((player) => new Player(player.id, player.name, player.ready)))
+        setPlayers(event.players.map((player) => new PlayerLobbyState(player.id, player.name, player.ready)))
         // update current player and forbid joining
         if (event.currentPlayer && event.currentPlayer.id==localStorage.getItem('playerId')) {
           setCurrentPlayerId(event.currentPlayer.id)
@@ -75,7 +75,7 @@ function Lobby() {
           console.log('Toggling ready status for playerId:', event.playerId)
           setPlayers((prev) =>
             prev.map((player) =>
-              player.id === event.playerId ? new Player(player.id, player.name, !player.ready) : player,
+              player.id === event.playerId ? new PlayerLobbyState(player.id, player.name, !player.ready) : player,
             )
           )
         }
@@ -98,9 +98,6 @@ function Lobby() {
     lobbySocket.connect({
       onConnected: () => {
         setConnected(true)
-        const playerId: string = localStorage.getItem('playerId') ?? '';
-        // send page open event to get current lobby state
-        lobbySocket.publish(LobbyConfig.LOBBY_OPENED_URL, new OpenPageRequest(playerId))
       },
       onDisconnected: () => setConnected(false),
       onStatus: (status) => setStatusMessage(status),

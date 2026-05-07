@@ -21,14 +21,14 @@ import org.springframework.stereotype.Controller;
 public class LobbyController {
     private LobbyState lobbyState = new LobbyState();
 
-    @MessageMapping("/lobby")
-    public String lobby(){
-        System.out.println("Received message in lobby controller");
-        // DOTO: 
-        // if lobby.gameStarted redirect to game page
-        // else return lobby page
-        return "ok";
-    }
+    // @GetMapping("/lobby")
+    // public String lobby(){
+    //     System.out.println("Received message in lobby controller");
+    //     // DOTO: 
+    //     // if lobby.gameStarted redirect to game page
+    //     // else return lobby page
+    //     return "ok";
+    // }
 
     @MessageMapping("/lobby.join")
     @SendTo("/topic/lobby")
