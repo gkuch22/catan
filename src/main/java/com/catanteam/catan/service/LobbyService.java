@@ -1,10 +1,13 @@
-package com.catanteam.catan.model.LobbyModels;
+package com.catanteam.catan.service;
+
+import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Service;
 
-
-public class LobbyState {
+@Service
+public class LobbyService {
     private Map<String, PlayerLobbyState> players = new ConcurrentHashMap<>();
     private boolean gameStarted = false;
 

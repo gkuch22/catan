@@ -1,6 +1,6 @@
 package com.catanteam.catan.controller;
 
-import com.catanteam.catan.model.LobbyModels.LobbyState;
+import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.JoinMessage;
@@ -19,7 +19,11 @@ import org.springframework.stereotype.Controller;
 
 @Controller
 public class LobbyController {
-    private LobbyState lobbyState = new LobbyState();
+    private final LobbyService lobbyService;
+
+    public LobbyController(LobbyService lobbyService) {
+        this.lobbyService = lobbyService;
+    }
 
     // @GetMapping("/lobby")
     // public String lobby(){
@@ -36,7 +40,7 @@ public class LobbyController {
         System.out.println("Received join request from player: " + message.getPlayerName());
         try {
             System.out.println("Attempting to join player: " + message.getPlayerName());
-            PlayerLobbyState newPlayer = lobbyState.addPlayer(message.getPlayerId(), message.getPlayerName());
+            PlayerLobbyState newPlayer = lobbyService.addPlayer(message.getPlayerId(), message.getPlayerName());
             return new JoinResponse("success", newPlayer.getId(), newPlayer.getName());
         } catch (IllegalArgumentException e) {
             System.err.println("Error joining lobby: " + e.getMessage());
@@ -49,15 +53,15 @@ public class LobbyController {
     @SendToUser("/queue/lobby")
     public PageOpenResponse opened(GeneralMessage message) {
         System.out.println("Received lobby opened event from player: " + message.getPlayerId());
-        PlayerLobbyState player = lobbyState.getPlayerById(message.getPlayerId());
-        PlayerLobbyState[] players = lobbyState.getPlayers();
+        PlayerLobbyState player = lobbyService.getPlayerById(message.getPlayerId());
+        PlayerLobbyState[] players = lobbyService.getPlayers();
         return new PageOpenResponse("success", players, player);
     }
 
     @MessageMapping("/lobby.ready")
     @SendTo("/topic/lobby")
     public ReadyResponse ready(GeneralMessage message) {
-        PlayerLobbyState player = lobbyState.getPlayerById(message.getPlayerId());
+        PlayerLobbyState player = lobbyService.getPlayerById(message.getPlayerId());
         if (player != null) {
             player.setReady(!player.isReady());
         }
@@ -68,7 +72,7 @@ public class LobbyController {
     @SendTo("/topic/lobby")
     public LeaveResponse leave(GeneralMessage message) {
         System.out.println("Received leave request from player: " + message.getPlayerId());
-        boolean removed = lobbyState.removePlayerById(message.getPlayerId());
+        boolean removed = lobbyService.removePlayerById(message.getPlayerId());
         if (removed) {
             return new LeaveResponse("ok", message.getPlayerId());
         } else {
@@ -78,17 +82,17 @@ public class LobbyController {
     @MessageMapping("/lobby.start")
     @SendTo("/topic/lobby")
     public GameStartedResponse start(GeneralMessage message) {
-        if (lobbyState.isGameStarted()) {
+        if (lobbyService.isGameStarted()) {
             // Do not send message if game already started
             return null;
         }
 
         // check if message.playerId is the real player
-        PlayerLobbyState player = lobbyState.getPlayerById(message.getPlayerId());
+        PlayerLobbyState player = lobbyService.getPlayerById(message.getPlayerId());
         if (player == null) {
             return new GameStartedResponse("error");
         }
-        lobbyState.setGameStarted(true);
-        return new GameStartedResponse("ok", lobbyState.getCurrentPlayerIds());
+        lobbyService.setGameStarted(true);
+        return new GameStartedResponse("ok", lobbyService.getCurrentPlayerIds());
     }
 }
