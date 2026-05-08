@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import type { Board } from './types/board';
-import woodHex from './assets/tree-hex-ready.png';
+import type {Board, Resource} from './types/board';
+import woodHex from './assets/tree-hex.png';
+import stoneHex from './assets/stone-hex.png';
+import brickHex from './assets/brick-hex.png';
+import wheatHex from './assets/wheat-hex.png';
+import sheepHex from './assets/sheep-hex.png';
+import desertHex from './assets/desert-hex.png';
 
 const PNG_ASPECT = 219 / 262;
 
@@ -91,6 +96,29 @@ function useBoard(): Board | null {
   return board;
 }
 
+const resourceToImage = new Map<Resource, string>([
+    ["WOOD", woodHex],
+    ["STONE", stoneHex],
+    ["BRICK", brickHex],
+    ["WHEAT", wheatHex],
+    ["SHEEP", sheepHex],
+    ["DESERT", desertHex]
+]);
+
+
+const diceNumberToDotCount = new Map<number, number>([
+  [2, 1],
+  [3, 2],
+  [4, 3],
+  [5, 4],
+  [6, 5],
+  [8, 5],
+  [9, 4],
+  [10, 3],
+  [11, 2],
+  [12, 1]
+]);
+
 export default function Game() {
   const board = useBoard();
   const R = useViewportR();
@@ -112,18 +140,69 @@ export default function Game() {
           <g transform={`translate(${TX}, ${TY})`}>
 
             {hexMatrix.flatMap((hexRow, row) =>
-                hexRow.map((_, col) => {
+                hexRow.map((hex, col) => {
                   const { cx, cy } = getHexPixelCenter(HEX_DX, HEX_DY, hexRow.length, row, col);
+                  const image = resourceToImage.get(hex.resource);
+                  const diceNumber = hex.diceNumber;
+                  const dotCount = diceNumberToDotCount.get(diceNumber) ?? 0;
+
                   return (
-                      <image
-                          key={`hex-${row}-${col}`}
-                          href={woodHex}
-                          x={cx - HEX_W / 2}
-                          y={cy - HEX_H / 2}
-                          width={HEX_W}
-                          height={HEX_H}
-                          style={{ pointerEvents: 'none', userSelect: 'none' }}
-                      />
+                      <g key={`hex-${row}-${col}`}>
+                        <image
+                            href={image}
+                            x={cx - HEX_W / 2}
+                            y={cy - HEX_H / 2}
+                            width={HEX_W}
+                            height={HEX_H}
+                            style={{ pointerEvents: 'none', userSelect: 'none' }}
+                        />
+
+                        {hex.resource !== "DESERT" &&
+                            (
+                            <>
+                              <circle
+                                  cx={cx}
+                                  cy={cy}
+                                  r={R * 0.24}
+                                  fill="#ffffff"
+                                  opacity={0.92}
+                              />
+
+                                <text
+                                    x={cx}
+                                    y={cy - R * 0.03}
+                                    textAnchor="middle"
+                                    dominantBaseline="central"
+                                    fill={diceNumber === 6 || diceNumber === 8 ? "red" : "black"}
+                                    fontSize={R * 0.20}
+                                    fontWeight="bold"
+                                    style={{ pointerEvents: 'none', userSelect: 'none' }}
+                                >
+                                  {diceNumber}
+                                </text>
+
+                               {[...Array(dotCount)].map((_, i) => {
+                                  const spacing = R * 0.035;
+                                  const startX = cx - spacing * (dotCount - 1) / 2;
+
+                                  return (
+                                      <circle
+                                          key={i}
+                                          cx={startX + i * spacing}
+                                          cy={cy + R * 0.11}
+                                          r={R * 0.012}
+                                          fill={diceNumber === 6 || diceNumber === 8 ? "red" : "black"}
+                                          opacity={0.85}
+                                          style={{ pointerEvents: 'none' }}
+                                      />
+                                  );
+                                })}
+                            </>
+                            )
+                        }
+
+
+                      </g>
                   );
                 })
             )}

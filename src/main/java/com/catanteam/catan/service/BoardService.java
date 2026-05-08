@@ -3,6 +3,8 @@ package com.catanteam.catan.service;
 import com.catanteam.catan.model.*;
 import org.springframework.stereotype.Service;
 
+import java.util.*;
+
 @Service
 public class BoardService {
 
@@ -11,6 +13,18 @@ public class BoardService {
   private static final int[] EDGE_ROW_COUNTS = {6, 4, 8, 5, 10, 6, 10, 5, 8, 4, 6};
 
   private static final int[] HEX_ROW_COUNTS = {3, 4, 5, 4, 3};
+
+  private static final Map<Resource, Integer> HEX_RESOURCES = Map.ofEntries(
+          Map.entry(Resource.WOOD, 4),
+          Map.entry(Resource.WHEAT, 4),
+          Map.entry(Resource.SHEEP, 4),
+          Map.entry(Resource.STONE, 3),
+          Map.entry(Resource.BRICK, 3),
+          Map.entry(Resource.DESERT, 1)
+  );
+
+  private static final List<Integer> HEX_NUMBERS = List.of(2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12);
+
 
   public Board initBoard(){
     Vertex[][] vertices = buildVertexMatrix();
@@ -43,13 +57,91 @@ public class BoardService {
 
   private Hex[][] buildHexMatrix() {
     Hex[][] hexes = new Hex[HEX_ROW_COUNTS.length][];
+    List<Resource> resources = getResourceList();
+    int resourceIndex = 0;
     for (int row = 0; row < HEX_ROW_COUNTS.length; row++) {
       hexes[row] = new Hex[HEX_ROW_COUNTS[row]];
       for (int col = 0; col < HEX_ROW_COUNTS[row]; col++) {
-        hexes[row][col] = new Hex(row, col, Resource.WOOD, 7); // TODO
+        hexes[row][col] = new Hex(row, col, resources.get(resourceIndex++));
       }
     }
+    assignHexDiceNumbers(hexes);
     return hexes;
+  }
+
+  private void assignHexDiceNumbers(Hex[][] hexes) {
+    int row = 0;
+    int col = 0;
+    List<Integer> numbers = new ArrayList<>(HEX_NUMBERS);
+    Collections.shuffle(numbers);
+    rec(row, col, hexes, numbers);
+  }
+
+  private boolean rec(int row, int col, Hex[][] hexes, List<Integer> numbers) {
+    if(row == hexes.length){
+      return true;
+    }
+    Hex currHex = hexes[row][col];
+    int currRow = row;
+    int currCol = col;
+
+    col++;
+    if(col == hexes[row].length) {
+      col = 0;
+      row++;
+    }
+    if(currHex.getResource().equals(Resource.DESERT)){
+      return rec(row, col, hexes, numbers);
+    }
+
+    for(int i = 0; i < numbers.size(); i++){
+      int currNumber = numbers.get(i);
+      if(currNumber == -1) continue;
+      if(currNumber == 6 || currNumber == 8){
+        if(hasBadNeighbours(hexes, currRow, currCol)) continue;
+      }
+      numbers.set(i, -1);
+      currHex.setDiceNumber(currNumber);
+      if(rec(row, col, hexes, numbers)) return true;
+      currHex.setDiceNumber(0);
+      numbers.set(i, currNumber);
+    }
+    return false;
+  }
+
+  private boolean hasBadNeighbours(Hex[][] hexes, int currRow, int currCol){
+    if(currCol > 0){
+      int nDiceNumber = hexes[currRow][currCol - 1].getDiceNumber();
+      if(nDiceNumber == 6 || nDiceNumber == 8) return true;
+    }
+    if(currRow > 0){
+      if(currCol > 0 && currCol < hexes[currRow - 1].length){
+        int nDiceNumber = hexes[currRow - 1][currCol].getDiceNumber();
+        if(nDiceNumber == 6 || nDiceNumber == 8) return true;
+      }
+
+      int dx = (hexes[currRow - 1].length < hexes[currRow].length) ? -1 : 1;
+      int nRow = currRow - 1;
+      int nCol = currCol + dx;
+      if(nCol >= 0 && nCol < hexes[nRow].length) {
+        int nDiceNumber = hexes[nRow][nCol].getDiceNumber();
+        if(nDiceNumber == 6 || nDiceNumber == 8) return true;
+      }
+    }
+    return false;
+  }
+
+  private List<Resource> getResourceList(){
+    List<Resource> resources = new ArrayList<>();
+    for(Map.Entry<Resource, Integer> entry : HEX_RESOURCES.entrySet()){
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      for(int i = 0; i < count; i++){
+        resources.add(resource);
+      }
+    }
+    Collections.shuffle(resources);
+    return resources;
   }
 
 }
