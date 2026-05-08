@@ -1,4 +1,4 @@
-package com.catanteam.catan;
+package com.catanteam.catan.controller;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
