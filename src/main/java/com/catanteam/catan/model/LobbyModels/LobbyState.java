@@ -1,0 +1,48 @@
+package com.catanteam.catan.model.LobbyModels;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+
+public class LobbyState {
+    private Map<String, PlayerLobbyState> players = new ConcurrentHashMap<>();
+    private boolean gameStarted = false;
+
+    public PlayerLobbyState addPlayer(String playerId, String playerName) throws IllegalArgumentException {
+        boolean playerExist = players.values().stream().anyMatch(p -> p.getName().toLowerCase().equals(playerName.toLowerCase()));
+        if (playerExist) {
+            // Handle duplicate player name case (e.g., throw an exception or return an error response)
+            throw new IllegalArgumentException("Player name already exists in the lobby.");
+        }   
+
+        // generate player id
+        PlayerLobbyState newPlayer = new PlayerLobbyState(playerId, playerName, false);
+        players.put(playerId, newPlayer);
+        return newPlayer;
+    }
+
+    public PlayerLobbyState[] getPlayers() {
+        return players.values().toArray(new PlayerLobbyState[0]);
+    }
+
+    public PlayerLobbyState getPlayerById(String playerId) {
+        return players.get(playerId);
+    }
+
+    public boolean removePlayerById(String playerId) {
+        return players.remove(playerId) != null;
+    }
+
+    public boolean isGameStarted() {
+        return gameStarted;
+    }
+
+    public void setGameStarted(boolean gameStarted) {
+        this.gameStarted = gameStarted;
+    }
+
+    public String[] getCurrentPlayerIds() {
+        return players.keySet().toArray(new String[0]);
+    }
+
+}
