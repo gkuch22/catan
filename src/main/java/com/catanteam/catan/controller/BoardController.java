@@ -21,7 +21,9 @@ public class BoardController {
   @SendTo("/topic/board")
   public Board initBoard(){
     log.info("init board in BoardController");
-    this.board = boardService.initBoard();
+    if(this.board == null){
+      this.board = boardService.initBoard();
+    }
     return this.board;
   }
 

@@ -8,6 +8,6 @@ public class Hex {
   private final int row;
   private final int col;
   private final Resource resource;
-  private final int diceNumber;
+  private int diceNumber;
 
 }
