@@ -1,0 +1,90 @@
+import { Client, type IMessage } from '@stomp/stompjs'
+import SockJS from 'sockjs-client'
+import * as GameConfig from './GameConfig.ts'
+import { AbstractResponse } from './messages/responses/abstract_response.ts'
+import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts'
+
+export const GameEventType = {
+  TURN_FINISHED: 'TURN_FINISHED',
+  UNKNOWN: 'UNKNOWN',
+} as const
+
+export type GameEventType =
+  (typeof GameEventType)[keyof typeof GameEventType]
+
+export class GameEvent {
+  type: GameEventType
+  response: AbstractResponse
+
+  constructor(type: GameEventType = GameEventType.UNKNOWN, response: AbstractResponse = null) {
+    this.type = type
+    this.response = response
+  }
+}
+
+type GameSocketOptions = {
+  onConnected: () => void
+  onDisconnected: () => void
+  onStatus: (status: string) => void
+  onEvent: (event: GameEvent) => void
+}
+
+export class GameSocket {
+  private client: Client | null = null
+  private readonly endpoint: string
+
+  constructor(endpoint: string = GameConfig.GAME_SOCKET_URL) {
+    this.endpoint = endpoint
+  }
+
+  connect(options: GameSocketOptions) {
+    const client = new Client({
+      webSocketFactory: () => new SockJS(this.endpoint),
+      reconnectDelay: 5000,
+      onConnect: () => {
+        options.onConnected()
+        options.onStatus('Connected')
+
+        const onMessage = (message: IMessage) => {
+          console.log('Received message from server:', message.body)
+          const event: AbstractResponse = JSON.parse(message.body)
+          options.onEvent({ type: event.type as GameEventType, response: event })
+        }
+
+        client.subscribe(GameConfig.GAME_TOPIC_URL, (message: IMessage) => {
+          onMessage(message)
+        })
+
+        client.subscribe(GameConfig.GAME_USER_QUEUE_URL, (message: IMessage) => {
+          onMessage(message)
+        })
+      },
+      onDisconnect: () => {
+        options.onDisconnected()
+        options.onStatus('Disconnected')
+      },
+      onStompError: () => {
+        options.onStatus('Server reported a STOMP error')
+      },
+      onWebSocketError: () => {
+        options.onStatus('WebSocket connection failed')
+      },
+    })
+
+    this.client = client
+    client.activate()
+  }
+
+  disconnect() {
+    this.client?.deactivate()
+    this.client = null
+  }
+
+  publish(destination: string, body: AbstractRequest) {
+    if (this.client?.connected) {
+      this.client.publish({ destination, body: JSON.stringify(body) })
+      return true
+    }
+    return false
+  }
+}

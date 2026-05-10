@@ -1,5 +1,6 @@
 package com.catanteam.catan.controller;
 
+import com.catanteam.catan.service.GameService;
 import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
@@ -20,9 +21,11 @@ import org.springframework.stereotype.Controller;
 @Controller
 public class LobbyController {
     private final LobbyService lobbyService;
+    private final GameService gameService;
 
-    public LobbyController(LobbyService lobbyService) {
+    public LobbyController(LobbyService lobbyService, GameService gameService) {
         this.lobbyService = lobbyService;
+        this.gameService = gameService;
     }
 
     // @GetMapping("/lobby")
@@ -81,7 +84,7 @@ public class LobbyController {
     }
     @MessageMapping("/lobby.start")
     @SendTo("/topic/lobby")
-    public GameStartedResponse start(GeneralMessage message) {
+    public synchronized GameStartedResponse start(GeneralMessage message) {
         if (lobbyService.isGameStarted()) {
             // Do not send message if game already started
             return null;
@@ -92,7 +95,9 @@ public class LobbyController {
         if (player == null) {
             return new GameStartedResponse("error");
         }
+
+        this.gameService.copyPlayersToGameState(lobbyService.getPlayers());
         lobbyService.setGameStarted(true);
-        return new GameStartedResponse("ok", lobbyService.getCurrentPlayerIds());
+        return new GameStartedResponse("ok", lobbyService.getCurrentPlayerIds(), this.gameService.getVersion(), this.gameService.getCurrentPlayerId());
     }
 }

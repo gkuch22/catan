@@ -10,4 +10,10 @@ public class PlayerLobbyState {
     private String id;
     private String name;
     private boolean ready;
+
+    public PlayerLobbyState(String id, String name) {
+        this.id = id;
+        this.name = name;
+        this.ready = false;
+    }
 }
