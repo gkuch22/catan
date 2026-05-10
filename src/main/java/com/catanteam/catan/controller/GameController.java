@@ -33,25 +33,20 @@ public class GameController {
     }
 
     @MessageMapping("/game.finishTurn")
-    public synchronized FinishTurnResponse finish(FinishTurnRequest request, Principal principal, SimpMessageHeaderAccessor headerAccessor) {
+    public synchronized void finish(FinishTurnRequest request, Principal principal, SimpMessageHeaderAccessor headerAccessor) {
         FinishTurnResponseType res = this.gameService.finishTurn(request.getPlayerId(), request.getVersion());
-        if (res == FinishTurnResponseType.VERSION_MISMATCH) {
-            FinishTurnResponse response = new FinishTurnResponse("version_mismatch", null, this.gameService.getVersion());
-            String user;
+        
+        if(res != FinishTurnResponseType.OK) {
+            FinishTurnResponse response = new FinishTurnResponse(res.getValue(), this.gameService.getCurrentPlayerId(), this.gameService.getVersion());
+            String user = headerAccessor.getSessionId();
             MessageHeaders sendHeaders = null;
-            user = headerAccessor.getSessionId();
             this.sendPrivateMessage(user, response);
-            return null;
-        }
-
-        if (res == FinishTurnResponseType.NOT_YOUR_TURN) {
-            return null;
+            return;
         }
 
         // OK -> broadcast to all subscribers
         System.out.println("Turned finished: " + this.gameService.getCurrentPlayerId() + ", version: " + this.gameService.getVersion());
         FinishTurnResponse response = new FinishTurnResponse("ok", this.gameService.getCurrentPlayerId(), this.gameService.getVersion());
         this.simpMessagingTemplate.convertAndSend("/topic/game", response);
-        return null; // response is sent via messaging template, so we return null here
     }
 }

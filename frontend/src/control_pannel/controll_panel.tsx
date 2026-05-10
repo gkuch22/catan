@@ -29,11 +29,17 @@ export default function ControlPanel() {
             [GameEventType.TURN_FINISHED] : (event:FinishTurnResponse) => {
                 console.log('Turn finished event received:', event)
                 // You can add additional logic here to update the UI or state based on the event        
+                localStorage.setItem('version', event.newVersion.toString())
+                localStorage.setItem('currentPlayer', event.nextPlayerId.toString())
+                
+                
                 if (event.status.toLocaleLowerCase() === FinishTurnResponseType.VERSION_MISMATCH.toLocaleLowerCase()) {
-
-                } else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.OK.toLocaleLowerCase()) {
-                  localStorage.setItem('version', event.newVersion.toString())
-                  localStorage.setItem('currentPlayer', event.nextPlayerId.toString())
+                  // reload a page to get the latest game state from the server
+                  console.log('Version mismatch, reloading page to get latest game state')
+                  window.location.reload()
+                }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.NOT_YOUR_TURN.toLocaleLowerCase()) {
+                
+                }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.OK.toLocaleLowerCase()) {
                   console.log('Turn finished successfully, updated version and current player')
                 }       
             }
