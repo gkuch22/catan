@@ -5,12 +5,10 @@ import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.JoinMessage;
-import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.AbstractResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.JoinResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.PageOpenResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.LeaveResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.ReadyResponse;
-import com.catanteam.catan.model.LobbyModels.LobbyEventType;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.GameStartedResponse;
 
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -98,6 +96,7 @@ public class LobbyController {
 
         this.gameService.copyPlayersToGameState(lobbyService.getPlayers());
         lobbyService.setGameStarted(true);
+        this.gameService.startGameLoop();
         return new GameStartedResponse("ok", lobbyService.getCurrentPlayerIds(), this.gameService.getVersion(), this.gameService.getCurrentPlayerId());
     }
 }

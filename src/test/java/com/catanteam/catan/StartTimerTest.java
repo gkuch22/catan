@@ -1,21 +1,28 @@
 package com.catanteam.catan;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.catanteam.catan.service.GameService;
-import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.LinkedBlockingQueue;
 
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StartTimer;
+import com.catanteam.catan.model.game_models.GameContext;
+import static org.mockito.Mockito.mock;
 
 class StartTimerTest {
   @Test
-  void test() {
-    StartTimer startTimer = new StartTimer(5, (payload) -> {
-      System.out.println("Timer started: " + payload);
-    }, (payload) -> {
-      System.out.println("Timer ended: " + payload);
-    });
-    startTimer.startEvent();
+  void test() throws InterruptedException {
+    LinkedBlockingQueue<String> completionQueue = new LinkedBlockingQueue<>();
+    GameContext ctx = new GameContext(null,
+        mock(org.springframework.messaging.simp.SimpMessagingTemplate.class),
+        completionQueue);
+
+    StartTimer startTimer = new StartTimer(5000);
+    startTimer.startEvent(ctx);
+
+    // signalEventComplete() puts "DONE" into the queue — wait for it
+    String signal = completionQueue.poll(6, TimeUnit.SECONDS);
+    assertTrue("DONE".equals(signal), "Timer did not complete within expected time");
   }
 }

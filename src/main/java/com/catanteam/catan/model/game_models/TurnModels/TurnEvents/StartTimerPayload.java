@@ -1,7 +1,6 @@
 package com.catanteam.catan.model.game_models.TurnModels.TurnEvents;
 
 import lombok.Data;
-import lombok.AllArgsConstructor;
 
 @Data
 public class StartTimerPayload {

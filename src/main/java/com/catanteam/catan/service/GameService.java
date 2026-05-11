@@ -1,26 +1,25 @@
 package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
+import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 import com.catanteam.catan.model.game_models.FinishTurnResponseType;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EmptyEvent;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StartTimer;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.Hooks.StartTimerGameHooks;
+import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 
-import java.util.Collection;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
 
-import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StartTimer;
-import com.catanteam.catan.model.game_models.TurnModels.TurnState;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.HandlerFunctions.TimerHandler;
+import org.springframework.stereotype.Service;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import java.util.Map;
-import java.util.HashMap;
 
 @Service
 public class GameService {
@@ -28,28 +27,34 @@ public class GameService {
     private final List<TurnEvent> turnEvents;
     private final SimpMessagingTemplate simpMessagingTemplate;
 
+    private final BlockingQueue<String> eventCompletionQueue = new LinkedBlockingQueue<>();
+    private final GameContext gameContext;
+
+    private volatile Thread gameLoopThread;
+
     public GameService(SimpMessagingTemplate simpMessagingTemplate) {
         this.gameState = new GameState();
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
+        this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
 
-        this.turnEvents.add(new EmptyEvent());
-        // Initialize timer handler
-        TimerHandler timerHandler = new TimerHandler(simpMessagingTemplate);
-        this.turnEvents.add(new StartTimer(5000, timerHandler::handleStart, timerHandler::handleEnd));
-
-         // this for testing purposes, will be removed later
-         this.copyPlayersToGameState(new PlayerLobbyState[] {
-             new PlayerLobbyState("1", "Player 1"),
-             new PlayerLobbyState("2", "Player 2"),
-             // new PlayerLobbyState("3", "Player 3"),
-             // new PlayerLobbyState("4", "Player 4")
-         });
-         this.gameState.setVersion(1);
-         this.gameState.setCurrentPlayerIndex(0);
-         this.gameState.setCurrentTurn(new TurnState(this.turnEvents));
+        // this for testing purposes, will be removed later
+        // this.copyPlayersToGameState(new PlayerLobbyState[] {
+        //     new PlayerLobbyState("1", "Player 1"),
+        //     new PlayerLobbyState("2", "Player 2"),
+        // });
+        this.__initializeTurnEvents();
+        this.gameState.setVersion(1);
+        this.gameState.setCurrentPlayerIndex(0);
+        this.gameState.setCurrentTurn(new TurnState(this.turnEvents));
     }
-    
+
+    private void __initializeTurnEvents() {
+        this.turnEvents.clear();
+        this.turnEvents.add(new EmptyEvent());
+        this.turnEvents.add(new StartTimer(5000, new StartTimerGameHooks()));
+    }
+
     public void copyPlayersToGameState(PlayerLobbyState[] players) {
         System.out.println("Copying players to game state...");
         Map<String, Player> playerMap = new ConcurrentHashMap<>();
@@ -58,9 +63,7 @@ public class GameService {
         }
         this.gameState.setPlayers(playerMap);
 
-        // shuffle player order and set it in game state
         List<String> playerOrder = new ArrayList<>(playerMap.keySet());
-        // Collections.shuffle(playerOrder);
         this.gameState.setPlayerOrder(playerOrder);
         this.gameState.setCurrentPlayerIndex(0);
         System.out.println("Players copied to game state: " + playerOrder);
@@ -70,60 +73,96 @@ public class GameService {
         return this.gameState.getPlayerOrder();
     }
 
-    private FinishTurnResponseType validateFinishTurnRequest(String playerId, int version) {
-        if (version != this.gameState.getVersion()) {
-            System.out.println("Version mismatch: request version " + version + " does not match game state version " + this.gameState.getVersion());
-            return FinishTurnResponseType.VERSION_MISMATCH;
+    public synchronized void startGameLoop() {
+        System.out.println("Starting Game loop");
+        if (gameLoopThread != null && gameLoopThread.isAlive()) {
+            gameLoopThread.interrupt();
         }
+        eventCompletionQueue.clear();
 
-        int currentPlayerIdxInOrder = this.gameState.getCurrentPlayerIndex();
-        String currentPlayerId = this.gameState.getPlayerOrder().get(currentPlayerIdxInOrder);
-        if (!playerId.equals(currentPlayerId)) {
-            System.out.println("Invalid player ID: " + playerId + " is not the current player (" + currentPlayerId + ")");
-            return FinishTurnResponseType.NOT_YOUR_TURN;
-        }
+        gameLoopThread = new Thread(() -> {
+            System.out.println("Game loop started");
+            while (!Thread.currentThread().isInterrupted()) {
+                TurnState turn = gameState.getCurrentTurn();
+                if (turn == null) break;
 
-        return FinishTurnResponseType.OK;
+                int idx = turn.getCurrentEventIndex();
+                List<TurnEvent> events = turn.getTurnEvents();
+
+                if (idx >= events.size()) {
+                    // All events for this turn done — advance to next player
+                    System.out.println("Turn complete, advancing to next player");
+                    advanceTurn();
+                    continue;
+                }
+
+                System.out.println("Starting event " + idx + ": " + events.get(idx).getType());
+                events.get(idx).startEvent(gameContext);
+
+                try {
+                    // Block here until the event signals it is done
+                    eventCompletionQueue.take();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+
+                turn.setCurrentEventIndex(idx + 1);
+            }
+            System.out.println("Game loop stopped");
+        });
+        gameLoopThread.setDaemon(true);
+        gameLoopThread.setName("game-loop");
+        gameLoopThread.start();
     }
 
-    public synchronized FinishTurnResponseType finishTurn(String playerId, int version) {
-        FinishTurnResponseType isValid = validateFinishTurnRequest(playerId, version);
-        if (isValid != FinishTurnResponseType.OK) {
-            return isValid;
-        }
+    private synchronized void advanceTurn() {
+        int next = (gameState.getCurrentPlayerIndex() + 1) % gameState.getPlayerOrder().size();
+        gameState.setCurrentPlayerIndex(next);
+        gameState.setVersion(gameState.getVersion() + 1);
 
-        int currentPlayerIndex = this.gameState.getCurrentPlayerIndex();
-        currentPlayerIndex = (currentPlayerIndex + 1) % this.gameState.getPlayerOrder().size();
-        this.gameState.setCurrentPlayerIndex(currentPlayerIndex);
+        __initializeTurnEvents();
+        gameState.getCurrentTurn().setTurnEvents(this.turnEvents);
+        gameState.getCurrentTurn().setCurrentEventIndex(0);
 
-        this.gameState.setVersion(this.gameState.getVersion() + 1);
-
-        return FinishTurnResponseType.OK;
-    }
-
-    public void startTurn() {
-        this.gameState.getCurrentTurn().setCurrentEventIndex(0);
-    }
-
-
-    public synchronized void startCurrentEvent() {
-        if (this.gameState.getCurrentTurn() == null) return;
-        // Start the current event. StartTimer instances handle their own scheduling (onEnd)
-        this.gameState.getCurrentTurn().startCurrentEvent();
+        // Broadcast turn change to all clients
+        Map<String, Object> turnMsg = new java.util.HashMap<>();
+        turnMsg.put("type", "TURN_ADVANCED");
+        turnMsg.put("currentPlayerId", getCurrentPlayerId());
+        turnMsg.put("version", getVersion());
+        simpMessagingTemplate.convertAndSend("/topic/game", (Object) turnMsg);
     }
 
     public synchronized void endCurrentEvent() {
-        if (this.gameState.getCurrentTurn() == null) return;
-        this.gameState.getCurrentTurn().endCurrentEvent();
+        TurnState turn = gameState.getCurrentTurn();
+        if (turn == null) return;
+        turn.endCurrentEvent(gameContext);
     }
 
     public String getCurrentPlayerId() {
-        int currentPlayerIndex = this.gameState.getCurrentPlayerIndex();
-        return this.gameState.getPlayerOrder().get(currentPlayerIndex);
+        return gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
     }
 
     public int getVersion() {
-        return this.gameState.getVersion();
+        return gameState.getVersion();
     }
 
- }
+    public synchronized FinishTurnResponseType finishTurn(String playerId, int version) {
+        TurnState turn = gameState.getCurrentTurn();
+        if (turn == null) return FinishTurnResponseType.TURN_NOT_FINISHED;
+        if (turn.getCurrentEventIndex() < turn.getTurnEvents().size()-1) {
+            return FinishTurnResponseType.TURN_NOT_FINISHED;
+        }
+
+        if (version != gameState.getVersion()) {
+            return FinishTurnResponseType.VERSION_MISMATCH;
+        }
+        String currentPlayerId = gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
+        if (!playerId.equals(currentPlayerId)) {
+            return FinishTurnResponseType.NOT_YOUR_TURN;
+        }
+        advanceTurn();
+        return FinishTurnResponseType.OK;
+    }
+}
+
