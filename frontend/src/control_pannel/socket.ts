@@ -5,7 +5,7 @@ import { AbstractResponse } from './messages/responses/abstract_response.ts'
 import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts'
 
 export const GameEventType = {
-  TURN_FINISHED: 'TURN_FINISHED',
+  TURN_ADVANCED: 'TURN_ADVANCED',
   UNKNOWN: 'UNKNOWN',
 } as const
 

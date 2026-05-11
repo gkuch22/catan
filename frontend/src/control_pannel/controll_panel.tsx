@@ -5,9 +5,9 @@ import { GameSocket, type GameEvent } from './socket.ts';
 import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts';
 import { EventOrganizer } from './event_orginizer.ts';
 import { GameEventType } from './socket.ts'
-import { FinishTurnRequest } from './messages/requests/FinishTurnRequest.ts';
-import type { FinishTurnResponse } from './messages/responses/FinishTurnResponse.ts';
+import type { NextEventResponse } from './messages/responses/NextEventResponse.ts';
 import { NextEventRequest } from './messages/requests/NextEventRequest.ts';
+import { TurnEventType } from './messages/requests/NextEventRequest.ts';
 
 // create enum based on this java code
 export const FinishTurnResponseType = {
@@ -34,7 +34,7 @@ export default function ControlPanel() {
 
     const eventOrganizerRef = useRef(
         new EventOrganizer({
-            [GameEventType.TURN_FINISHED] : (event:FinishTurnResponse) => {
+            [GameEventType.TURN_ADVANCED] : (event:NextEventResponse) => {
                 console.log('Turn finished event received:', event)
                 // You can add additional logic here to update the UI or state based on the event        
                 localStorage.setItem('version', event.newVersion.toString())
@@ -49,9 +49,9 @@ export default function ControlPanel() {
                 
                 }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.OK.toLocaleLowerCase()) {
                   console.log('Turn finished successfully, updated version and current player')
-                  const playerId = localStorage.getItem('playerId') ?? ''
-                  const version = localStorage.getItem('version') ?? '0'
-                  publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, version as unknown as number))
+                  // const playerId = localStorage.getItem('playerId') ?? ''
+                  // const version = localStorage.getItem('version') ?? '0'
+                  // publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, version as unknown as number))
                 }
             }
         })
@@ -78,7 +78,7 @@ export default function ControlPanel() {
         const playerId = localStorage.getItem('playerId') ?? '';
         const version = localStorage.getItem('version') ?? '';
         console.log('Finish turn clicked, playerId:', playerId, 'version:', version);
-        publish(GameConfig.GAME_FINISH_TURN, new FinishTurnRequest(playerId, version as unknown as number));
+        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, version as unknown as number, TurnEventType.START_TIMER));
     }
 
   return (
