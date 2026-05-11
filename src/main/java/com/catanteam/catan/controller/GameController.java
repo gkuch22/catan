@@ -6,11 +6,10 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
 
-import com.catanteam.catan.model.game_models.messages.requests.FinishTurnRequest;
 import com.catanteam.catan.model.game_models.messages.requests.NextEventRequest;
 import com.catanteam.catan.service.GameService;
-import com.catanteam.catan.model.game_models.messages.responses.FinishTurnResponse;
-import com.catanteam.catan.model.game_models.FinishTurnResponseType;
+import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
+import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 
 @RestController
 public class GameController {
@@ -34,21 +33,11 @@ public class GameController {
         System.out.println("Force-ending current event, requested by: " + request.getPlayerId());
 
         
-        this.gameService.endCurrentEvent();
-    }
-
-    @MessageMapping("/game.finishTurn")
-    public synchronized void finish(FinishTurnRequest request, SimpMessageHeaderAccessor headerAccessor) {
-        FinishTurnResponseType res = this.gameService.finishTurn(request.getPlayerId(), request.getVersion());
-        
-        if(res != FinishTurnResponseType.OK) {
-            FinishTurnResponse response = new FinishTurnResponse(res.getValue(), this.gameService.getCurrentPlayerId(), this.gameService.getVersion());
+        AdvanceTurnResponseType res = this.gameService.endCurrentEvent(request.getPlayerId(), request.getVersion(),request.getEventType());
+        if(res != AdvanceTurnResponseType.OK) {
+            AdvanceTurnResponse response = new AdvanceTurnResponse(res.getValue(), this.gameService.getCurrentPlayerId(), this.gameService.getVersion());
             String user = headerAccessor.getSessionId();
             this.sendPrivateMessage(user, response);
-            return;
         }
-        System.out.println("Turn finished: " + this.gameService.getCurrentPlayerId() + ", version: " + this.gameService.getVersion());
-        FinishTurnResponse response = new FinishTurnResponse("ok", this.gameService.getCurrentPlayerId(), this.gameService.getVersion());
-        this.simpMessagingTemplate.convertAndSend("/topic/game", response);
     }
 }

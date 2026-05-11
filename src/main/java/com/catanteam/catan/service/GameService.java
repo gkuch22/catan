@@ -5,11 +5,13 @@ import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
-import com.catanteam.catan.model.game_models.FinishTurnResponseType;
+import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EmptyEvent;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StartTimer;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.Hooks.StartTimerGameHooks;
+import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEventType;
 
 import java.util.Map;
 import java.util.List;
@@ -52,7 +54,7 @@ public class GameService {
     private void __initializeTurnEvents() {
         this.turnEvents.clear();
         this.turnEvents.add(new EmptyEvent());
-        this.turnEvents.add(new StartTimer(5000, new StartTimerGameHooks()));
+        this.turnEvents.add(new StartTimer(TurnEventType.START_TIMER,5000, new StartTimerGameHooks()));
     }
 
     public void copyPlayersToGameState(PlayerLobbyState[] players) {
@@ -126,17 +128,31 @@ public class GameService {
         gameState.getCurrentTurn().setCurrentEventIndex(0);
 
         // Broadcast turn change to all clients
-        Map<String, Object> turnMsg = new java.util.HashMap<>();
-        turnMsg.put("type", "TURN_ADVANCED");
-        turnMsg.put("currentPlayerId", getCurrentPlayerId());
-        turnMsg.put("version", getVersion());
-        simpMessagingTemplate.convertAndSend("/topic/game", (Object) turnMsg);
+        AdvanceTurnResponse response = new AdvanceTurnResponse(AdvanceTurnResponseType.OK.getValue(), this.getCurrentPlayerId(), this.getVersion());
+        simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }
 
-    public synchronized void endCurrentEvent() {
+    public synchronized AdvanceTurnResponseType endCurrentEvent(String playerId, int version,TurnEventType eventType) {
+        if (version != gameState.getVersion()) {
+            return AdvanceTurnResponseType.VERSION_MISMATCH;
+        }
+        String currentPlayerId = gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
+        if (!playerId.equals(currentPlayerId)) {
+            return AdvanceTurnResponseType.NOT_YOUR_TURN;
+        }
+        
+        // check if current event is Timer
         TurnState turn = gameState.getCurrentTurn();
-        if (turn == null) return;
+        // if (turn == null) return AdvanceTurnResponseType.TURN_NOT_FINISHED;
+        TurnEventType currentEventType = turn.getCurrentEventType();
+        if (currentEventType != TurnEventType.START_TIMER ||
+            currentEventType != TurnEventType.PLAYER_ACTION ||
+            currentEventType != eventType
+        ) {
+            return AdvanceTurnResponseType.STRICT_EVENT;
+        }
         turn.endCurrentEvent(gameContext);
+        return AdvanceTurnResponseType.OK;
     }
 
     public String getCurrentPlayerId() {
@@ -147,22 +163,10 @@ public class GameService {
         return gameState.getVersion();
     }
 
-    public synchronized FinishTurnResponseType finishTurn(String playerId, int version) {
-        TurnState turn = gameState.getCurrentTurn();
-        if (turn == null) return FinishTurnResponseType.TURN_NOT_FINISHED;
-        if (turn.getCurrentEventIndex() < turn.getTurnEvents().size()-1) {
-            return FinishTurnResponseType.TURN_NOT_FINISHED;
-        }
-
-        if (version != gameState.getVersion()) {
-            return FinishTurnResponseType.VERSION_MISMATCH;
-        }
-        String currentPlayerId = gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
-        if (!playerId.equals(currentPlayerId)) {
-            return FinishTurnResponseType.NOT_YOUR_TURN;
-        }
-        advanceTurn();
-        return FinishTurnResponseType.OK;
-    }
+    // public synchronized AdvanceTurnResponseType finishTurn(String playerId, int version) {
+        
+    //     advanceTurn();
+    //     return AdvanceTurnResponseType.OK;
+    // }
 }
 

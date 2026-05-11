@@ -29,12 +29,12 @@ public class StartTimer extends TurnEvent {
     // guards against running completion logic more than once
     private final AtomicBoolean ended = new AtomicBoolean(false);
 
-    public StartTimer(int duration) {
-        this(duration, EventHooks.emptyHook());
+    public StartTimer(TurnEventType type,int duration) {
+        this(type,duration, EventHooks.emptyHook());
     }
 
-    public StartTimer(int duration, EventHooks<StartTimerPayload> hooks) {
-        super(TurnEventType.START_TIMER);
+    public StartTimer(TurnEventType type,int duration, EventHooks<StartTimerPayload> hooks) {
+        super(type);
         this.duration = duration;
         this.hooks = hooks == null ? EventHooks.emptyHook() : hooks;
     }

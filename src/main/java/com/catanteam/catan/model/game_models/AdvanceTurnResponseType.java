@@ -2,11 +2,11 @@ package com.catanteam.catan.model.game_models;
 import lombok.AllArgsConstructor;
 
 @AllArgsConstructor
-public enum FinishTurnResponseType {
+public enum AdvanceTurnResponseType {
     OK("OK"),
     VERSION_MISMATCH("VERSION_MISMATCH"),
     NOT_YOUR_TURN("NOT_YOUR_TURN"),
-    TURN_NOT_FINISHED("TURN_NOT_FINISHED");
+    STRICT_EVENT("STRICT_EVENT"); // if player tries to end events is are not allowed to end forcefully
 
     private final String value;
 

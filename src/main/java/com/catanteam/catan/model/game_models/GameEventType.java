@@ -3,7 +3,7 @@ import lombok.AllArgsConstructor;
 
 @AllArgsConstructor
 public enum GameEventType {
-    TURN_FINISHED("TURN_FINISHED");
+    TURN_ADVANCED("TURN_ADVANCED");
 
     private final String value;
 
