@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.catanteam.catan.model.game_models.Player;
+import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
 
@@ -16,6 +17,7 @@ public class GameState {
     private List<String> playerOrder;
     private int currentPlayerIndex;
     private int version;
+    private TurnState currentTurn;
 
     public GameState(Map<String, Player> players, List<String> playerOrder) {
         this.players = players;

@@ -3,7 +3,9 @@ package com.catanteam.catan.service;
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 import com.catanteam.catan.model.game_models.FinishTurnResponseType;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EmptyEvent;
 
 import java.util.Collection;
 import java.util.Map;
@@ -13,25 +15,41 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.Collections;
 
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StartTimer;
+import com.catanteam.catan.model.game_models.TurnModels.TurnState;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.HandlerFunctions.TimerHandler;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import java.util.Map;
+import java.util.HashMap;
 
 @Service
 public class GameService {
     private final GameState gameState;
+    private final List<TurnEvent> turnEvents;
+    private final SimpMessagingTemplate simpMessagingTemplate;
 
-    public GameService() {
+    public GameService(SimpMessagingTemplate simpMessagingTemplate) {
         this.gameState = new GameState();
-        // this for testing purposes, will be removed later
-        this.copyPlayersToGameState(new PlayerLobbyState[] {
-            new PlayerLobbyState("1", "Player 1"),
-            new PlayerLobbyState("2", "Player 2"),
-            // new PlayerLobbyState("3", "Player 3"),
-            // new PlayerLobbyState("4", "Player 4")
-        });
-        this.gameState.setVersion(1);
-        this.gameState.setCurrentPlayerIndex(0);
+        this.turnEvents = new ArrayList<>();
+        this.simpMessagingTemplate = simpMessagingTemplate;
+
+        this.turnEvents.add(new EmptyEvent());
+        // Initialize timer handler
+        TimerHandler timerHandler = new TimerHandler(simpMessagingTemplate);
+        this.turnEvents.add(new StartTimer(5000, timerHandler::handleStart, timerHandler::handleEnd));
+
+         // this for testing purposes, will be removed later
+         this.copyPlayersToGameState(new PlayerLobbyState[] {
+             new PlayerLobbyState("1", "Player 1"),
+             new PlayerLobbyState("2", "Player 2"),
+             // new PlayerLobbyState("3", "Player 3"),
+             // new PlayerLobbyState("4", "Player 4")
+         });
+         this.gameState.setVersion(1);
+         this.gameState.setCurrentPlayerIndex(0);
+         this.gameState.setCurrentTurn(new TurnState(this.turnEvents));
     }
-
-
+    
     public void copyPlayersToGameState(PlayerLobbyState[] players) {
         System.out.println("Copying players to game state...");
         Map<String, Player> playerMap = new ConcurrentHashMap<>();
@@ -83,6 +101,22 @@ public class GameService {
         return FinishTurnResponseType.OK;
     }
 
+    public void startTurn() {
+        this.gameState.getCurrentTurn().setCurrentEventIndex(0);
+    }
+
+
+    public synchronized void startCurrentEvent() {
+        if (this.gameState.getCurrentTurn() == null) return;
+        // Start the current event. StartTimer instances handle their own scheduling (onEnd)
+        this.gameState.getCurrentTurn().startCurrentEvent();
+    }
+
+    public synchronized void endCurrentEvent() {
+        if (this.gameState.getCurrentTurn() == null) return;
+        this.gameState.getCurrentTurn().endCurrentEvent();
+    }
+
     public String getCurrentPlayerId() {
         int currentPlayerIndex = this.gameState.getCurrentPlayerIndex();
         return this.gameState.getPlayerOrder().get(currentPlayerIndex);
@@ -92,4 +126,4 @@ public class GameService {
         return this.gameState.getVersion();
     }
 
-}
+ }

@@ -7,6 +7,7 @@ import { EventOrganizer } from './event_orginizer.ts';
 import { GameEventType } from './socket.ts'
 import { FinishTurnRequest } from './messages/requests/FinishTurnRequest.ts';
 import type { FinishTurnResponse } from './messages/responses/FinishTurnResponse.ts';
+import { NextEventRequest } from './messages/requests/NextEventRequest.ts';
 
 // create enum based on this java code
 export const FinishTurnResponseType = {
@@ -20,6 +21,13 @@ export type FinishTurnResponseType =
 
 
 export default function ControlPanel() {
+    const publish = (destination: string, body: AbstractRequest) => {
+        if (gameSocketRef.current?.publish(destination, body)) {
+          return true
+        }
+        return false
+      }
+
 
     const gameSocketRef = useRef<GameSocket | null>(null);
 
@@ -41,18 +49,14 @@ export default function ControlPanel() {
                 
                 }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.OK.toLocaleLowerCase()) {
                   console.log('Turn finished successfully, updated version and current player')
-                }       
+                  const playerId = localStorage.getItem('playerId') ?? ''
+                  const version = localStorage.getItem('version') ?? '0'
+                  publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, version as unknown as number))
+                }
             }
         })
     )
 
-
-    const publish = (destination: string, body: AbstractRequest) => {
-        if (gameSocketRef.current?.publish(destination, body)) {
-          return true
-        }
-        return false
-      }
 
     useEffect(() => {
         gameSocketRef.current = new GameSocket();
