@@ -54,7 +54,7 @@ public class GameService {
     private void __initializeTurnEvents() {
         this.turnEvents.clear();
         this.turnEvents.add(new EmptyEvent());
-        this.turnEvents.add(new StartTimer(TurnEventType.START_TIMER,5000, new StartTimerGameHooks()));
+        this.turnEvents.add(new StartTimer(TurnEventType.START_TIMER,10000, new StartTimerGameHooks()));
     }
 
     public void copyPlayersToGameState(PlayerLobbyState[] players) {
@@ -145,9 +145,8 @@ public class GameService {
         TurnState turn = gameState.getCurrentTurn();
         // if (turn == null) return AdvanceTurnResponseType.TURN_NOT_FINISHED;
         TurnEventType currentEventType = turn.getCurrentEventType();
-        if (currentEventType != TurnEventType.START_TIMER ||
-            currentEventType != TurnEventType.PLAYER_ACTION ||
-            currentEventType != eventType
+        if (currentEventType != eventType ||
+            (currentEventType != TurnEventType.START_TIMER && currentEventType != TurnEventType.PLAYER_ACTION)
         ) {
             return AdvanceTurnResponseType.STRICT_EVENT;
         }

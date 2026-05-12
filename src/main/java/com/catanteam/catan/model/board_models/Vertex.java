@@ -1,4 +1,4 @@
-package com.catanteam.catan.model;
+package com.catanteam.catan.model.board_models;
 
 import lombok.Data;
 

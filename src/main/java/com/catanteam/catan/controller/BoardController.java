@@ -1,6 +1,6 @@
 package com.catanteam.catan.controller;
 
-import com.catanteam.catan.model.Board;
+import com.catanteam.catan.model.board_models.Board;
 import com.catanteam.catan.service.BoardService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

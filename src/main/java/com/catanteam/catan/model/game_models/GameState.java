@@ -4,7 +4,6 @@ import lombok.Data;
 import java.util.List;
 import java.util.Map;
 
-import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;

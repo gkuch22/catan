@@ -12,6 +12,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -29,6 +30,9 @@ public class StartTimer extends TurnEvent {
     // guards against running completion logic more than once
     private final AtomicBoolean ended = new AtomicBoolean(false);
 
+    // generation counter to invalidate stale scheduled callbacks after force-end
+    private final AtomicLong runId = new AtomicLong(0);
+
     public StartTimer(TurnEventType type,int duration) {
         this(type,duration, EventHooks.emptyHook());
     }
@@ -42,20 +46,24 @@ public class StartTimer extends TurnEvent {
     @Override
     public synchronized void startEvent(GameContext ctx) {
         if (ended.get()) return;
+        long currentRunId = runId.incrementAndGet();
         startTime = System.currentTimeMillis();
         StartTimerPayload payload = new StartTimerPayload(startTime, duration);
         hooks.onStart(ctx, payload);
         System.out.println("Timer started: " + startTime + ", duration: " + duration + "ms");
 
         if (this.duration <= 0) {
-            SCHEDULER.schedule(() -> complete(ctx), 0, TimeUnit.MILLISECONDS);
+            SCHEDULER.schedule(() -> complete(ctx, currentRunId), 0, TimeUnit.MILLISECONDS);
             return;
         }
 
-        scheduledFuture = SCHEDULER.schedule(() -> complete(ctx), this.duration, TimeUnit.MILLISECONDS);
+        scheduledFuture = SCHEDULER.schedule(() -> complete(ctx, currentRunId), this.duration, TimeUnit.MILLISECONDS);
     }
 
-    private synchronized void complete(GameContext ctx) {
+    private synchronized void complete(GameContext ctx, long callbackRunId) {
+        if (callbackRunId != runId.get()) {
+            return;
+        }
         if (ended.compareAndSet(false, true)) {
             System.out.println("Timer ended: " + System.currentTimeMillis());
             hooks.onComplete(ctx, new StartTimerPayload(startTime, duration), EventCompletionReason.NATURAL_END);
@@ -67,10 +75,11 @@ public class StartTimer extends TurnEvent {
     public synchronized void endEvent(GameContext ctx) {
         // Force-end the timer: cancel the scheduled task and signal completion once
         if (ended.compareAndSet(false, true)) {
+            runId.incrementAndGet();
             if (scheduledFuture != null && !scheduledFuture.isDone()) {
-                scheduledFuture.cancel(false);
+                System.out.println("Timer force-ended at: " + System.currentTimeMillis());
+                scheduledFuture.cancel(true);
             }
-            System.out.println("Timer force-ended at: " + System.currentTimeMillis());
             hooks.onComplete(ctx, new StartTimerPayload(startTime, duration), EventCompletionReason.FORCE_END);
             ctx.signalEventComplete();
         }
