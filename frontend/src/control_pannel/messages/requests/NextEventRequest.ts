@@ -1,6 +1,6 @@
 import { AbstractRequest } from "./AbstractRequests"
 
-// like version this field enables user to specify which type of event wants to forcefully end.
+// like turnId this field enables user to specify which type of event wants to forcefully end.
 export const TurnEventType = {
     START_TIMER: "START_TIMER",
     DICE_ROLLED: "DICE_ROLLED",
@@ -16,8 +16,8 @@ export type TurnEventType =
 export class NextEventRequest extends AbstractRequest {
     eventType: TurnEventType
 
-    constructor(playerId: string, version: number, eventType: TurnEventType) {
-        super(playerId,version);
+    constructor(playerId: string, turnId: number, eventType: TurnEventType) {
+        super(playerId, turnId);
         this.eventType = eventType;
     }
 }

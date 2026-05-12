@@ -1,9 +1,9 @@
 export class AbstractRequest {
     playerId: string
-    version: number
+    turnId: number
 
-    constructor(playerId: string,version:number) {
+    constructor(playerId: string, turnId: number) {
         this.playerId = playerId
-        this.version = version
+        this.turnId = turnId
     }
 }

@@ -12,7 +12,7 @@ import { TurnEventType } from './messages/requests/NextEventRequest.ts';
 // create enum based on this java code
 export const FinishTurnResponseType = {
     OK: "OK",
-    VERSION_MISMATCH: "VERSION_MISMATCH",
+    TURN_ID_MISMATCH: "TURN_ID_MISMATCH",
     NOT_YOUR_TURN: "NOT_YOUR_TURN"
 } as const
 
@@ -37,11 +37,11 @@ export default function ControlPanel() {
             [GameEventType.TURN_ADVANCED] : (event:NextEventResponse) => {
                 console.log('Turn finished event received:', event)
                 // You can add additional logic here to update the UI or state based on the event        
-                localStorage.setItem('version', event.newVersion.toString())
+                localStorage.setItem('turnId', event.newTurnId.toString())
                 localStorage.setItem('currentPlayer', event.nextPlayerId.toString())
                 
                 
-                if (event.status.toLocaleLowerCase() === FinishTurnResponseType.VERSION_MISMATCH.toLocaleLowerCase()) {
+                if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase()) {
                   // reload a page to get the latest game state from the server
                   console.log('Version mismatch, reloading page to get latest game state')
                   window.location.reload()
@@ -50,8 +50,8 @@ export default function ControlPanel() {
                 }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.OK.toLocaleLowerCase()) {
                   console.log('Turn finished successfully, updated version and current player')
                   // const playerId = localStorage.getItem('playerId') ?? ''
-                  // const version = localStorage.getItem('version') ?? '0'
-                  // publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, version as unknown as number))
+                  // const turnId = localStorage.getItem('turnId') ?? '0'
+                  // publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId as unknown as number))
                 }
             }
         })
@@ -76,9 +76,9 @@ export default function ControlPanel() {
 
     const handleNextMove = () => {
         const playerId = localStorage.getItem('playerId') ?? '';
-        const version = localStorage.getItem('version') ?? '';
-        console.log('Finish turn clicked, playerId:', playerId, 'version:', version);
-        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, version as unknown as number, TurnEventType.START_TIMER));
+        const turnId = localStorage.getItem('turnId') ?? '';
+        console.log('Finish turn clicked, playerId:', playerId, 'turnId:', turnId);
+        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId as unknown as number, TurnEventType.START_TIMER));
     }
 
   return (

@@ -83,7 +83,7 @@ function Lobby() {
         if (event.status === 'ok' && event.playerIds.includes(currentPlayerIdRef.current ?? '')) {
           localStorage.clear()
           localStorage.setItem('playerId', currentPlayerIdRef.current ?? '')
-          localStorage.setItem('version', event.version.toString())
+          localStorage.setItem('turnId', event.turnId.toString())
           localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
           window.location.href = '/game/control'
         } else if (event.status === 'error') {
