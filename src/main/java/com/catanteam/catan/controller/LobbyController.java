@@ -97,6 +97,6 @@ public class LobbyController {
         this.gameService.copyPlayersToGameState(lobbyService.getPlayers());
         lobbyService.setGameStarted(true);
         this.gameService.startGameLoop();
-        return new GameStartedResponse("ok", lobbyService.getCurrentPlayerIds(), this.gameService.getVersion(), this.gameService.getCurrentPlayerId());
+        return new GameStartedResponse("ok", lobbyService.getCurrentPlayerIds(), this.gameService.getTurnId(), this.gameService.getCurrentPlayerId());
     }
 }

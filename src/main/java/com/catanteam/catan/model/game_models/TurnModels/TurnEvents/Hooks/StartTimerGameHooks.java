@@ -29,6 +29,6 @@ public class StartTimerGameHooks implements EventHooks<StartTimerPayload> {
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", (Object) msg);
 
         // Example state mutation triggered by this event.
-        ctx.getGameState().setVersion(ctx.getGameState().getVersion() + 1);
+        ctx.getGameState().getTurnId().incrementAndGet();
     }
 }

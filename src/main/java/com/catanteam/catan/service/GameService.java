@@ -46,7 +46,7 @@ public class GameService {
         //     new PlayerLobbyState("2", "Player 2"),
         // });
         this.__initializeTurnEvents();
-        this.gameState.setVersion(1);
+        // turnId is initialised to 1 in the AtomicInteger field declaration
         this.gameState.setCurrentPlayerIndex(0);
         this.gameState.setCurrentTurn(new TurnState(this.turnEvents));
     }
@@ -121,20 +121,20 @@ public class GameService {
     private synchronized void advanceTurn() {
         int next = (gameState.getCurrentPlayerIndex() + 1) % gameState.getPlayerOrder().size();
         gameState.setCurrentPlayerIndex(next);
-        gameState.setVersion(gameState.getVersion() + 1);
+        gameState.getTurnId().incrementAndGet();
 
         __initializeTurnEvents();
         gameState.getCurrentTurn().setTurnEvents(this.turnEvents);
         gameState.getCurrentTurn().setCurrentEventIndex(0);
 
         // Broadcast turn change to all clients
-        AdvanceTurnResponse response = new AdvanceTurnResponse(AdvanceTurnResponseType.OK.getValue(), this.getCurrentPlayerId(), this.getVersion());
+        AdvanceTurnResponse response = new AdvanceTurnResponse(AdvanceTurnResponseType.OK.getValue(), this.getCurrentPlayerId(), this.getTurnId());
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }
 
-    public synchronized AdvanceTurnResponseType endCurrentEvent(String playerId, int version,TurnEventType eventType) {
-        if (version != gameState.getVersion()) {
-            return AdvanceTurnResponseType.VERSION_MISMATCH;
+    public synchronized AdvanceTurnResponseType endCurrentEvent(String playerId, int turnId,TurnEventType eventType) {
+        if (turnId != gameState.getTurnId().get()) {
+            return AdvanceTurnResponseType.TURN_ID_MISMATCH;
         }
         String currentPlayerId = gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
         if (!playerId.equals(currentPlayerId)) {
@@ -158,8 +158,8 @@ public class GameService {
         return gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
     }
 
-    public int getVersion() {
-        return gameState.getVersion();
+    public int getTurnId() {
+        return gameState.getTurnId().get();
     }
 
     // public synchronized AdvanceTurnResponseType finishTurn(String playerId, int version) {

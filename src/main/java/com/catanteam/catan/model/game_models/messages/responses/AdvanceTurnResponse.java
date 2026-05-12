@@ -8,8 +8,8 @@ import com.catanteam.catan.model.game_models.GameEventType;
 @EqualsAndHashCode(callSuper = true)
 public class AdvanceTurnResponse extends GeneralResponse {
 
-    public AdvanceTurnResponse(String status, String nextPlayerId, int newVersion) {
-        super(status, GameEventType.TURN_ADVANCED.getValue(),nextPlayerId,newVersion);
+    public AdvanceTurnResponse(String status, String nextPlayerId, int newTurnId) {
+        super(status, GameEventType.TURN_ADVANCED.getValue(),nextPlayerId,newTurnId);
     }
     
     public AdvanceTurnResponse(String status) {

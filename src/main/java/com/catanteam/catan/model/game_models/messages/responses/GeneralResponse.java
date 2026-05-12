@@ -9,5 +9,5 @@ public class GeneralResponse {
     private String status;
     private String type;
     private String nextPlayerId;
-    private int newVersion;
+    private int newTurnId;
 }

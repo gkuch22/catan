@@ -7,6 +7,6 @@ import lombok.Data;
 @Data
 public class NextEventRequest {
     private String playerId;
-    private int version;
+    private int turnId;
     private TurnEventType eventType;
 }
