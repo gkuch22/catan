@@ -8,10 +8,10 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 
 @Data
 public class TurnState {
-    private List<TurnEvent> turnEvents;
+    private List<TurnEvent<?>> turnEvents;
     private int currentEventIndex;
 
-    public TurnState(List<TurnEvent> turnEvents) {
+    public TurnState(List<TurnEvent<?>> turnEvents) {
         this.turnEvents = turnEvents;
         this.currentEventIndex = 0;
     }

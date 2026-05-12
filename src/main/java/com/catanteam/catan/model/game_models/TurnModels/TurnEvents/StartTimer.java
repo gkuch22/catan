@@ -16,10 +16,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class StartTimer extends TurnEvent {
+public class StartTimer extends TurnEvent<StartTimerPayload> {
     private final int duration;
     private long startTime;
-    private final EventHooks<StartTimerPayload> hooks;
 
     private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(1);
 
@@ -34,9 +33,9 @@ public class StartTimer extends TurnEvent {
     }
 
     public StartTimer(TurnPhase type,int duration, EventHooks<StartTimerPayload> hooks) {
-        super(type);
+        super(type, hooks);
         this.duration = duration;
-        this.hooks = hooks == null ? EventHooks.emptyHook() : hooks;
+        // this.hooks = hooks == null ? EventHooks.emptyHook() : hooks;
     }
 
     @Override

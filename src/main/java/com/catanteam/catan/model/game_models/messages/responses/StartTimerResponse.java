@@ -16,11 +16,12 @@ public class StartTimerResponse extends EventResponse{
         String status,
         String nextPlayerId,
         int newTurnId,
+        EventType eventType,
         long duration,
         long startPoint,
         TurnPhase turnPhase
     ) {
-        super(status,nextPlayerId,newTurnId,EventType.TIMER_STARTED,turnPhase);
+        super(status,nextPlayerId,newTurnId,eventType,turnPhase);
         this.duration = duration;
         this.startPoint = startPoint;
     }

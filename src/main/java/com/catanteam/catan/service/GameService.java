@@ -26,7 +26,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 @Service
 public class GameService {
     private final GameState gameState;
-    private final List<TurnEvent> turnEvents;
+    private final List<TurnEvent<?>> turnEvents;
     private final SimpMessagingTemplate simpMessagingTemplate;
 
     private final BlockingQueue<String> eventCompletionQueue = new LinkedBlockingQueue<>();
@@ -89,7 +89,7 @@ public class GameService {
                 if (turn == null) break;
 
                 int idx = turn.getCurrentEventIndex();
-                List<TurnEvent> events = turn.getTurnEvents();
+                List<TurnEvent<?>> events = turn.getTurnEvents();
 
                 if (idx >= events.size()) {
                     // All events for this turn done — advance to next player

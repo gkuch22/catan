@@ -3,7 +3,7 @@ package com.catanteam.catan.model.game_models.TurnModels.TurnEvents;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
-public class EmptyEvent extends TurnEvent {
+public class EmptyEvent extends TurnEvent<Void> {
     public EmptyEvent() {
         super(TurnPhase.EMPTY_EVENT);
     }
