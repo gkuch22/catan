@@ -7,6 +7,7 @@ import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
 
 import com.catanteam.catan.model.game_models.messages.requests.NextEventRequest;
+import com.catanteam.catan.model.game_models.messages.requests.GameReadyRequest;
 import com.catanteam.catan.service.GameService;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
@@ -38,6 +39,18 @@ public class GameController {
             AdvanceTurnResponse response = new AdvanceTurnResponse(res.getValue(), this.gameService.getCurrentPlayerId(), this.gameService.getTurnId());
             String user = headerAccessor.getSessionId();
             this.sendPrivateMessage(user, response);
+        }
+    }
+
+    @MessageMapping("/game.ready")
+    public void gameReady(GameReadyRequest request) {
+        if (request == null) {
+            return;
+        }
+
+        boolean shouldStart = this.gameService.markPlayerReadyAndShouldStart(request.getPlayerId());
+        if (shouldStart) {
+            this.gameService.startGameLoop();
         }
     }
 }

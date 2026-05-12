@@ -3,6 +3,7 @@ import SockJS from 'sockjs-client'
 import * as GameConfig from './GameConfig.ts'
 import { AbstractResponse } from './messages/responses/abstract_response.ts'
 import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts'
+import { GameReadyRequest } from './messages/requests/GameReadyRequest.ts'
 
 export const GameEventType = {
   TURN_ADVANCED: 'TURN_ADVANCED',
@@ -62,6 +63,9 @@ export class GameSocket {
         client.subscribe(GameConfig.EVENT_TOPIC_URL, (message: IMessage) => {
           onMessage(message)
         })
+
+        const playerId: string = localStorage.getItem('playerId') ?? ''
+        client.publish({ destination: GameConfig.GAME_READY, body: JSON.stringify(new GameReadyRequest(playerId)) })
       },
       onDisconnect: () => {
         options.onDisconnected()

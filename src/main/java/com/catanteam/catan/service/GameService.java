@@ -15,7 +15,9 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
 import java.util.Map;
 import java.util.List;
+import java.util.Set;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -31,6 +33,7 @@ public class GameService {
 
     private final BlockingQueue<String> eventCompletionQueue = new LinkedBlockingQueue<>();
     private final GameContext gameContext;
+    private final Set<String> readyPlayers;
 
     private volatile Thread gameLoopThread;
 
@@ -39,6 +42,7 @@ public class GameService {
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
         this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
+        this.readyPlayers = new HashSet<>();
 
         // this for testing purposes, will be removed later
         // this.copyPlayersToGameState(new PlayerLobbyState[] {
@@ -116,6 +120,32 @@ public class GameService {
         gameLoopThread.setDaemon(true);
         gameLoopThread.setName("game-loop");
         gameLoopThread.start();
+    }
+
+    public synchronized void resetGameStartReadiness() {
+        this.readyPlayers.clear();
+    }
+
+    public synchronized boolean markPlayerReadyAndShouldStart(String playerId) {
+        if (playerId == null || playerId.isBlank()) {
+            return false;
+        }
+
+        if (!this.gameState.getPlayers().containsKey(playerId)) {
+            return false;
+        }
+
+        this.readyPlayers.add(playerId);
+        int totalPlayers = this.gameState.getPlayerOrder().size();
+        if (totalPlayers == 0 || this.readyPlayers.size() < totalPlayers) {
+            return false;
+        }
+
+        boolean shouldStart = gameLoopThread == null || !gameLoopThread.isAlive();
+        if (shouldStart) {
+            this.readyPlayers.clear();
+        }
+        return shouldStart;
     }
 
     private synchronized void advanceTurn() {
