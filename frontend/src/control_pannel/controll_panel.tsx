@@ -7,7 +7,7 @@ import { EventOrganizer } from './event_orginizer.ts';
 import { GameEventType } from './socket.ts'
 import type { NextEventResponse } from './messages/responses/NextEventResponse.ts';
 import { NextEventRequest } from './messages/requests/NextEventRequest.ts';
-import { TurnEventType } from './messages/requests/NextEventRequest.ts';
+import { TurnPhase } from './messages/requests/NextEventRequest.ts';
 
 // create enum based on this java code
 export const FinishTurnResponseType = {
@@ -37,8 +37,8 @@ export default function ControlPanel() {
             [GameEventType.TURN_ADVANCED] : (event:NextEventResponse) => {
                 console.log('Turn finished event received:', event)
                 // You can add additional logic here to update the UI or state based on the event        
-                localStorage.setItem('turnId', event.newTurnId.toString())
-                localStorage.setItem('currentPlayer', event.nextPlayerId.toString())
+                localStorage.setItem('turnId', event.currentTurnId.toString())
+                localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
                 
                 
                 if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase()) {
@@ -78,7 +78,7 @@ export default function ControlPanel() {
         const playerId = localStorage.getItem('playerId') ?? '';
         const turnId = localStorage.getItem('turnId') ?? '';
         console.log('Finish turn clicked, playerId:', playerId, 'turnId:', turnId);
-        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId as unknown as number, TurnEventType.START_TIMER));
+        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId as unknown as number, TurnPhase.START_TIMER));
     }
 
   return (

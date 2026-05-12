@@ -28,7 +28,7 @@ public class TurnState {
         }
     }
 
-    public TurnEventType getCurrentEventType() {
+    public TurnPhase getCurrentEventType() {
         if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
             return turnEvents.get(currentEventIndex).getType();
         }

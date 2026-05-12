@@ -1,11 +1,11 @@
 package com.catanteam.catan.model.game_models.TurnModels.TurnEvents;
 
 import com.catanteam.catan.model.game_models.GameContext;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEventType;
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
 public class EmptyEvent extends TurnEvent {
     public EmptyEvent() {
-        super(TurnEventType.EMPTY_EVENT);
+        super(TurnPhase.EMPTY_EVENT);
     }
 
     @Override

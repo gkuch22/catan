@@ -1,14 +1,14 @@
 package com.catanteam.catan.model.game_models.TurnModels.TurnEvents;
 
 import com.catanteam.catan.model.game_models.GameContext;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEventType;
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import lombok.Data;
 
 @Data
 public abstract class TurnEvent {
-    protected TurnEventType type;
+    protected TurnPhase type;
 
-    public TurnEvent(TurnEventType type) {
+    public TurnEvent(TurnPhase type) {
         this.type = type;
     }
 

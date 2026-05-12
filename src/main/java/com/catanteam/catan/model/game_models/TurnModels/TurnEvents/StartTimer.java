@@ -1,7 +1,7 @@
 package com.catanteam.catan.model.game_models.TurnModels.TurnEvents;
 
 import com.catanteam.catan.model.game_models.GameContext;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEventType;
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.Hooks.EventHooks;
 
 import lombok.Data;
@@ -21,23 +21,19 @@ public class StartTimer extends TurnEvent {
     private long startTime;
     private final EventHooks<StartTimerPayload> hooks;
 
-    // shared scheduler for all StartTimer instances
     private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(1);
 
-    // handle to the scheduled task so endEvent can cancel it
     private transient ScheduledFuture<?> scheduledFuture;
 
-    // guards against running completion logic more than once
     private final AtomicBoolean ended = new AtomicBoolean(false);
 
-    // generation counter to invalidate stale scheduled callbacks after force-end
     private final AtomicLong runId = new AtomicLong(0);
 
-    public StartTimer(TurnEventType type,int duration) {
+    public StartTimer(TurnPhase type,int duration) {
         this(type,duration, EventHooks.emptyHook());
     }
 
-    public StartTimer(TurnEventType type,int duration, EventHooks<StartTimerPayload> hooks) {
+    public StartTimer(TurnPhase type,int duration, EventHooks<StartTimerPayload> hooks) {
         super(type);
         this.duration = duration;
         this.hooks = hooks == null ? EventHooks.emptyHook() : hooks;
@@ -48,7 +44,7 @@ public class StartTimer extends TurnEvent {
         if (ended.get()) return;
         long currentRunId = runId.incrementAndGet();
         startTime = System.currentTimeMillis();
-        StartTimerPayload payload = new StartTimerPayload(startTime, duration);
+        StartTimerPayload payload = new StartTimerPayload(this.type,startTime, duration);
         hooks.onStart(ctx, payload);
         System.out.println("Timer started: " + startTime + ", duration: " + duration + "ms");
 
@@ -66,7 +62,7 @@ public class StartTimer extends TurnEvent {
         }
         if (ended.compareAndSet(false, true)) {
             System.out.println("Timer ended: " + System.currentTimeMillis());
-            hooks.onComplete(ctx, new StartTimerPayload(startTime, duration), EventCompletionReason.NATURAL_END);
+            hooks.onComplete(ctx, new StartTimerPayload(this.type,startTime, duration), EventCompletionReason.NATURAL_END);
             ctx.signalEventComplete();
         }
     }
@@ -80,7 +76,7 @@ public class StartTimer extends TurnEvent {
                 System.out.println("Timer force-ended at: " + System.currentTimeMillis());
                 scheduledFuture.cancel(true);
             }
-            hooks.onComplete(ctx, new StartTimerPayload(startTime, duration), EventCompletionReason.FORCE_END);
+            hooks.onComplete(ctx, new StartTimerPayload(this.type,startTime, duration), EventCompletionReason.FORCE_END);
             ctx.signalEventComplete();
         }
     }

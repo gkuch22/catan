@@ -11,7 +11,7 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StartTimer;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.Hooks.StartTimerGameHooks;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEventType;
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
 import java.util.Map;
 import java.util.List;
@@ -54,7 +54,7 @@ public class GameService {
     private void __initializeTurnEvents() {
         this.turnEvents.clear();
         this.turnEvents.add(new EmptyEvent());
-        this.turnEvents.add(new StartTimer(TurnEventType.START_TIMER,10000, new StartTimerGameHooks()));
+        this.turnEvents.add(new StartTimer(TurnPhase.START_TIMER,10000, new StartTimerGameHooks()));
     }
 
     public void copyPlayersToGameState(PlayerLobbyState[] players) {
@@ -132,7 +132,7 @@ public class GameService {
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }
 
-    public synchronized AdvanceTurnResponseType endCurrentEvent(String playerId, int turnId,TurnEventType eventType) {
+    public synchronized AdvanceTurnResponseType endCurrentEvent(String playerId, int turnId,TurnPhase eventType) {
         if (turnId != gameState.getTurnId().get()) {
             return AdvanceTurnResponseType.TURN_ID_MISMATCH;
         }
@@ -144,9 +144,9 @@ public class GameService {
         // check if current event is Timer
         TurnState turn = gameState.getCurrentTurn();
         // if (turn == null) return AdvanceTurnResponseType.TURN_NOT_FINISHED;
-        TurnEventType currentEventType = turn.getCurrentEventType();
+        TurnPhase currentEventType = turn.getCurrentEventType();
         if (currentEventType != eventType ||
-            (currentEventType != TurnEventType.START_TIMER && currentEventType != TurnEventType.PLAYER_ACTION)
+            (currentEventType != TurnPhase.START_TIMER && currentEventType != TurnPhase.PLAYER_ACTION)
         ) {
             return AdvanceTurnResponseType.STRICT_EVENT;
         }

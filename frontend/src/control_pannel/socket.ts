@@ -58,6 +58,10 @@ export class GameSocket {
         client.subscribe(GameConfig.GAME_USER_QUEUE_URL, (message: IMessage) => {
           onMessage(message)
         })
+
+        client.subscribe(GameConfig.EVENT_TOPIC_URL, (message: IMessage) => {
+          onMessage(message)
+        })
       },
       onDisconnect: () => {
         options.onDisconnected()

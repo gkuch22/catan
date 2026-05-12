@@ -15,13 +15,24 @@ import lombok.NoArgsConstructor;
 public class GameState {
     private Map<String, Player> players;
     private List<String> playerOrder;
-    private int currentPlayerIndex;
+    private AtomicInteger currentPlayerIndex = new AtomicInteger(0);
     private AtomicInteger turnId = new AtomicInteger(1);
     private TurnState currentTurn;
 
     public GameState(Map<String, Player> players, List<String> playerOrder) {
         this.players = players;
         this.playerOrder = playerOrder;
-        this.currentPlayerIndex = 0;
+    }
+
+    public int getCurrentPlayerIndex(){
+        return this.currentPlayerIndex.get();
+    }
+
+    public void setCurrentPlayerIndex(int newValue){
+        this.currentPlayerIndex.set(newValue);
+    }
+
+    public String getCurrentPlayerId(){
+        return playerOrder.get(this.getCurrentPlayerIndex());
     }
 }

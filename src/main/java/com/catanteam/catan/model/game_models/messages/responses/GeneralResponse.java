@@ -8,6 +8,6 @@ import lombok.AllArgsConstructor;
 public class GeneralResponse {
     private String status;
     private String type;
-    private String nextPlayerId;
-    private int newTurnId;
+    private String currentPlayerId;
+    private int currentTurnId;
 }

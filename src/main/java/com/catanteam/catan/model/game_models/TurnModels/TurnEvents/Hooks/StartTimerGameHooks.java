@@ -1,8 +1,10 @@
 package com.catanteam.catan.model.game_models.TurnModels.TurnEvents.Hooks;
 
 import com.catanteam.catan.model.game_models.GameContext;
+import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventCompletionReason;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StartTimerPayload;
+import com.catanteam.catan.model.game_models.messages.responses.StartTimerResponse;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -10,11 +12,18 @@ import java.util.Map;
 public class StartTimerGameHooks implements EventHooks<StartTimerPayload> {
     @Override
     public void onStart(GameContext ctx, StartTimerPayload payload) {
-        Map<String, Object> msg = new HashMap<>();
-        msg.put("type", "START_TIMER_STARTED");
-        msg.put("startTime", payload.getStartTime());
-        msg.put("duration", payload.getDuration());
-        ctx.getMessagingTemplate().convertAndSend("/topic/game/event", (Object) msg);
+        GameState state = ctx.getGameState();
+        int currentTurnId = state.getTurnId().get();
+
+        StartTimerResponse res = new StartTimerResponse(
+            "ok",
+            state.getCurrentPlayerId(),
+            currentTurnId, 
+            payload.getDuration(), 
+            payload.getStartTime(),
+            payload.getTurnPhase()
+        );
+        ctx.getMessagingTemplate().convertAndSend("/topic/game/event", (Object) res);
     }
 
     @Override
@@ -29,6 +38,6 @@ public class StartTimerGameHooks implements EventHooks<StartTimerPayload> {
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", (Object) msg);
 
         // Example state mutation triggered by this event.
-        ctx.getGameState().getTurnId().incrementAndGet();
+        // ctx.getGameState().getTurnId().incrementAndGet();
     }
 }

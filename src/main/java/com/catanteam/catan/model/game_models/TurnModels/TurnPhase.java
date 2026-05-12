@@ -3,7 +3,7 @@ package com.catanteam.catan.model.game_models.TurnModels;
 import lombok.AllArgsConstructor;
 
 @AllArgsConstructor
-public enum TurnEventType {
+public enum TurnPhase {
     START_TIMER("START_TIMER"),
     DICE_ROLLED("DICE_ROLLED"),
     RESOURCES_DISTRIBUTED("RESOURCES_DISTRIBUTED"),
