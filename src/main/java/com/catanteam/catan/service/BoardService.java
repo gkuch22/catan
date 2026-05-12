@@ -115,7 +115,7 @@ public class BoardService {
       if(nDiceNumber == 6 || nDiceNumber == 8) return true;
     }
     if(currRow > 0){
-      if(currCol > 0 && currCol < hexes[currRow - 1].length){
+      if(currCol < hexes[currRow - 1].length){
         int nDiceNumber = hexes[currRow - 1][currCol].getDiceNumber();
         if(nDiceNumber == 6 || nDiceNumber == 8) return true;
       }
