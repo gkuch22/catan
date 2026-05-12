@@ -1,6 +1,6 @@
 package com.catanteam.catan.service;
 
-import com.catanteam.catan.model.*;
+import com.catanteam.catan.model.board_models.*;
 import org.springframework.stereotype.Service;
 
 import java.util.*;

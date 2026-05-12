@@ -2,7 +2,6 @@ package com.catanteam.catan.model.LobbyModels.LobbyMessages.requests;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.EqualsAndHashCode;
-import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
 
 @Data
 @NoArgsConstructor

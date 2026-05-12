@@ -81,7 +81,11 @@ function Lobby() {
       [LobbyEventType.START]: (event: GameStartedResponse) => {
         console.log('Received GAME_STARTED event:', event.status, event.type)
         if (event.status === 'ok' && event.playerIds.includes(currentPlayerIdRef.current ?? '')) {
-          window.location.href = '/game'
+          localStorage.clear()
+          localStorage.setItem('playerId', currentPlayerIdRef.current ?? '')
+          localStorage.setItem('turnId', event.turnId.toString())
+          localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
+          window.location.href = '/game/control'
         } else if (event.status === 'error') {
           setStatusMessage('Only the player can start a game')
         }

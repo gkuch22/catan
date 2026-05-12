@@ -36,11 +36,11 @@ public class LobbyService {
         return players.remove(playerId) != null;
     }
 
-    public boolean isGameStarted() {
+    public synchronized boolean isGameStarted() {
         return gameStarted;
     }
 
-    public void setGameStarted(boolean gameStarted) {
+    public synchronized void setGameStarted(boolean gameStarted) {
         this.gameStarted = gameStarted;
     }
 

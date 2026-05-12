@@ -7,14 +7,18 @@ import com.catanteam.catan.model.LobbyModels.LobbyEventType;
 @EqualsAndHashCode(callSuper = true)
 public class GameStartedResponse extends AbstractResponse {
     private String[] playerIds;
+    private int turnId;
+    private String currentPlayerId;
 
-    public GameStartedResponse(String status, String[] playerIds) {
+    public GameStartedResponse(String status, String[] playerIds, int turnId, String currentPlayerId) {
         super(status, LobbyEventType.START.getValue());
         this.playerIds = playerIds;
+        this.turnId = turnId;
+        this.currentPlayerId = currentPlayerId;
     }
 
     public GameStartedResponse(String status) {
-        this(status, null);
+        this(status, null, -1, null);
     }
 }
 

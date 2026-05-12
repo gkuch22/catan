@@ -1,0 +1,13 @@
+package com.catanteam.catan.model.game_models.messages.responses;
+
+import lombok.Data;
+import lombok.AllArgsConstructor;
+
+@Data
+@AllArgsConstructor
+public class GeneralResponse {
+    private String status;
+    private String type;
+    private String currentPlayerId;
+    private int currentTurnId;
+}

@@ -2,6 +2,7 @@ import './App.css'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Game from './Game.tsx'
 import Lobby from './lobby/Lobby.tsx'
+import ControlPanel from './control_pannel/controll_panel'
 
 function App() {
   return (
@@ -10,6 +11,7 @@ function App() {
         <Route path="/" element={<Navigate to="/Lobby" replace />} />
         <Route path="/Lobby" element={<Lobby />} />
         <Route path="/game" element={<Game />} />
+        <Route path="/game/control" element={<ControlPanel />} />
         <Route path="*" element={<Navigate to="/Lobby" replace />} />
       </Routes>
     </BrowserRouter>
