@@ -41,15 +41,22 @@ export default function ControlPanel() {
     const gameSocketRef = useRef<GameSocket | null>(null);
 
     const applyTimerPayload = (event: StartTimerResponse) => {
-      const startPoint = Number(event.startPoint ?? 0)
-      const duration = Number(event.duration ?? 0)
-      const now = Date.now()
-      const remaining = Math.max(0, startPoint + duration - now)
+      const serverStartPointMs = Number(event.startPoint ?? 0)
+      const durationMs = Math.max(0, Number(event.duration ?? 0))
+      const nowMs = Date.now()
 
-      setTimerStartPointMs(startPoint)
-      setTimerDurationMs(duration)
-      setTimeLeftMs(remaining)
-      setIsTimerActive(remaining > 0)
+      // Keep countdown stable across clients with unsynced system clocks.
+      const elapsedByServerClockMs = nowMs - serverStartPointMs
+      const elapsedMs = elapsedByServerClockMs > 0 ? Math.min(elapsedByServerClockMs, durationMs) : 0
+      const remainingMs = Math.max(0, durationMs - elapsedMs)
+
+      // Anchor interval math to local wall clock to avoid drift from server timestamps.
+      const localStartPointMs = nowMs - elapsedMs
+
+      setTimerStartPointMs(localStartPointMs)
+      setTimerDurationMs(durationMs)
+      setTimeLeftMs(remainingMs)
+      setIsTimerActive(remainingMs > 0)
     }
 
 

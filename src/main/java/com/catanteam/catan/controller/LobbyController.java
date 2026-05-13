@@ -12,16 +12,12 @@ import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.LeaveRespon
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.ReadyResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.GameStartedResponse;
 
-import java.util.Set;
-
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.messaging.simp.user.SimpSession;
-import org.springframework.messaging.simp.user.SimpUser;
 import org.springframework.messaging.simp.user.SimpUserRegistry;
 import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
@@ -31,7 +27,6 @@ public class LobbyController {
     private final LobbyService lobbyService;
     private final GameService gameService;
     private final SimpMessagingTemplate simpMessagingTemplate;
-    private final SimpUserRegistry simpUserRegistry;
 
     public LobbyController(
         LobbyService lobbyService,
@@ -42,7 +37,6 @@ public class LobbyController {
         this.lobbyService = lobbyService;
         this.gameService = gameService;
         this.simpMessagingTemplate = simpMessagingTemplate;
-        this.simpUserRegistry = simpUserRegistry;
     }
 
     // @GetMapping("/lobby")

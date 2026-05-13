@@ -1,7 +1,6 @@
 package com.catanteam.catan.model.game_models;
 import lombok.Data;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;

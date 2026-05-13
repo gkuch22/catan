@@ -1,7 +1,6 @@
-import type { AbstractResponse } from './LobbyMessages/Responses/AbstractResponse'
 import type { LobbyEvent, LobbyEventType } from './LobbySocket'
 
-type LobbyEventHandler = (event: AbstractResponse) => void
+type LobbyEventHandler = (event: any) => void
 type LobbyEventHandlersByType = Partial<Record<LobbyEventType, LobbyEventHandler>>
 
 export class EventOrganizer {

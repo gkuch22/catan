@@ -16,9 +16,9 @@ export type GameEventType =
 
 export class GameEvent {
   type: GameEventType
-  response: AbstractResponse
+  response: AbstractResponse | null
 
-  constructor(type: GameEventType = GameEventType.UNKNOWN, response: AbstractResponse = null) {
+  constructor(type: GameEventType = GameEventType.UNKNOWN, response: AbstractResponse | null = null) {
     this.type = type
     this.response = response
   }

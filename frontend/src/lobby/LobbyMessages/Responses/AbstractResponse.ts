@@ -1,4 +1,4 @@
 export abstract class AbstractResponse {
-    status: string
-    type: string
+    status!: string
+    type!: string
 }

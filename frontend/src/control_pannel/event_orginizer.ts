@@ -28,6 +28,9 @@ export class EventOrganizer {
     handle(event: GameEvent) {
         const handler = this.events.get(event.type)
         console.log('Handling event of type:', event.type)
+        if (!event.response) {
+            return
+        }
         handler?.(event.response)
     }
 }
