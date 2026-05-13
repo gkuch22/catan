@@ -9,17 +9,20 @@ import org.springframework.messaging.simp.SimpMessageType;
 import com.catanteam.catan.model.game_models.messages.requests.NextEventRequest;
 import com.catanteam.catan.model.game_models.messages.requests.GameReadyRequest;
 import com.catanteam.catan.service.GameService;
+import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 
 @RestController
 public class GameController {
     private final GameService gameService;
+    private final LobbyService lobbyService;
     private final SimpMessagingTemplate simpMessagingTemplate;
 
-    public GameController(GameService gameService, SimpMessagingTemplate simpMessagingTemplate) {
+    public GameController(GameService gameService, LobbyService lobbyService ,SimpMessagingTemplate simpMessagingTemplate) {
         this.gameService = gameService;
         this.simpMessagingTemplate = simpMessagingTemplate;
+        this.lobbyService = lobbyService;
     }
 
     private void sendPrivateMessage(String sessionId, Object payload) {
@@ -45,6 +48,10 @@ public class GameController {
     @MessageMapping("/game.ready")
     public void gameReady(GameReadyRequest request) {
         if (request == null) {
+            return;
+        }
+
+        if(!lobbyService.isGameStarted() || gameService.gameLoopOn()){
             return;
         }
 

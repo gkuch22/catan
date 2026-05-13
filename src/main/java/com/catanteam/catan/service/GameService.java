@@ -35,6 +35,7 @@ public class GameService {
     private final GameContext gameContext;
     private final Set<String> readyPlayers;
 
+
     private volatile Thread gameLoopThread;
 
     public GameService(SimpMessagingTemplate simpMessagingTemplate) {
@@ -43,6 +44,7 @@ public class GameService {
         this.simpMessagingTemplate = simpMessagingTemplate;
         this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
         this.readyPlayers = new HashSet<>();
+        this.gameLoopThread = null;
 
         // this for testing purposes, will be removed later
         // this.copyPlayersToGameState(new PlayerLobbyState[] {
@@ -78,6 +80,11 @@ public class GameService {
     public List<String> getPlayerOrder() {
         return this.gameState.getPlayerOrder();
     }
+
+    public synchronized boolean gameLoopOn(){
+        return !(this.gameLoopThread==null);
+    }
+
 
     public synchronized void startGameLoop() {
         System.out.println("Starting Game loop");

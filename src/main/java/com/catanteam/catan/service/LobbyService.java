@@ -12,7 +12,7 @@ public class LobbyService {
     private Map<String, PlayerLobbyState> pendingPlayers = new ConcurrentHashMap<>();
     private boolean gameStarted = false;
 
-    public PlayerLobbyState addPlayer(String playerName) throws IllegalArgumentException {
+    public synchronized PlayerLobbyState addPlayer(String playerName) throws IllegalArgumentException {
         boolean playerExist = pendingPlayers.values().stream().anyMatch(p -> p.getName().toLowerCase().equals(playerName.toLowerCase()));
         if (playerExist) {
             // Handle duplicate player name case (e.g., throw an exception or return an error response)
@@ -26,25 +26,27 @@ public class LobbyService {
         return newPlayer;
     }
 
-    public PlayerLobbyState ackPlayer(String playerId, String playerName) throws IllegalArgumentException {
+    public synchronized PlayerLobbyState ackPlayer(String playerId, String playerName) throws IllegalArgumentException {
         boolean playerExist = pendingPlayers.containsKey(playerId);
         if (!playerExist) {
             throw new IllegalArgumentException("Such player did not join!!!");
         }   
         PlayerLobbyState player = pendingPlayers.get(playerId);
         players.put(playerId, player);
+        
         return player;
     }
 
-    public PlayerLobbyState[] getPlayers() {
+    public synchronized PlayerLobbyState[] getPlayers() {
         return players.values().toArray(new PlayerLobbyState[0]);
     }
 
-    public PlayerLobbyState getPlayerById(String playerId) {
+    public synchronized PlayerLobbyState getPlayerById(String playerId) {
         return players.get(playerId);
     }
 
-    public boolean removePlayerById(String playerId) {
+    public synchronized boolean removePlayerById(String playerId) {
+        pendingPlayers.remove(playerId);
         return players.remove(playerId) != null;
     }
 
