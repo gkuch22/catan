@@ -30,23 +30,45 @@ function Lobby() {
     [players, currentPlayerId],
   )
 
-
+  const publish = (destination: string, body: AbstractRequest) => {
+    if (lobbySocketRef.current?.publish(destination, body)) {
+      return true
+    }
+    setStatusMessage('Still connecting... please try again')
+    return false
+  }
   
   const eventOrganizerRef = useRef(
     new EventOrganizer({
       [LobbyEventType.JOIN]: (event: JoinResponse) => {
         // update player list and set current player id if the event is for the current player
         if (event.status === 'error') {
-          setStatusMessage("Player with such name already exists")
+          setStatusMessage(event.status)
           return
         }
         console.log('Received JOIN event:', event.playerId, event.playerName, event.status, event.type)
-        setPlayers((prev) => [...prev, new PlayerLobbyState(event.playerId, event.playerName, false)])
+        localStorage.setItem('playerId',event.playerId);
+        publish(LobbyConfig.LOBBY_ACK_URL,new JoinRequest(event.playerName,event.playerId))
+        // setPlayers((prev) => [...prev, new PlayerLobbyState(event.playerId, event.playerName, false)])
         // JOIN is broadcast to all clients; only set current player for this browser session.
+        // const localPlayerId = localStorage.getItem('playerId')
+        // if (event.itsYou == true) {
+        //   localStorage.setItem('playerId',event.playerId);
+        //   setCurrentPlayerId(event.playerId)
+        // }
+      },
+      [LobbyEventType.ACK] : (event: JoinResponse) =>{
+        if (event.status === 'error') {
+          setStatusMessage(event.status)
+          return
+        }
+        console.log('Received ack event:', event.playerId, event.playerName, event.status, event.type)
+        setPlayers((prev) => [...prev, new PlayerLobbyState(event.playerId, event.playerName, false)])
         const localPlayerId = localStorage.getItem('playerId')
-        if (localPlayerId && event.playerId === localPlayerId) {
+        if (localPlayerId === event.playerId) {
           setCurrentPlayerId(event.playerId)
         }
+
       },
       [LobbyEventType.PAGE_OPENED]: (event:PageOpenResponse) => {
         // update player ready status in the player list
@@ -93,14 +115,6 @@ function Lobby() {
     }),
   )
 
-  const publish = (destination: string, body: AbstractRequest) => {
-    if (lobbySocketRef.current?.publish(destination, body)) {
-      return true
-    }
-    setStatusMessage('Still connecting... please try again')
-    return false
-  }
-
   useEffect(() => {
     const lobbySocket = new LobbySocket(LobbyConfig.LOBBY_SOCKET_URL)
     lobbySocketRef.current = lobbySocket
@@ -130,10 +144,10 @@ function Lobby() {
       return
     }
     // generate sha256 hash of the name+timestamp to use as player id;
-    const playerId = crypto.randomUUID()
+    // const playerId = crypto.randomUUID()
 
-    localStorage.setItem('playerId', playerId)
-    publish(LobbyConfig.LOBBY_JOIN_URL, new JoinRequest(name, playerId))
+    localStorage.removeItem('playerId')
+    publish(LobbyConfig.LOBBY_JOIN_URL, new JoinRequest(name))
   }
 
   const handleToggleReady = (playerId: string) => {

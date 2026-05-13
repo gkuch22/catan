@@ -7,6 +7,7 @@ import { GameReadyRequest } from './messages/requests/GameReadyRequest.ts'
 
 export const GameEventType = {
   TURN_ADVANCED: 'TURN_ADVANCED',
+  EVENT_HAPPENED: 'EVENT_HAPPENED',
   UNKNOWN: 'UNKNOWN',
 } as const
 

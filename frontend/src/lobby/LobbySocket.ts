@@ -10,6 +10,7 @@ export const LobbyEventType = {
   READY: 'READY',
   LEAVE: 'LEAVE',
   START: 'START',
+  ACK: 'ACK'
 } as const
 
 export type LobbyEventType =

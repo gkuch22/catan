@@ -2,6 +2,7 @@ package com.catanteam.catan.controller;
 
 import com.catanteam.catan.service.GameService;
 import com.catanteam.catan.service.LobbyService;
+import com.catanteam.catan.model.LobbyModels.LobbyEventType;
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.JoinMessage;
@@ -11,8 +12,17 @@ import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.LeaveRespon
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.ReadyResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.GameStartedResponse;
 
+import java.util.Set;
+
+import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.user.SimpSession;
+import org.springframework.messaging.simp.user.SimpUser;
+import org.springframework.messaging.simp.user.SimpUserRegistry;
 import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
 
@@ -20,10 +30,19 @@ import org.springframework.stereotype.Controller;
 public class LobbyController {
     private final LobbyService lobbyService;
     private final GameService gameService;
+    private final SimpMessagingTemplate simpMessagingTemplate;
+    private final SimpUserRegistry simpUserRegistry;
 
-    public LobbyController(LobbyService lobbyService, GameService gameService) {
+    public LobbyController(
+        LobbyService lobbyService,
+        GameService gameService,
+        SimpMessagingTemplate simpMessagingTemplate,
+        SimpUserRegistry simpUserRegistry
+    ) {
         this.lobbyService = lobbyService;
         this.gameService = gameService;
+        this.simpMessagingTemplate = simpMessagingTemplate;
+        this.simpUserRegistry = simpUserRegistry;
     }
 
     // @GetMapping("/lobby")
@@ -35,18 +54,59 @@ public class LobbyController {
     //     return "ok";
     // }
 
-    @MessageMapping("/lobby.join")
+    @MessageMapping("/lobby.ack")
     @SendTo("/topic/lobby")
-    public JoinResponse join(JoinMessage message) {
+    public JoinResponse ack(JoinMessage message, SimpMessageHeaderAccessor headerAccessor) {
+        System.out.println("Attempting to ack player: " + message.getPlayerName() + message.getPlayerId());
+        
+        try{
+            PlayerLobbyState newPlayer = lobbyService.ackPlayer(message.getPlayerId(),message.getPlayerName());
+            JoinResponse res = JoinResponse.getAck("success", newPlayer.getId(), newPlayer.getName(), false);
+            return res;
+        } catch (IllegalArgumentException e) {
+            JoinResponse res = new JoinResponse(e.getMessage());
+            res.setType(LobbyEventType.ACK.getValue());
+            return res;
+        }
+    
+    }
+    
+
+    @MessageMapping("/lobby.join")
+    public void join(JoinMessage message, SimpMessageHeaderAccessor headerAccessor) {
         System.out.println("Received join request from player: " + message.getPlayerName());
+        String senderSessionId = headerAccessor.getSessionId();
         try {
-            System.out.println("Attempting to join player: " + message.getPlayerName());
-            PlayerLobbyState newPlayer = lobbyService.addPlayer(message.getPlayerId(), message.getPlayerName());
-            return new JoinResponse("success", newPlayer.getId(), newPlayer.getName());
+            PlayerLobbyState newPlayer = lobbyService.addPlayer(message.getPlayerName());
+
+            JoinResponse senderResponse = JoinResponse.getJoin("success", newPlayer.getId(), newPlayer.getName(), true);
+
+            if (senderSessionId != null) {
+                simpMessagingTemplate.convertAndSendToUser(
+                    senderSessionId,
+                    "/queue/lobby",
+                    senderResponse,
+                    createHeaders(senderSessionId)
+                );
+            }
         } catch (IllegalArgumentException e) {
             System.err.println("Error joining lobby: " + e.getMessage());
-            return new JoinResponse("error");
+            if (senderSessionId != null) {
+                simpMessagingTemplate.convertAndSendToUser(
+                    senderSessionId,
+                    "/queue/lobby",
+                    new JoinResponse(e.getMessage()),
+                    createHeaders(senderSessionId)
+                );
+            }
         }
+    }
+
+    private MessageHeaders createHeaders(String sessionId) {
+        SimpMessageHeaderAccessor headerAccessor = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+        headerAccessor.setSessionId(sessionId);
+        headerAccessor.setLeaveMutable(true);
+        return headerAccessor.getMessageHeaders();
     }
 
     // send only to the player who opened the page

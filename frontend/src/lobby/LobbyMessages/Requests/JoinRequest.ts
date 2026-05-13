@@ -1,12 +1,10 @@
-import { AbstractRequest } from './AbstractRequest.ts'
+import { AbstractRequest } from "./AbstractRequest"
 
-export class JoinRequest extends AbstractRequest {
+export class JoinRequest extends AbstractRequest{
     playerName: string
-    playerId: string
 
-    constructor(playerName: string, playerId: string) {
-        super()
+    constructor(playerName: string,playerId:string='') {
+        super(playerId)
         this.playerName = playerName
-        this.playerId = playerId
     }
 }

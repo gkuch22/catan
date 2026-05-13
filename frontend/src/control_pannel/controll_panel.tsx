@@ -1,6 +1,6 @@
 import './controll_panel.css';
 import * as GameConfig from './GameConfig.ts'
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GameSocket, type GameEvent } from './socket.ts';
 import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts';
 import { EventOrganizer } from './event_orginizer.ts';
@@ -8,6 +8,10 @@ import { GameEventType } from './socket.ts'
 import type { NextEventResponse } from './messages/responses/NextEventResponse.ts';
 import { NextEventRequest } from './messages/requests/NextEventRequest.ts';
 import { TurnPhase } from './messages/requests/NextEventRequest.ts';
+import {
+  StartTimerResponse,
+  TimerEventType,
+} from './messages/responses/StartTimerResponse.ts';
 
 // create enum based on this java code
 export const FinishTurnResponseType = {
@@ -21,6 +25,11 @@ export type FinishTurnResponseType =
 
 
 export default function ControlPanel() {
+    const [timerDurationMs, setTimerDurationMs] = useState(0)
+    const [timerStartPointMs, setTimerStartPointMs] = useState(0)
+    const [timeLeftMs, setTimeLeftMs] = useState(0)
+    const [isTimerActive, setIsTimerActive] = useState(false)
+
     const publish = (destination: string, body: AbstractRequest) => {
         if (gameSocketRef.current?.publish(destination, body)) {
           return true
@@ -30,6 +39,18 @@ export default function ControlPanel() {
 
 
     const gameSocketRef = useRef<GameSocket | null>(null);
+
+    const applyTimerPayload = (event: StartTimerResponse) => {
+      const startPoint = Number(event.startPoint ?? 0)
+      const duration = Number(event.duration ?? 0)
+      const now = Date.now()
+      const remaining = Math.max(0, startPoint + duration - now)
+
+      setTimerStartPointMs(startPoint)
+      setTimerDurationMs(duration)
+      setTimeLeftMs(remaining)
+      setIsTimerActive(remaining > 0)
+    }
 
 
     const eventOrganizerRef = useRef(
@@ -49,11 +70,23 @@ export default function ControlPanel() {
                 
                 }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.OK.toLocaleLowerCase()) {
                   console.log('Turn finished successfully, updated version and current player')
-                  // const playerId = localStorage.getItem('playerId') ?? ''
-                  // const turnId = localStorage.getItem('turnId') ?? '0'
-                  // publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId as unknown as number))
                 }
-            }
+            },
+            [GameEventType.EVENT_HAPPENED]: (rawEvent) => {
+              const event = rawEvent as StartTimerResponse
+              if (!event?.eventType) {
+                return
+              }
+
+              if (event.eventType === TimerEventType.TIMER_STARTED) {
+                applyTimerPayload(event)
+              }
+
+              if (event.eventType === TimerEventType.TIMER_FINISHED) {
+                setTimeLeftMs(0)
+                setIsTimerActive(false)
+              }
+            },
         })
     )
 
@@ -74,6 +107,34 @@ export default function ControlPanel() {
         };
     }, []);
 
+    useEffect(() => {
+      if (!isTimerActive) {
+        return
+      }
+
+      const interval = window.setInterval(() => {
+        const remaining = Math.max(0, timerStartPointMs + timerDurationMs - Date.now())
+        setTimeLeftMs(remaining)
+
+        if (remaining <= 0) {
+          setIsTimerActive(false)
+        }
+      }, 100)
+
+      return () => {
+        window.clearInterval(interval)
+      }
+    }, [isTimerActive, timerDurationMs, timerStartPointMs])
+
+    const formatTime = (ms: number): string => {
+      const totalSeconds = Math.ceil(ms / 1000)
+      const minutes = Math.floor(totalSeconds / 60)
+      const seconds = totalSeconds % 60
+      return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+    }
+
+    const timerDisplay = isTimerActive ? formatTime(timeLeftMs) : '--:--'
+
     const handleNextMove = () => {
         const playerId = localStorage.getItem('playerId') ?? '';
         const turnId = localStorage.getItem('turnId') ?? '';
@@ -83,11 +144,14 @@ export default function ControlPanel() {
 
   return (
     <div className="control-panel-footer">
+      <div className="timer-display" aria-live="polite" aria-label={`Time remaining: ${timerDisplay}`}>
+        {timerDisplay}
+      </div>
       <button
         className="control-panel-button"
         onClick={handleNextMove}
       >
-        Finish Turn
+        Next Event
       </button>
     </div>
   );

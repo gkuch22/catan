@@ -1,17 +1,18 @@
 package com.catanteam.catan.model.game_models;
 import lombok.Data;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import lombok.AllArgsConstructor;
-import lombok.NoArgsConstructor;
 
 @Data
 @AllArgsConstructor
-@NoArgsConstructor
 public class GameState {
     private Map<String, Player> players;
     private List<String> playerOrder;
@@ -22,6 +23,11 @@ public class GameState {
     public GameState(Map<String, Player> players, List<String> playerOrder) {
         this.players = players;
         this.playerOrder = playerOrder;
+    }
+
+    public GameState(){
+        players = new HashMap<>();
+        playerOrder = new LinkedList<>();
     }
 
     public int getCurrentPlayerIndex(){
