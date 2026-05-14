@@ -32,10 +32,9 @@ public class StartTimer extends TurnEvent<StartTimerPayload> {
         this(type,duration, EventHooks.emptyHook());
     }
 
-    public StartTimer(TurnPhase type,int duration, EventHooks<StartTimerPayload> hooks) {
-        super(type, hooks);
+    public StartTimer(TurnPhase turnPhase,int duration, EventHooks<StartTimerPayload> hooks) {
+        super(turnPhase,EventClassType.TIMER,hooks);
         this.duration = duration;
-        // this.hooks = hooks == null ? EventHooks.emptyHook() : hooks;
     }
 
     @Override
@@ -43,7 +42,7 @@ public class StartTimer extends TurnEvent<StartTimerPayload> {
         if (ended.get()) return;
         long currentRunId = runId.incrementAndGet();
         startTime = System.currentTimeMillis();
-        StartTimerPayload payload = new StartTimerPayload(this.type,startTime, duration);
+        StartTimerPayload payload = new StartTimerPayload(this.eventPhase,startTime, duration);
         hooks.onStart(ctx, payload);
         System.out.println("Timer started: " + startTime + ", duration: " + duration + "ms");
 
@@ -61,7 +60,7 @@ public class StartTimer extends TurnEvent<StartTimerPayload> {
         }
         if (ended.compareAndSet(false, true)) {
             System.out.println("Timer ended: " + System.currentTimeMillis());
-            hooks.onComplete(ctx, new StartTimerPayload(this.type,startTime, duration), EventCompletionReason.NATURAL_END);
+            hooks.onComplete(ctx, new StartTimerPayload(this.eventPhase,startTime, duration), EventCompletionReason.NATURAL_END);
             ctx.signalEventComplete();
         }
     }
@@ -75,7 +74,7 @@ public class StartTimer extends TurnEvent<StartTimerPayload> {
                 System.out.println("Timer force-ended at: " + System.currentTimeMillis());
                 scheduledFuture.cancel(true);
             }
-            hooks.onComplete(ctx, new StartTimerPayload(this.type,startTime, duration), EventCompletionReason.FORCE_END);
+            hooks.onComplete(ctx, new StartTimerPayload(this.eventPhase,startTime, duration), EventCompletionReason.FORCE_END);
             ctx.signalEventComplete();
         }
     }

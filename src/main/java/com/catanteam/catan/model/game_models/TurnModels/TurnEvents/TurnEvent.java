@@ -10,11 +10,13 @@ import lombok.Data;
 @Data
 @AllArgsConstructor
 public abstract class TurnEvent<T> {
-    protected TurnPhase type;
+    protected TurnPhase eventPhase;
+    protected EventClassType eventClassType;
     protected EventHooks<T> hooks;
 
-    public TurnEvent(TurnPhase type) {
-        this.type = type;
+    public TurnEvent(TurnPhase eventPhase) {
+        this.eventPhase = eventPhase;
+        this.eventClassType = EventClassType.TIMER;
     }
 
     public abstract void startEvent(GameContext ctx);

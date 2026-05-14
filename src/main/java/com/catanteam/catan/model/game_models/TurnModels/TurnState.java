@@ -4,6 +4,7 @@ import lombok.Data;
 import java.util.List;
 
 import com.catanteam.catan.model.game_models.GameContext;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventClassType;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 
 @Data
@@ -16,23 +17,38 @@ public class TurnState {
         this.currentEventIndex = 0;
     }
 
-    public void endCurrentEvent(GameContext ctx) {
+    public synchronized int getCurrentEventIndex(){
+        return currentEventIndex;
+    }
+
+    public synchronized void setCurrentEventIndex(int newVal){
+        currentEventIndex = newVal;
+    }
+
+    public synchronized void endCurrentEvent(GameContext ctx) {
         if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
             turnEvents.get(currentEventIndex).endEvent(ctx);
         }
     }
 
-    public void startCurrentEvent(GameContext ctx) {
+    public synchronized void startCurrentEvent(GameContext ctx) {
         if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
             turnEvents.get(currentEventIndex).startEvent(ctx);
         }
     }
 
-    public TurnPhase getCurrentEventType() {
+    public synchronized TurnPhase getCurrentEventPhase() {
         if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
-            return turnEvents.get(currentEventIndex).getType();
+            return turnEvents.get(currentEventIndex).getEventPhase();
         }
         return null; // or throw an exception if you prefer
+    }
+
+    public synchronized EventClassType getCurrentEventClassType(){
+        if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
+            return turnEvents.get(currentEventIndex).getEventClassType();
+        }
+        return null;
     }
 
 }
