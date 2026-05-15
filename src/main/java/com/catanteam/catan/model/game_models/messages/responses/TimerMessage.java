@@ -1,14 +1,11 @@
 package com.catanteam.catan.model.game_models.messages.responses;
 
-import com.catanteam.catan.model.game_models.GameEventType;
-
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class TimerMessage extends GeneralResponse {
-    private TimerEventType eventType;
     private long duration;
     private long startPoint;
 
@@ -16,12 +13,11 @@ public class TimerMessage extends GeneralResponse {
         String status,
         String currentPlayerId,
         int currentTurnId,
-        TimerEventType eventType,
+        EventType eventType,
         long duration,
         long startTime
     ) {
-        super(status, GameEventType.EVENT_HAPPENED.getValue(), currentPlayerId, currentTurnId);
-        this.eventType = eventType;
+        super(status, eventType.name(), currentPlayerId, currentTurnId);
         this.duration = duration;
         this.startPoint = startTime;
     }

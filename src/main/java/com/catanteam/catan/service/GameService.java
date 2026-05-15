@@ -5,8 +5,9 @@ import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.DiceAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayTime;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
@@ -57,11 +58,20 @@ public class GameService {
     }
 
     private void __initializeTurnEvents() {
-        GameContext gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
         this.turnEvents.clear();
-        List<EventAction> actions = new ArrayList<>();
-        actions.add(new PlayTime());
-        this.turnEvents.add(new TurnEvent(10000, actions, gamecontext));
+        
+        // Dice part
+        GameContext gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
+        List<EventAction> diceTimeActions = new ArrayList<>();
+        diceTimeActions.add(new DiceAction());
+        this.turnEvents.add(new TurnEvent(5000, diceTimeActions, gamecontext));
+
+        gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
+        List<EventAction> playTimeActions = new ArrayList<>();
+        playTimeActions.add(new PlayAction());
+        this.turnEvents.add(new TurnEvent(10000, playTimeActions, gamecontext));
+        
+
     }
 
     public void copyPlayersToGameState(PlayerLobbyState[] players) {

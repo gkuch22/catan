@@ -33,10 +33,10 @@ public class GameController {
     }
 
     @MessageMapping("/game.nextEvent")
-    public void nextEvent(NextEventRequest request, SimpMessageHeaderAccessor headerAccessor) {
+    public synchronized void nextEvent(NextEventRequest request, SimpMessageHeaderAccessor headerAccessor) {
         System.out.println("Force-ending current event, requested by: " + request.getPlayerId());
 
-        
+    
         AdvanceTurnResponseType res = this.gameService.endCurrentEvent(request.getPlayerId(), request.getTurnId(),request.getEventType());
         if(res != AdvanceTurnResponseType.OK) {
             AdvanceTurnResponse response = new AdvanceTurnResponse(res.getValue(), this.gameService.getCurrentPlayerId(), this.gameService.getTurnId());

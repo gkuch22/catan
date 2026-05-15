@@ -13,8 +13,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
+import com.catanteam.catan.model.game_models.messages.responses.EventType;
 import com.catanteam.catan.model.game_models.messages.responses.TimerMessage;
-import com.catanteam.catan.model.game_models.messages.responses.TimerEventType;
 
 import lombok.Data;
 
@@ -66,12 +66,12 @@ public class TurnEvent {
         }
 
         this.startTime = System.currentTimeMillis();
-        this.sendTimerStartMessage(TimerEventType.TIMER_STARTED);
+        this.sendTimerStartMessage(EventType.TIMER_STARTED);
         scheduleCompletion(runId.incrementAndGet());
         currentAction.onStart(ctx);
     }
 
-    private void sendTimerStartMessage(TimerEventType type){
+    private void sendTimerStartMessage(EventType type){
         GameState state = ctx.getGameState();
         TimerMessage message = new TimerMessage(
             "ok",
@@ -136,7 +136,7 @@ public class TurnEvent {
         this.startTime = now;
         action.onStart(ctx);
         scheduleCompletion(runId.incrementAndGet());
-        this.sendTimerStartMessage(TimerEventType.TIMER_STARTED);
+        this.sendTimerStartMessage(EventType.TIMER_STARTED);
     }
 
     public synchronized EventAction getCurrAction(){
@@ -156,7 +156,7 @@ public class TurnEvent {
                 action.onComplete(ctx, EventCompletionReason.NATURAL_END);
             }
         }
-        this.sendTimerStartMessage(TimerEventType.TIMER_FINISHED);
+        this.sendTimerStartMessage(EventType.TIMER_FINISHED);
         ctx.signalEventComplete();
     }
 

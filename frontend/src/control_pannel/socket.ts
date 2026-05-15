@@ -4,21 +4,13 @@ import * as GameConfig from './GameConfig.ts'
 import { AbstractResponse } from './messages/responses/abstract_response.ts'
 import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts'
 import { GameReadyRequest } from './messages/requests/GameReadyRequest.ts'
-
-export const GameEventType = {
-  TURN_ADVANCED: 'TURN_ADVANCED',
-  EVENT_HAPPENED: 'EVENT_HAPPENED',
-  UNKNOWN: 'UNKNOWN',
-} as const
-
-export type GameEventType =
-  (typeof GameEventType)[keyof typeof GameEventType]
+import type { EventType } from './messages/responses/EventType.ts'
 
 export class GameEvent {
-  type: GameEventType
+  type: EventType
   response: AbstractResponse | null
 
-  constructor(type: GameEventType = GameEventType.UNKNOWN, response: AbstractResponse | null = null) {
+  constructor(type: EventType, response: AbstractResponse | null = null) {
     this.type = type
     this.response = response
   }
@@ -50,7 +42,7 @@ export class GameSocket {
         const onMessage = (message: IMessage) => {
           console.log('Received message from server:', message.body)
           const event: AbstractResponse = JSON.parse(message.body)
-          options.onEvent({ type: event.type as GameEventType, response: event })
+          options.onEvent({ type: event.type as EventType, response: event })
         }
 
         client.subscribe(GameConfig.GAME_TOPIC_URL, (message: IMessage) => {
