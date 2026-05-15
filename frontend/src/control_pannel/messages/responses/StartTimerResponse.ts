@@ -10,7 +10,6 @@ export type TimerEventType =
 
 export class StartTimerResponse extends AbstractResponse {
   eventType!: TimerEventType
-  turnPhase!: string
   duration!: number
   startPoint!: number
 }

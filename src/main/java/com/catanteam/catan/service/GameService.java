@@ -5,11 +5,9 @@ import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayTime;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EmptyEvent;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventClassType;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StartTimer;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.Hooks.StartTimerGameHooks;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
@@ -29,11 +27,11 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 @Service
 public class GameService {
     private final GameState gameState;
-    private final List<TurnEvent<?>> turnEvents;
+    private final List<TurnEvent> turnEvents;
     private final SimpMessagingTemplate simpMessagingTemplate;
 
     private final BlockingQueue<String> eventCompletionQueue = new LinkedBlockingQueue<>();
-    private final GameContext gameContext;
+    // private final GameContext gameContext;
     private final Set<String> readyPlayers;
 
 
@@ -43,7 +41,7 @@ public class GameService {
         this.gameState = new GameState();
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
-        this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
+        // this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
         this.readyPlayers = new HashSet<>();
         this.gameLoopThread = null;
 
@@ -59,9 +57,11 @@ public class GameService {
     }
 
     private void __initializeTurnEvents() {
+        GameContext gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
         this.turnEvents.clear();
-        this.turnEvents.add(new EmptyEvent());
-        this.turnEvents.add(new StartTimer(TurnPhase.START_TIMER,10000, new StartTimerGameHooks()));
+        List<EventAction> actions = new ArrayList<>();
+        actions.add(new PlayTime());
+        this.turnEvents.add(new TurnEvent(10000, actions, gamecontext));
     }
 
     public void copyPlayersToGameState(PlayerLobbyState[] players) {
@@ -101,7 +101,7 @@ public class GameService {
                 if (turn == null) break;
 
                 int idx = turn.getCurrentEventIndex();
-                List<TurnEvent<?>> events = turn.getTurnEvents();
+                List<TurnEvent> events = turn.getTurnEvents();
 
                 if (idx >= events.size()) {
                     // All events for this turn done — advance to next player
@@ -110,8 +110,8 @@ public class GameService {
                     continue;
                 }
 
-                System.out.println("Starting event " + idx + ": " + events.get(idx).getEventPhase());
-                events.get(idx).startEvent(gameContext);
+                // System.out.println("Starting event " + idx + ": " + events.get(idx).getEventPhase());
+                events.get(idx).startEvent();
 
                 try {
                     // Block here until the event signals it is done
@@ -182,12 +182,21 @@ public class GameService {
         // check if current event is Timer
         TurnState turn = gameState.getCurrentTurn();
         // if (turn == null) return AdvanceTurnResponseType.TURN_NOT_FINISHED;
-        TurnPhase currentEventPhase = turn.getCurrentEventPhase();
-        if (currentEventPhase != eventPhase || turn.getCurrentEventClassType()!=EventClassType.TIMER) {
-            return AdvanceTurnResponseType.STRICT_EVENT;
-        }
-        turn.endCurrentEvent(gameContext);
+        // TurnPhase currentEventPhase = turn.getCurrentEventPhase();
+        // if (currentEventPhase != eventPhase || turn.getCurrentEventClassType()!=EventClassType.TIMER) {
+        //     return AdvanceTurnResponseType.STRICT_EVENT;
+        // }
+        turn.endCurrentEvent();
         return AdvanceTurnResponseType.OK;
+    }
+
+    public synchronized void insertTurnEvent(int index, TurnEvent turnEvent) {
+        TurnState currentTurn = gameState.getCurrentTurn();
+        if (currentTurn == null || turnEvent == null) {
+            return;
+        }
+
+        currentTurn.insertTurnEvent(index, turnEvent);
     }
 
     public String getCurrentPlayerId() {

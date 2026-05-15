@@ -3,16 +3,15 @@ package com.catanteam.catan.model.game_models.TurnModels;
 import lombok.Data;
 import java.util.List;
 
-import com.catanteam.catan.model.game_models.GameContext;
-import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventClassType;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 
 @Data
 public class TurnState {
-    private List<TurnEvent<?>> turnEvents;
+    private List<TurnEvent> turnEvents;
     private int currentEventIndex;
 
-    public TurnState(List<TurnEvent<?>> turnEvents) {
+    public TurnState(List<TurnEvent> turnEvents) {
         this.turnEvents = turnEvents;
         this.currentEventIndex = 0;
     }
@@ -25,30 +24,45 @@ public class TurnState {
         currentEventIndex = newVal;
     }
 
-    public synchronized void endCurrentEvent(GameContext ctx) {
+    public synchronized void endCurrentEvent() {
         if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
-            turnEvents.get(currentEventIndex).endEvent(ctx);
+            turnEvents.get(currentEventIndex).endAction(new GameStep());
         }
     }
 
-    public synchronized void startCurrentEvent(GameContext ctx) {
+    public synchronized void startCurrentEvent() {
         if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
-            turnEvents.get(currentEventIndex).startEvent(ctx);
+            turnEvents.get(currentEventIndex).startEvent();
         }
     }
 
-    public synchronized TurnPhase getCurrentEventPhase() {
-        if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
-            return turnEvents.get(currentEventIndex).getEventPhase();
+    public synchronized void insertTurnEvent(int index, TurnEvent turnEvent) {
+        if (turnEvent == null) {
+            return;
         }
-        return null; // or throw an exception if you prefer
+
+        if (index < 0 || index > turnEvents.size()) {
+            throw new IndexOutOfBoundsException("TurnEvent index out of range: " + index);
+        }
+
+        turnEvents.add(index, turnEvent);
+        if (index <= currentEventIndex) {
+            currentEventIndex++;
+        }
     }
 
-    public synchronized EventClassType getCurrentEventClassType(){
-        if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
-            return turnEvents.get(currentEventIndex).getEventClassType();
-        }
-        return null;
-    }
+    // public synchronized TurnPhase getCurrentEventPhase() {
+    //     if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
+    //         return turnEvents.get(currentEventIndex).getEventPhase();
+    //     }
+    //     return null; // or throw an exception if you prefer
+    // }
+
+    // public synchronized EventClassType getCurrentEventClassType(){
+    //     if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
+    //         return turnEvents.get(currentEventIndex).getEventClassType();
+    //     }
+    //     return null;
+    // }
 
 }
