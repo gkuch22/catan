@@ -15,7 +15,8 @@ import { AbstractRequest } from './messages/requests/AbstractRequests.ts';
 export const FinishTurnResponseType = {
     OK: "OK",
     TURN_ID_MISMATCH: "TURN_ID_MISMATCH",
-    NOT_YOUR_TURN: "NOT_YOUR_TURN"
+    NOT_YOUR_TURN: "NOT_YOUR_TURN",
+    PHASE_MISMATCH: "PHASE_MISMATCH"
 } as const
 
 export type FinishTurnResponseType =
@@ -82,7 +83,9 @@ export default function ControlPanel() {
                 localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
                 
                 
-                if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase()) {
+                if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase() || 
+                  event.status.toLocaleLowerCase() === FinishTurnResponseType.PHASE_MISMATCH.toLocaleLowerCase()
+                ) {
                   // reload a page to get the latest game state from the server
                   console.log('Version mismatch, reloading page to get latest game state')
                   window.location.reload()

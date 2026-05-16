@@ -37,7 +37,7 @@ public class GameController {
         System.out.println("Force-ending current event, requested by: " + request.getPlayerId());
 
     
-        AdvanceTurnResponseType res = this.gameService.endCurrentEvent(request.getPlayerId(), request.getTurnId(),request.getEventType());
+        AdvanceTurnResponseType res = this.gameService.endCurrentEvent(request.getPlayerId(), request.getTurnId(),request.getTurnPhase());
         if(res != AdvanceTurnResponseType.OK) {
             AdvanceTurnResponse response = new AdvanceTurnResponse(
                 res.getValue(),

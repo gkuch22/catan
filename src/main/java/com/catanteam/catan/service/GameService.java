@@ -220,6 +220,7 @@ public class GameService {
         TurnState turn = gameState.getCurrentTurn();
         TurnPhase currentEventPhase = turn.getCurrentEventPhase();
         if (currentEventPhase == null || currentEventPhase != eventPhase) {
+            System.out.println("Event pahse: " + currentEventPhase + "   "+ eventPhase);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
         turn.endCurrentEvent();
