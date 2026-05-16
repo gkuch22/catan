@@ -6,17 +6,26 @@ import {
   getEdgeRenderAngle,
   getHexPixelCenter, getVertexPixelX, getVertexPixelY, useViewportR
 } from "./board/geometry.ts";
-import {requestBuildHouse, useBoard, useStompClient} from "./board/hooks.ts";
+import {requestBuildHouse, requestBuildRoad, useBoard, useStompClient} from "./board/hooks.ts";
 
 import houseSmallRed from "./assets/house/small/house-small-red.png";
 
-
+function getPopupOffset(angle: number, R: number): { dx: number; dy: number } {
+  if (angle === 90) {
+    return { dx: -R * 0.32, dy: 0 };
+  }
+  if (angle === -30) {
+    return { dx: -R * 0.12, dy: -R * 0.28 };
+  }
+  return { dx: R * 0.12, dy: -R * 0.28 };
+}
 
 export default function Game() {
   const client = useStompClient();
   const board = useBoard(client);
   const R = useViewportR();
   const [pendingVertex, setPendingVertex] = useState<{ row: number; col: number } | null>(null);
+  const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
 
 
   if (!board) {
@@ -32,7 +41,13 @@ export default function Game() {
 
   return (
       <div style={{ width: '100vw', height: '100vh', background: '#1a3a5c', overflow: 'hidden' }}>
-        <svg width={SVG_W} height={SVG_H} onClick={() => setPendingVertex(null)}>
+        <svg
+            width={SVG_W}
+            height={SVG_H}
+            onClick={() => {
+              setPendingVertex(null);
+              setPendingEdge(null);
+            }}>
           <g transform={`translate(${TX}, ${TY})`}>
 
             {hexMatrix.flatMap((hexRow, row) =>
@@ -104,27 +119,90 @@ export default function Game() {
             )}
 
             {edgeMatrix.flatMap((edgeRow, row) =>
-                edgeRow.map((_, col) => {
+                edgeRow.map((edge, col) => {
                   const { mx, my } = getEdgePixelMidpoint(R, HEX_DX, HEX_DY, edgeRow.length, row, col);
                   const angle = getEdgeRenderAngle(row, col);
                   const halfLen = R * 0.38;
                   const halfThick = R * 0.05;
+
+                  const isPendingEdge = pendingEdge?.row === row && pendingEdge?.col === col;
+                  const road = edge.road;
+
+                  const { dx, dy } = getPopupOffset(angle, R);
+                  const popupx = mx + dx;
+                  const popupy = my + dy;
+
+                  if (road) {
+                    return (
+                        <rect
+                            key={`edge-${row}-${col}`}
+                            x={mx - halfLen}
+                            y={my - halfThick}
+                            width={halfLen * 2}
+                            height={halfThick * 2}
+                            rx={halfThick}
+                            fill="#fd6758"
+                            stroke="#2b2a2d"
+                            strokeWidth={Math.max(1, R * 0.025)}
+                            transform={`rotate(${angle}, ${mx}, ${my})`}
+                            style={{ pointerEvents: 'none' }}
+                        />
+                    );
+                  }
+
                   return (
+                    <g key={`edge-${row}-${col}`}>
                       <rect
-                          key={`edge-${row}-${col}`}
-                          x={mx - halfLen}
-                          y={my - halfThick}
-                          width={halfLen * 2}
-                          height={halfThick * 2}
-                          rx={halfThick}
-                          fill="transparent"
-                          stroke="white"
-                          strokeWidth={Math.max(1, R * 0.025)}
-                          transform={`rotate(${angle}, ${mx}, ${my})`}
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => console.log(`road [${row}][${col}]`)}
+                        x={mx - halfLen}
+                        y={my - halfThick}
+                        width={halfLen * 2}
+                        height={halfThick * 2}
+                        rx={halfThick}
+                        fill="transparent"
+                        stroke="white"
+                        strokeWidth={Math.max(1, R * 0.025)}
+                        transform={`rotate(${angle}, ${mx}, ${my})`}
+                        style={{ cursor: 'pointer' }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPendingEdge(isPendingEdge ? null : { row, col });
+                          setPendingVertex(null);
+                        }}
                       />
+
+                      {isPendingEdge && (
+                        <g
+                          style={{ cursor: 'pointer' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            requestBuildRoad(client, row, col);
+                            setPendingEdge(null);
+                          }}
+                        >
+                          <circle
+                            cx={popupx}
+                            cy={popupy}
+                            r={R * 0.18}
+                            fill="#2a5298"
+                            stroke="white"
+                            strokeWidth={Math.max(1, R * 0.02)}
+                          />
+                          <rect
+                            x={popupx - R * 0.12}
+                            y={popupy - R * 0.03}
+                            width={R * 0.24}
+                            height={R * 0.07}
+                            rx={R * 0.04}
+                            fill="#fd6758"
+                            stroke="#2b2a2d"
+                            strokeWidth={Math.max(1, R * 0.015)}
+                            style={{ pointerEvents: 'none' }}
+                          />
+                        </g>
+                      )}
+                    </g>
                   );
+
                 })
             )}
 
@@ -165,6 +243,7 @@ export default function Game() {
                         onClick={(e) => {
                           e.stopPropagation();
                           setPendingVertex(isPending ? null : { row, col });
+                          setPendingEdge(null);
                         }}
                       />
 

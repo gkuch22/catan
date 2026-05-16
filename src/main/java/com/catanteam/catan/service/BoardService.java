@@ -36,6 +36,16 @@ public class BoardService {
     return this.board;
   }
 
+
+  public Board buildRoad(int row, int col) {
+    Edge edge = this.board.getEdgeAt(row, col);
+    if(edge.getRoad() == null){
+      Road newRoad = new Road(row, col);
+      edge.setRoad(newRoad);
+    }
+    return this.board;
+  }
+
   public Board initBoard(){
     if(this.board != null){
       return this.board;

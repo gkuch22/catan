@@ -2,6 +2,7 @@ package com.catanteam.catan.controller;
 
 import com.catanteam.catan.model.board_models.Board;
 import com.catanteam.catan.model.board_models.message.BuildHouseRequest;
+import com.catanteam.catan.model.board_models.message.BuildRoadRequest;
 import com.catanteam.catan.service.BoardService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,6 +29,14 @@ public class BoardController {
   public Board buildHouse(BuildHouseRequest request){
     log.info("build house on vertex[{}][{}]", request.getRow(), request.getCol());
     return boardService.buildHouse(request.getRow(), request.getCol());
+  }
+
+
+  @MessageMapping("/build-road")
+  @SendTo("/topic/board")
+  public Board buildRoad(BuildRoadRequest request){
+    log.info("build road on edge[{}][{}]", request.getRow(), request.getCol());
+    return boardService.buildRoad(request.getRow(), request.getCol());
   }
 
 }

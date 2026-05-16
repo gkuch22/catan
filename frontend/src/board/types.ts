@@ -10,6 +10,7 @@ export interface Vertex {
 export interface Edge {
   row: number;
   col: number;
+  road: Road;
 }
 
 export interface Hex {
@@ -20,6 +21,12 @@ export interface Hex {
 }
 
 export interface House {
+  row: number;
+  col: number;
+  color: Color;
+}
+
+export interface Road {
   row: number;
   col: number;
   color: Color;

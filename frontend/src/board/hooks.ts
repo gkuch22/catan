@@ -51,3 +51,13 @@ export function requestBuildHouse(client: Client | null, row: number, col: numbe
     body: JSON.stringify({ row, col }),
   });
 }
+
+
+export function requestBuildRoad(client: Client | null, row: number, col: number) {
+  if (!client) return;
+
+  client.publish({
+    destination: '/app/build-road',
+    body: JSON.stringify({ row, col }),
+  });
+}
