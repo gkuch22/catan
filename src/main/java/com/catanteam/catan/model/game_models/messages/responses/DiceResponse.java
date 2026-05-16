@@ -1,5 +1,7 @@
 package com.catanteam.catan.model.game_models.messages.responses;
 
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -18,7 +20,7 @@ public class DiceResponse extends GeneralResponse {
         int firstDie,
         int secondDie
     ) {
-        super(status, eventType.name(), currentPlayerId, currentTurnId);
+        super(status, eventType.name(), currentPlayerId, currentTurnId,TurnPhase.DICE_ACTION);
         this.firstDie = firstDie;
         this.secondDie = secondDie;
         this.total = firstDie + secondDie;

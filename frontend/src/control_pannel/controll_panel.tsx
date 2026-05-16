@@ -2,14 +2,14 @@ import './controll_panel.css';
 import * as GameConfig from './GameConfig.ts'
 import { useEffect, useRef, useState } from 'react';
 import { GameSocket, type GameEvent } from './socket.ts';
-import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts';
 import { EventOrganizer } from './event_orginizer.ts';
 import type { NextEventResponse } from './messages/responses/NextEventResponse.ts';
-import { NextEventRequest } from './messages/requests/NextEventRequest.ts';
-import { TurnPhase } from './messages/requests/NextEventRequest.ts';
+// import { NextEventRequest } from './messages/requests/NextEventRequest.ts';
+import { TurnPhase } from './messages/requests/TurnPhase.ts';
 import { StartTimerResponse } from './messages/responses/StartTimerResponse.ts';
 import { EventType } from './messages/responses/EventType.ts';
 import type { DiceResponse } from './messages/responses/DiceResponse.ts';
+import { AbstractRequest } from './messages/requests/AbstractRequests.ts';
 
 // create enum based on this java code
 export const FinishTurnResponseType = {
@@ -169,14 +169,14 @@ export default function ControlPanel() {
 
         const playerId = localStorage.getItem('playerId') ?? '';
         const turnId = Number(localStorage.getItem('turnId') ?? '0');
-        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId, TurnPhase.DICE_ROLLED));
+        publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, localStorage.getItem('turnPhase') as TurnPhase));
     }
 
     const handleNextMove = () => {
         const playerId = localStorage.getItem('playerId') ?? '';
         const turnId = Number(localStorage.getItem('turnId') ?? '0');
         console.log('Finish turn clicked, playerId:', playerId, 'turnId:', turnId);
-        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId, TurnPhase.START_TIMER));
+        publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, localStorage.getItem('turnPhase') as TurnPhase));
     }
 
     const renderDie = (value: number | null, animated: boolean, label: string) => {

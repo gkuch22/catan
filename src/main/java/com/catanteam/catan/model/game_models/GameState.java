@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import lombok.AllArgsConstructor;
 
@@ -39,5 +40,9 @@ public class GameState {
 
     public String getCurrentPlayerId(){
         return playerOrder.get(this.getCurrentPlayerIndex());
+    }
+
+    public TurnPhase getCurrentPhase(){
+        return this.currentTurn.getCurrentEventPhase();
     }
 }

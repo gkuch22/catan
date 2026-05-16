@@ -51,18 +51,11 @@ public class TurnState {
         }
     }
 
-    // public synchronized TurnPhase getCurrentEventPhase() {
-    //     if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
-    //         return turnEvents.get(currentEventIndex).getEventPhase();
-    //     }
-    //     return null; // or throw an exception if you prefer
-    // }
-
-    // public synchronized EventClassType getCurrentEventClassType(){
-    //     if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
-    //         return turnEvents.get(currentEventIndex).getEventClassType();
-    //     }
-    //     return null;
-    // }
+    public synchronized TurnPhase getCurrentEventPhase() {
+        if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
+            return turnEvents.get(currentEventIndex).getEventPhase();
+        }
+        return null;
+    }
 
 }

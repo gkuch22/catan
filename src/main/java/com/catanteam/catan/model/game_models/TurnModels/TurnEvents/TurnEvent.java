@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 import com.catanteam.catan.model.game_models.messages.responses.TimerMessage;
@@ -24,8 +25,8 @@ public class TurnEvent {
     protected long duration; // in MilliSeconds
     protected long startTime; // in MilliSeconds
 
-    // action Stack (top element is current action)
-    protected Deque<EventAction> stack;
+    // action Qeque (top element is current action)
+    protected Deque<EventAction> events;
 
     // Game Context
     private GameContext ctx;
@@ -41,12 +42,12 @@ public class TurnEvent {
     public TurnEvent(long duration,List<EventAction> initActions,GameContext ctx){
         this.duration = duration;
         this.startTime = 0L;
-        this.stack = new ArrayDeque<>();
+        this.events = new ArrayDeque<>();
         if (initActions != null) {
             for (int i = initActions.size() - 1; i >= 0; i--) {
                 EventAction action = initActions.get(i);
                 if (action != null) {
-                    this.stack.push(action);
+                    this.events.push(action);
                 }
             }
         }
@@ -59,7 +60,7 @@ public class TurnEvent {
             return;
         }
 
-        EventAction currentAction = this.stack.peek();
+        EventAction currentAction = this.events.peek();
         if (currentAction == null) {
             onComplete();
             return;
@@ -89,7 +90,7 @@ public class TurnEvent {
             return;
         }
 
-        EventAction currentAction = this.stack.peek();
+        EventAction currentAction = this.events.peek();
         if (currentAction == null) {
             onComplete();
             return;
@@ -100,9 +101,9 @@ public class TurnEvent {
         }
 
         currentAction.onComplete(ctx, EventCompletionReason.FORCE_END);
-        this.stack.pop();
+        this.events.pop();
 
-        EventAction nextAction = this.stack.peek();
+        EventAction nextAction = this.events.peek();
         if (nextAction == null) {
             onComplete();
             return;
@@ -130,7 +131,7 @@ public class TurnEvent {
         long elapsed = this.startTime == 0L ? 0L : Math.max(0L, now - this.startTime);
         long remaining = Math.max(0L, this.duration - elapsed);
 
-        this.stack.push(action);
+        this.events.push(action);
 
         this.duration = remaining + Math.max(0L, duration);
         this.startTime = now;
@@ -140,7 +141,7 @@ public class TurnEvent {
     }
 
     public synchronized EventAction getCurrAction(){
-        return this.stack.peek();
+        return this.events.peek();
     }
 
 
@@ -150,8 +151,8 @@ public class TurnEvent {
         }
         runId.incrementAndGet();
         cancelScheduledFuture();
-        while (!stack.isEmpty()) {
-            EventAction action = stack.pop();
+        while (!events.isEmpty()) {
+            EventAction action = events.pop();
             if (action != null) {
                 action.onComplete(ctx, EventCompletionReason.NATURAL_END);
             }
@@ -179,4 +180,13 @@ public class TurnEvent {
         }
         scheduledFuture = null;
     }
+
+    public synchronized TurnPhase getEventPhase(){
+        EventAction currentAction = this.events.peek();
+        if (currentAction != null) {
+            return currentAction.getTurnPhase();
+        }
+        return null;
+    }
+
 }

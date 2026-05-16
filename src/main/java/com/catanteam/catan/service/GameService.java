@@ -166,6 +166,10 @@ public class GameService {
         return shouldStart;
     }
 
+    public synchronized TurnPhase getCurrentPhase(){
+        return this.gameState.getCurrentPhase();
+    }
+
     private synchronized void advanceTurn() {
         int next = (gameState.getCurrentPlayerIndex() + 1) % gameState.getPlayerOrder().size();
         gameState.setCurrentPlayerIndex(next);
@@ -176,7 +180,12 @@ public class GameService {
         gameState.getCurrentTurn().setCurrentEventIndex(0);
 
         // Broadcast turn change to all clients
-        AdvanceTurnResponse response = new AdvanceTurnResponse(AdvanceTurnResponseType.OK.getValue(), this.getCurrentPlayerId(), this.getTurnId());
+        AdvanceTurnResponse response = new AdvanceTurnResponse(
+            AdvanceTurnResponseType.OK.getValue(),
+            this.getCurrentPlayerId(),
+            this.getTurnId(),
+            this.getCurrentPhase()
+        );
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }
 

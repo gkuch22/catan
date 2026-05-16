@@ -1,3 +1,4 @@
+import type { TurnPhase } from '../requests/TurnPhase'
 import type { EventType } from './EventType'
 
 export abstract class AbstractResponse {
@@ -5,4 +6,5 @@ export abstract class AbstractResponse {
     type!: EventType
     currentPlayerId!: string
     currentTurnId!: number
+    turnPhase!: TurnPhase
 }
