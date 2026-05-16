@@ -38,6 +38,7 @@ export default function ControlPanel() {
     const [isTimerActive, setIsTimerActive] = useState(false)
     const [isDicePromptActive, setIsDicePromptActive] = useState(false)
     const [diceResult, setDiceResult] = useState<{ firstDie: number; secondDie: number; total: number } | null>(null)
+    const latestTimerStartPointRef = useRef(0)
 
     const publish = (destination: string, body: AbstractRequest) => {
         if (gameSocketRef.current?.publish(destination, body)) {
@@ -66,6 +67,7 @@ export default function ControlPanel() {
       setTimerDurationMs(durationMs)
       setTimeLeftMs(remainingMs)
       setIsTimerActive(remainingMs > 0)
+      latestTimerStartPointRef.current = localStartPointMs
     }
 
 
@@ -94,7 +96,14 @@ export default function ControlPanel() {
               const event = rawEvent as StartTimerResponse
                 applyTimerPayload(event)
             },
-            [EventType.TIMER_FINISHED]: () => {
+            [EventType.TIMER_FINISHED]: (rawEvent) => {
+                const event = rawEvent as StartTimerResponse
+                const finishedStartPointMs = Number(event.startPoint ?? 0)
+
+                if (finishedStartPointMs > 0 && finishedStartPointMs < latestTimerStartPointRef.current) {
+                  return
+                }
+
                 setTimeLeftMs(0)
                 setIsTimerActive(false)
             },

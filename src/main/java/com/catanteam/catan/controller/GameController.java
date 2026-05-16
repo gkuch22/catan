@@ -43,7 +43,7 @@ public class GameController {
                 res.getValue(),
                 this.gameService.getCurrentPlayerId(),
                 this.gameService.getTurnId(),
-                this.gameService.getCurrentPhase()
+                null
             );
             String user = headerAccessor.getSessionId();
             this.sendPrivateMessage(user, response);
@@ -51,7 +51,7 @@ public class GameController {
     }
 
     @MessageMapping("/game.ready")
-    public void gameReady(GameReadyRequest request) {
+    public synchronized void gameReady(GameReadyRequest request) {
         if (request == null) {
             return;
         }
@@ -60,9 +60,6 @@ public class GameController {
             return;
         }
 
-        boolean shouldStart = this.gameService.markPlayerReadyAndShouldStart(request.getPlayerId());
-        if (shouldStart) {
-            this.gameService.startGameLoop();
-        }
+        this.gameService.markPlayerReadyAndStartIfNeeded(request.getPlayerId());
     }
 }

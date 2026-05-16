@@ -20,6 +20,7 @@ function Lobby() {
   const [statusMessage, setStatusMessage] = useState('Connecting to lobby server...')
   const lobbySocketRef = useRef<LobbySocket | null>(null)
   const currentPlayerIdRef = useRef<string | null>(null)
+  const pendingJoinNameRef = useRef<string | null>(null)
 
   useEffect(() => {
     currentPlayerIdRef.current = currentPlayerId
@@ -46,6 +47,11 @@ function Lobby() {
           setStatusMessage(event.status)
           return
         }
+
+        if (pendingJoinNameRef.current !== event.playerName) {
+          return
+        }
+
         console.log('Received JOIN event:', event.playerId, event.playerName, event.status, event.type)
         localStorage.setItem('playerId',event.playerId);
         publish(LobbyConfig.LOBBY_ACK_URL,new JoinRequest(event.playerName,event.playerId))
@@ -62,6 +68,7 @@ function Lobby() {
           setStatusMessage(event.status)
           return
         }
+        pendingJoinNameRef.current = null
         console.log('Received ack event:', event.playerId, event.playerName, event.status, event.type)
         setPlayers((prev) => [...prev, new PlayerLobbyState(event.playerId, event.playerName, false)])
         const localPlayerId = localStorage.getItem('playerId')
@@ -146,6 +153,7 @@ function Lobby() {
     // generate sha256 hash of the name+timestamp to use as player id;
     // const playerId = crypto.randomUUID()
 
+    pendingJoinNameRef.current = name
     localStorage.removeItem('playerId')
     publish(LobbyConfig.LOBBY_JOIN_URL, new JoinRequest(name))
   }

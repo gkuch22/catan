@@ -12,13 +12,13 @@ import java.util.concurrent.BlockingQueue;
 public class GameContext {
     private final GameState gameState;
     private final SimpMessagingTemplate messagingTemplate;
-    private final BlockingQueue<String> eventCompletionQueue;
+    private final BlockingQueue<Long> eventCompletionQueue;
     private TurnEvent turnEvent;
 
     public GameContext(
             GameState gameState,
             SimpMessagingTemplate messagingTemplate,
-            BlockingQueue<String> eventCompletionQueue
+            BlockingQueue<Long> eventCompletionQueue
         ) {
         this.gameState = gameState;
         this.messagingTemplate = messagingTemplate;
@@ -34,6 +34,6 @@ public class GameContext {
     }
 
     public void signalEventComplete() {
-        eventCompletionQueue.offer("DONE");
+        eventCompletionQueue.offer(Long.valueOf(gameState.getTurnId().get()));
     }
 }
