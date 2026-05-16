@@ -1,0 +1,4 @@
+1. add timer support
+2. add sync handling
+3. handling if messages arrive out of order
+4. expend event hooks to deside what to send on sync

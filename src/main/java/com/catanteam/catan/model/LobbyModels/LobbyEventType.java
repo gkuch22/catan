@@ -8,7 +8,8 @@ public enum LobbyEventType {
     PAGE_OPENED("PAGE_OPENED"),
     READY("READY"),
     GAME_STARTED("GAME_STARTED"),
-    START("START");
+    START("START"),
+    ACK("ACK");
 
     private final String value;
 

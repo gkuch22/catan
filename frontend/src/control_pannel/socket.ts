@@ -3,20 +3,14 @@ import SockJS from 'sockjs-client'
 import * as GameConfig from './GameConfig.ts'
 import { AbstractResponse } from './messages/responses/abstract_response.ts'
 import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts'
-
-export const GameEventType = {
-  TURN_ADVANCED: 'TURN_ADVANCED',
-  UNKNOWN: 'UNKNOWN',
-} as const
-
-export type GameEventType =
-  (typeof GameEventType)[keyof typeof GameEventType]
+import { GameReadyRequest } from './messages/requests/GameReadyRequest.ts'
+import type { EventType } from './messages/responses/EventType.ts'
 
 export class GameEvent {
-  type: GameEventType
-  response: AbstractResponse
+  type: EventType
+  response: AbstractResponse | null
 
-  constructor(type: GameEventType = GameEventType.UNKNOWN, response: AbstractResponse = null) {
+  constructor(type: EventType, response: AbstractResponse | null = null) {
     this.type = type
     this.response = response
   }
@@ -48,7 +42,7 @@ export class GameSocket {
         const onMessage = (message: IMessage) => {
           console.log('Received message from server:', message.body)
           const event: AbstractResponse = JSON.parse(message.body)
-          options.onEvent({ type: event.type as GameEventType, response: event })
+          options.onEvent({ type: event.type as EventType, response: event })
         }
 
         client.subscribe(GameConfig.GAME_TOPIC_URL, (message: IMessage) => {
@@ -62,6 +56,9 @@ export class GameSocket {
         client.subscribe(GameConfig.EVENT_TOPIC_URL, (message: IMessage) => {
           onMessage(message)
         })
+
+        const playerId: string = localStorage.getItem('playerId') ?? ''
+        client.publish({ destination: GameConfig.GAME_READY, body: JSON.stringify(new GameReadyRequest(playerId)) })
       },
       onDisconnect: () => {
         options.onDisconnected()

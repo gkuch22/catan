@@ -1,17 +1,25 @@
 package com.catanteam.catan.model.game_models;
 
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
+
+import lombok.Data;
+
 import java.util.concurrent.BlockingQueue;
 
+@Data
 public class GameContext {
     private final GameState gameState;
     private final SimpMessagingTemplate messagingTemplate;
     private final BlockingQueue<String> eventCompletionQueue;
+    private TurnEvent turnEvent;
 
     public GameContext(
             GameState gameState,
             SimpMessagingTemplate messagingTemplate,
-            BlockingQueue<String> eventCompletionQueue) {
+            BlockingQueue<String> eventCompletionQueue
+        ) {
         this.gameState = gameState;
         this.messagingTemplate = messagingTemplate;
         this.eventCompletionQueue = eventCompletionQueue;

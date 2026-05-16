@@ -1,4 +1,5 @@
 package com.catanteam.catan.model.LobbyModels.LobbyMessages.responses;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
