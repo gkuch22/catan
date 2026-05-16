@@ -10,4 +10,5 @@ public class GeneralResponse {
     private String type;
     private String currentPlayerId;
     private int currentTurnId;
+    // private TurnPhase turnPhase;
 }

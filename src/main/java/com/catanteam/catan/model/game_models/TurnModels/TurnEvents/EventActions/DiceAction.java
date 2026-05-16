@@ -4,12 +4,17 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventCompletionReason;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.messages.responses.DiceResponse;
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 
 public class DiceAction extends EventAction{
+    public DiceAction(){
+        super(TurnPhase.DICE_ACTION);
+    }
+
     @Override
     public void onStart(GameContext ctx){
         GameState state = ctx.getGameState();

@@ -4,12 +4,9 @@ import lombok.AllArgsConstructor;
 
 @AllArgsConstructor
 public enum TurnPhase {
-    START_TIMER("START_TIMER"),
-    DICE_ROLLED("DICE_ROLLED"),
-    RESOURCES_DISTRIBUTED("RESOURCES_DISTRIBUTED"),
     EMPTY_EVENT("EMPTY_EVENT"),
     PLAYER_ACTION("PLAYER_ACTION_TIMER"),
-    DICE_TIMER("DICE_TIMER");
+    DICE_ACTION("DICE_ACTION");
 
     private final String value;
 
