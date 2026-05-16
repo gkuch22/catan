@@ -6,10 +6,12 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventCompleti
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 
 import lombok.AllArgsConstructor;
+import lombok.Data;
 
+@Data
 @AllArgsConstructor
 public abstract class EventAction {
-    protected TurnPhase turnPhase;
+    private TurnPhase turnPhase;
 
     public void onStart(GameContext ctx){}
 

@@ -1,5 +1,7 @@
 package com.catanteam.catan.model.game_models.messages.responses;
 
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
+
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -17,7 +19,7 @@ public class TimerMessage extends GeneralResponse {
         long duration,
         long startTime
     ) {
-        super(status, eventType.name(), currentPlayerId, currentTurnId);
+        super(status, eventType.name(), currentPlayerId, currentTurnId,TurnPhase.PLAYER_ACTION);
         this.duration = duration;
         this.startPoint = startTime;
     }

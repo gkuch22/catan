@@ -39,7 +39,12 @@ public class GameController {
     
         AdvanceTurnResponseType res = this.gameService.endCurrentEvent(request.getPlayerId(), request.getTurnId(),request.getEventType());
         if(res != AdvanceTurnResponseType.OK) {
-            AdvanceTurnResponse response = new AdvanceTurnResponse(res.getValue(), this.gameService.getCurrentPlayerId(), this.gameService.getTurnId());
+            AdvanceTurnResponse response = new AdvanceTurnResponse(
+                res.getValue(),
+                this.gameService.getCurrentPlayerId(),
+                this.gameService.getTurnId(),
+                this.gameService.getCurrentPhase()
+            );
             String user = headerAccessor.getSessionId();
             this.sendPrivateMessage(user, response);
         }
