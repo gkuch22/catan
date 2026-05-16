@@ -1,127 +1,23 @@
-import { useEffect, useState } from 'react';
-import { Client } from '@stomp/stompjs';
-import SockJS from 'sockjs-client';
-import type {Board, Resource} from './types/board';
-import woodHex from './assets/tree-hex.png';
-import stoneHex from './assets/stone-hex.png';
-import brickHex from './assets/brick-hex.png';
-import wheatHex from './assets/wheat-hex.png';
-import sheepHex from './assets/sheep-hex.png';
-import desertHex from './assets/desert-hex.png';
+import {useState} from 'react';
+import {colorToHouseImage, diceNumberToDotCount, resourceToImage} from "./board/mappings.ts";
+import {
+  buildGeometry,
+  getEdgePixelMidpoint,
+  getEdgeRenderAngle,
+  getHexPixelCenter, getVertexPixelX, getVertexPixelY, useViewportR
+} from "./board/geometry.ts";
+import {requestBuildHouse, useBoard, useStompClient} from "./board/hooks.ts";
 
-const PNG_ASPECT = 219 / 262;
-
-const X_SPAN = 5 * Math.sqrt(3);
-const Y_SPAN = 8;
-const PAD_FACTOR = 3;
-
-function computeR(viewportW: number, viewportH: number): number {
-  const rFromWidth = viewportW / (X_SPAN + PAD_FACTOR);
-  const rFromHeight = viewportH / (Y_SPAN + PAD_FACTOR);
-  return Math.min(rFromWidth, rFromHeight);
-}
-
-function useViewportR(): number {
-  const [r, setR] = useState(() => computeR(window.innerWidth, window.innerHeight));
-  useEffect(() => {
-    const onResize = () => setR(computeR(window.innerWidth, window.innerHeight));
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return r;
-}
-
-function buildGeometry(R: number) {
-  const HEX_H = 2 * R;
-  const HEX_W = HEX_H * PNG_ASPECT;
-  const HEX_DX = Math.sqrt(3) * R;
-  const HEX_DY = 1.5 * R;
-
-  const SVG_W = window.innerWidth;
-  const SVG_H = window.innerHeight;
-  const TX = SVG_W / 2;
-  const TY = SVG_H / 2 - 3 * R;
-
-  return { HEX_W, HEX_H, HEX_DX, HEX_DY, SVG_W, SVG_H, TX, TY };
-}
-
-function getVertexPixelX(HEX_DX: number, count: number, col: number): number {
-  return -(count - 1) / 2 * HEX_DX + col * HEX_DX;
-}
-
-function getVertexPixelY(R: number, HEX_DY: number, row: number): number {
-  const hexRow = Math.floor(row / 2);
-  const frac = row % 2 === 0 ? -1 : -0.5;
-  return hexRow * HEX_DY + frac * R;
-}
-
-function getEdgePixelMidpoint(R: number, HEX_DX: number, HEX_DY: number, count: number, row: number, col: number): { mx: number; my: number } {
-  const spacing = row % 2 === 1 ? HEX_DX : HEX_DX / 2;
-  return {
-    mx: -(count - 1) / 2 * spacing + col * spacing,
-    my: (getVertexPixelY(R, HEX_DY, row) + getVertexPixelY(R, HEX_DY, row + 1)) / 2,
-  };
-}
-
-function getEdgeRenderAngle(row: number, col: number): number {
-  if (row % 2 === 1) return 90;
-  if (row < 6) return col % 2 === 0 ? -30 : 30;
-  return col % 2 === 0 ? 30 : -30;
-}
-
-function getHexPixelCenter(HEX_DX: number, HEX_DY: number, count: number, row: number, col: number): { cx: number; cy: number } {
-  return {
-    cx: -(count - 1) / 2 * HEX_DX + col * HEX_DX,
-    cy: row * HEX_DY,
-  };
-}
-
-function useBoard(): Board | null {
-  const [board, setBoard] = useState<Board | null>(null);
-  useEffect(() => {
-    const client = new Client({
-      webSocketFactory: () => new SockJS('/ws'),
-      reconnectDelay: 5000,
-      onConnect: () => {
-        client.subscribe('/topic/board', (msg) => {
-          setBoard(JSON.parse(msg.body) as Board);
-        });
-        client.publish({ destination: '/app/init-board' });
-      },
-      onStompError: (frame) => console.error('STOMP error', frame),
-    });
-    client.activate();
-    return () => { client.deactivate(); };
-  }, []);
-  return board;
-}
-
-const resourceToImage = new Map<Resource, string>([
-    ["WOOD", woodHex],
-    ["STONE", stoneHex],
-    ["BRICK", brickHex],
-    ["WHEAT", wheatHex],
-    ["SHEEP", sheepHex],
-    ["DESERT", desertHex]
-]);
+import houseSmallRed from "./assets/house/small/house-small-red.png";
 
 
-const diceNumberToDotCount = new Map<number, number>([
-  [2, 1],
-  [3, 2],
-  [4, 3],
-  [5, 4],
-  [6, 5],
-  [8, 5],
-  [9, 4],
-  [10, 3],
-  [11, 2],
-  [12, 1]
-]);
 
 export default function Game() {
-  const board = useBoard();
+  const client = useStompClient();
+  const board = useBoard(client);
   const R = useViewportR();
+  const [pendingVertex, setPendingVertex] = useState<{ row: number; col: number } | null>(null);
+
 
   if (!board) {
     return (
@@ -136,7 +32,7 @@ export default function Game() {
 
   return (
       <div style={{ width: '100vw', height: '100vh', background: '#1a3a5c', overflow: 'hidden' }}>
-        <svg width={SVG_W} height={SVG_H}>
+        <svg width={SVG_W} height={SVG_H} onClick={() => setPendingVertex(null)}>
           <g transform={`translate(${TX}, ${TY})`}>
 
             {hexMatrix.flatMap((hexRow, row) =>
@@ -233,21 +129,73 @@ export default function Game() {
             )}
 
             {vertexMatrix.flatMap((vertexRow, row) =>
-                vertexRow.map((_, col) => {
+                vertexRow.map((vertex, col) => {
                   const cx = getVertexPixelX(HEX_DX, vertexRow.length, col);
                   const cy = getVertexPixelY(R, HEX_DY, row);
-                  return (
-                      <circle
-                          key={`vertex-${row}-${col}`}
-                          cx={cx}
-                          cy={cy}
-                          r={R * 0.09}
-                          fill="transparent"
-                          stroke="white"
-                          strokeWidth={Math.max(1, R * 0.025)}
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => console.log(`house [${row}][${col}]`)}
+
+                  const isPending = pendingVertex?.row === row && pendingVertex?.col === col;
+                  const house = vertex.house;
+
+
+                  if (house) {
+                    const houseImage = colorToHouseImage.get(house.color);
+                    return (
+                      <image
+                        key={`vertex-${row}-${col}`}
+                        href={houseImage}
+                        x={cx - R * 0.28}
+                        y={cy - R * 0.32}
+                        width={R * 0.55}
+                        height={R * 0.55}
+                        style={{ pointerEvents: 'none', userSelect: 'none' }}
                       />
+                    );
+                  }
+
+                  return (
+                    <g key={`vertex-${row}-${col}`}>
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={R * 0.09}
+                        fill="transparent"
+                        stroke="white"
+                        strokeWidth={Math.max(1, R * 0.025)}
+                        style={{ cursor: 'pointer' }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPendingVertex(isPending ? null : { row, col });
+                        }}
+                      />
+
+                      {isPending && (
+                        <g
+                          style={{ cursor: 'pointer' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            requestBuildHouse(client, row, col);
+                            setPendingVertex(null);
+                          }}
+                        >
+                          <circle
+                            cx={cx}
+                            cy={cy - R * 0.32}
+                            r={R * 0.18}
+                            fill="#2a5298"
+                            stroke="white"
+                            strokeWidth={Math.max(1, R * 0.02)}
+                          />
+                          <image
+                            href={houseSmallRed}
+                            x={cx - R * 0.13}
+                            y={cy - R * 0.32 - R * 0.13}
+                            width={R * 0.26}
+                            height={R * 0.26}
+                            style={{ pointerEvents: 'none', userSelect: 'none' }}
+                          />
+                        </g>
+                      )}
+                    </g>
                   );
                 })
             )}

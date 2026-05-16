@@ -7,5 +7,6 @@ public class Vertex {
 
   private final int row;
   private final int col;
+  private House house;
 
 }

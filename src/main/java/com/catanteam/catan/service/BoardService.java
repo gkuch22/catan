@@ -25,12 +25,26 @@ public class BoardService {
 
   private static final List<Integer> HEX_NUMBERS = List.of(2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12);
 
+  private Board board;
+
+  public Board buildHouse(int row, int col) {
+    Vertex vertex = this.board.getVertexAt(row, col);
+    if(vertex.getHouse() == null){
+      House newHouse = new House(row, col, House.HouseType.SMALL, Color.RED); // TODO
+      vertex.setHouse(newHouse);
+    }
+    return this.board;
+  }
 
   public Board initBoard(){
+    if(this.board != null){
+      return this.board;
+    }
     Vertex[][] vertices = buildVertexMatrix();
     Edge[][] edges = buildEdgeMatrix();
     Hex[][] hexes = buildHexMatrix();
-    return new Board(vertices, edges, hexes);
+    this.board = new Board(vertices, edges, hexes);
+    return this.board;
   }
 
   private Vertex[][] buildVertexMatrix() {
