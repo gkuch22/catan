@@ -28,22 +28,22 @@ public class BoardController {
   @MessageMapping("/build-house")
   @SendTo("/topic/board")
   public Board buildHouse(BuildHouseRequest request){
-    log.info("build house on vertex[{}][{}]", request.getRow(), request.getCol());
-    return boardService.buildHouse(request.getRow(), request.getCol());
+    log.info("build house on vertex[{}][{}] by player: {}", request.getRow(), request.getCol(), request.getPlayerId());
+    return boardService.buildHouse(request.getRow(), request.getCol(), request.getPlayerId());
   }
 
   @MessageMapping("/upgrade-house")
   @SendTo("/topic/board")
   public Board upgradeHouse(UpgradeHouseRequest request){
-    log.info("upgrade house on vertex[{}][{}]", request.getRow(), request.getCol());
-    return boardService.upgradeHouse(request.getRow(), request.getCol());
+    log.info("upgrade house on vertex[{}][{}] by player: {}", request.getRow(), request.getCol(), request.getPlayerId());
+    return boardService.upgradeHouse(request.getRow(), request.getCol(), request.getPlayerId());
   }
 
   @MessageMapping("/build-road")
   @SendTo("/topic/board")
   public Board buildRoad(BuildRoadRequest request){
-    log.info("build road on edge[{}][{}]", request.getRow(), request.getCol());
-    return boardService.buildRoad(request.getRow(), request.getCol());
+    log.info("build road on edge[{}][{}] by player: {}", request.getRow(), request.getCol(), request.getPlayerId());
+    return boardService.buildRoad(request.getRow(), request.getCol(), request.getPlayerId());
   }
 
 }

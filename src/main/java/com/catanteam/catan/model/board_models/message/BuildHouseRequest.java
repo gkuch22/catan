@@ -5,5 +5,6 @@ import lombok.Data;
 public class BuildHouseRequest {
   private int row;
   private int col;
+  private String playerId;
 }
 

@@ -219,9 +219,9 @@ export default function Game() {
                     const isSmall = house.houseType == 'SMALL';
                     let houseImage = null;
                     if (isSmall) {
-                      houseImage = colorToSmallHouseImage.get(house.color);
+                      houseImage = colorToSmallHouseImage.get('RED');
                     } else {
-                      houseImage = colorToBigHouseImage.get(house.color);
+                      houseImage = colorToBigHouseImage.get('RED');
                     }
                     return (
                       <g key={`vertex-${row}-${col}`}>
@@ -261,7 +261,7 @@ export default function Game() {
                                   strokeWidth={Math.max(1, R * 0.02)}
                               />
                               <image
-                                  href={colorToBigHouseImage.get(house.color)}
+                                  href={colorToBigHouseImage.get('RED')}
                                   x={cx - R * 0.13}
                                   y={cy - R * 0.32 - R * 0.13}
                                   width={R * 0.26}

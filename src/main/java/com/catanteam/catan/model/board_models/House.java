@@ -13,7 +13,7 @@ public class House {
 
   private final int row;
   private final int col;
+  private final String ownerId;
   private final HouseType houseType;
-  private final Color color;
 
 }

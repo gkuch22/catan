@@ -27,28 +27,86 @@ public class BoardService {
 
   private Board board;
 
-  public Board buildHouse(int row, int col) {
+  public Board buildHouse(int row, int col, String playerId) {
     Vertex vertex = this.board.getVertexAt(row, col);
-    if(vertex.getHouse() == null){
-      House newHouse = new House(row, col, House.HouseType.SMALL, Color.RED); // TODO
-      vertex.setHouse(newHouse);
-    }
+    if(vertex.getHouse() != null) return this.board;
+    if(hasHousesNear(row, col)) return this.board;
+    if(!hasOwnRoadNear(row, col, playerId)) return this.board;
+
+    House newHouse = new House(row, col, playerId, House.HouseType.SMALL); // TODO
+    vertex.setHouse(newHouse);
+
     return this.board;
   }
 
-  public Board upgradeHouse(int row, int col) {
+  private boolean hasOwnRoadNear(int row, int col, String playerId) {
+    Edge[][] edges = this.board.getEdgeMatrix();
+
+    if(row % 2 == 0){
+      if(edgeInBounds(row - 1, col)
+          && edges[row - 1][col].getRoad() != null
+          && playerId.equals(edges[row - 1][col].getRoad().getOwnerId())) return true;
+      if(edgeInBounds(row, col*2)
+          && edges[row][col*2].getRoad() != null
+          && playerId.equals(edges[row][col*2].getRoad().getOwnerId())) return true;
+      int dy = row < 6 ? 1 : -1;
+      if(edgeInBounds(row, col*2 + dy)
+          && edges[row][col*2 + dy].getRoad() != null
+          && playerId.equals(edges[row][col*2 + dy].getRoad().getOwnerId())) return true;
+    }else{
+      if(edgeInBounds(row, col)
+          && edges[row][col].getRoad() != null
+          && playerId.equals(edges[row][col].getRoad().getOwnerId())) return true;
+      if(edgeInBounds(row - 1, col*2)
+              && edges[row - 1][col*2].getRoad() != null
+              && playerId.equals(edges[row - 1][col*2].getRoad().getOwnerId())) return true;
+      int dy = row < 6 ? -1 : 1;
+      if(edgeInBounds(row - 1, col*2 + dy)
+              && edges[row - 1][col*2 + dy].getRoad() != null
+              && playerId.equals(edges[row - 1][col*2 + dy].getRoad().getOwnerId())) return true;
+    }
+    return false;
+  }
+
+  private boolean edgeInBounds(int row, int col){
+    Edge[][] edges = this.board.getEdgeMatrix();
+    return row >= 0 && row < edges.length && col >= 0 && col < edges[row].length;
+  }
+
+  private boolean hasHousesNear(int row, int col){
+    Vertex[][] vertices = this.board.getVertexMatrix();
+    if (row % 2 == 0) {
+      if (vertexInBounds(row - 1, col) && vertices[row - 1][col].getHouse() != null) return true;
+      if (vertexInBounds(row + 1, col) && vertices[row + 1][col].getHouse() != null) return true;
+      int dy = row < 6 ? 1 : -1;
+      if (vertexInBounds(row + 1, col + dy) && vertices[row + 1][col + dy].getHouse() != null) return true;
+    } else {
+      if (vertexInBounds(row + 1, col) && vertices[row + 1][col].getHouse() != null) return true;
+      if (vertexInBounds(row - 1, col) && vertices[row - 1][col].getHouse() != null) return true;
+      int dy = row < 6 ? -1 : 1;
+      if (vertexInBounds(row - 1, col + dy) && vertices[row - 1][col + dy].getHouse() != null) return true;
+    }
+    return false;
+  }
+
+  private boolean vertexInBounds(int row, int col){
+    Vertex[][] vertices = this.board.getVertexMatrix();
+    return row >= 0 && row < vertices.length && col >= 0 && col < vertices[row].length;
+  }
+
+  public Board upgradeHouse(int row, int col, String playerId) {
     Vertex vertex = this.board.getVertexAt(row, col);
     if(vertex.getHouse() != null && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
-      House newHouse = new House(row, col, House.HouseType.BIG, Color.RED); // TODO
+      House newHouse = new House(row, col, playerId, House.HouseType.BIG); // TODO
       vertex.setHouse(newHouse);
     }
     return this.board;
   }
 
-  public Board buildRoad(int row, int col) {
+  public Board buildRoad(int row, int col, String playerId) {
     Edge edge = this.board.getEdgeAt(row, col);
     if(edge.getRoad() == null){
-      Road newRoad = new Road(row, col);
+      Road newRoad = new Road(row, col, playerId);
       edge.setRoad(newRoad);
     }
     return this.board;

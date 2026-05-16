@@ -5,4 +5,5 @@ import lombok.Data;
 public class UpgradeHouseRequest {
   private int row;
   private int col;
+  private String playerId;
 }
