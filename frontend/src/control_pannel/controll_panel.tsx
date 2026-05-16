@@ -1,13 +1,15 @@
 import './controll_panel.css';
 import * as GameConfig from './GameConfig.ts'
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GameSocket, type GameEvent } from './socket.ts';
 import { AbstractRequest } from '../lobby/LobbyMessages/Requests/AbstractRequest.ts';
 import { EventOrganizer } from './event_orginizer.ts';
-import { GameEventType } from './socket.ts'
 import type { NextEventResponse } from './messages/responses/NextEventResponse.ts';
 import { NextEventRequest } from './messages/requests/NextEventRequest.ts';
 import { TurnPhase } from './messages/requests/NextEventRequest.ts';
+import { StartTimerResponse } from './messages/responses/StartTimerResponse.ts';
+import { EventType } from './messages/responses/EventType.ts';
+import type { DiceResponse } from './messages/responses/DiceResponse.ts';
 
 // create enum based on this java code
 export const FinishTurnResponseType = {
@@ -19,8 +21,24 @@ export const FinishTurnResponseType = {
 export type FinishTurnResponseType =
   (typeof FinishTurnResponseType)[keyof typeof FinishTurnResponseType]
 
+const DIE_PIP_LAYOUTS: Record<number, number[]> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+}
+
 
 export default function ControlPanel() {
+    const [timerDurationMs, setTimerDurationMs] = useState(0)
+    const [timerStartPointMs, setTimerStartPointMs] = useState(0)
+    const [timeLeftMs, setTimeLeftMs] = useState(0)
+    const [isTimerActive, setIsTimerActive] = useState(false)
+    const [isDicePromptActive, setIsDicePromptActive] = useState(false)
+    const [diceResult, setDiceResult] = useState<{ firstDie: number; secondDie: number; total: number } | null>(null)
+
     const publish = (destination: string, body: AbstractRequest) => {
         if (gameSocketRef.current?.publish(destination, body)) {
           return true
@@ -31,11 +49,32 @@ export default function ControlPanel() {
 
     const gameSocketRef = useRef<GameSocket | null>(null);
 
+    const applyTimerPayload = (event: StartTimerResponse) => {
+      const serverStartPointMs = Number(event.startPoint ?? 0)
+      const durationMs = Math.max(0, Number(event.duration ?? 0))
+      const nowMs = Date.now()
+
+      // Keep countdown stable across clients with unsynced system clocks.
+      const elapsedByServerClockMs = nowMs - serverStartPointMs
+      const elapsedMs = elapsedByServerClockMs > 0 ? Math.min(elapsedByServerClockMs, durationMs) : 0
+      const remainingMs = Math.max(0, durationMs - elapsedMs)
+
+      // Anchor interval math to local wall clock to avoid drift from server timestamps.
+      const localStartPointMs = nowMs - elapsedMs
+
+      setTimerStartPointMs(localStartPointMs)
+      setTimerDurationMs(durationMs)
+      setTimeLeftMs(remainingMs)
+      setIsTimerActive(remainingMs > 0)
+    }
+
 
     const eventOrganizerRef = useRef(
         new EventOrganizer({
-            [GameEventType.TURN_ADVANCED] : (event:NextEventResponse) => {
+        [EventType.TURN_ADVANCED] : (event:NextEventResponse) => {
                 console.log('Turn finished event received:', event)
+          setIsDicePromptActive(false)
+          setDiceResult(null)
                 // You can add additional logic here to update the UI or state based on the event        
                 localStorage.setItem('turnId', event.currentTurnId.toString())
                 localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
@@ -49,11 +88,32 @@ export default function ControlPanel() {
                 
                 }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.OK.toLocaleLowerCase()) {
                   console.log('Turn finished successfully, updated version and current player')
-                  // const playerId = localStorage.getItem('playerId') ?? ''
-                  // const turnId = localStorage.getItem('turnId') ?? '0'
-                  // publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId as unknown as number))
                 }
-            }
+            },
+            [EventType.TIMER_STARTED]: (rawEvent) => {
+              const event = rawEvent as StartTimerResponse
+                applyTimerPayload(event)
+            },
+            [EventType.TIMER_FINISHED]: () => {
+                setTimeLeftMs(0)
+                setIsTimerActive(false)
+            },
+            [EventType.DICE_ROLLED]: (rawEvent) => {
+              const event = rawEvent as DiceResponse
+              setIsDicePromptActive(false)
+              setDiceResult({
+                firstDie: Number(event.firstDie ?? 0),
+                secondDie: Number(event.secondDie ?? 0),
+                total: Number(event.total ?? 0),
+              })
+              console.log('Dice event received:', event)
+            },
+            [EventType.DICE_TOBE_ROLLED]: (rawEvent) => {
+              const event = rawEvent as DiceResponse
+              setDiceResult(null)
+              setIsDicePromptActive(true)
+              console.log('Dice event received:', event)
+            },
         })
     )
 
@@ -74,20 +134,96 @@ export default function ControlPanel() {
         };
     }, []);
 
+    useEffect(() => {
+      if (!isTimerActive) {
+        return
+      }
+
+      const interval = window.setInterval(() => {
+        const remaining = Math.max(0, timerStartPointMs + timerDurationMs - Date.now())
+        setTimeLeftMs(remaining)
+
+        if (remaining <= 0) {
+          setIsTimerActive(false)
+        }
+      }, 100)
+
+      return () => {
+        window.clearInterval(interval)
+      }
+    }, [isTimerActive, timerDurationMs, timerStartPointMs])
+
+    const formatTime = (ms: number): string => {
+      const totalSeconds = Math.ceil(ms / 1000)
+      const minutes = Math.floor(totalSeconds / 60)
+      const seconds = totalSeconds % 60
+      return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+    }
+
+    const timerDisplay = isTimerActive ? formatTime(timeLeftMs) : '--:--'
+
+    const handleDiceClick = () => {
+        if (!isDicePromptActive) {
+          return
+        }
+
+        const playerId = localStorage.getItem('playerId') ?? '';
+        const turnId = Number(localStorage.getItem('turnId') ?? '0');
+        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId, TurnPhase.DICE_ROLLED));
+    }
+
     const handleNextMove = () => {
         const playerId = localStorage.getItem('playerId') ?? '';
-        const turnId = localStorage.getItem('turnId') ?? '';
+        const turnId = Number(localStorage.getItem('turnId') ?? '0');
         console.log('Finish turn clicked, playerId:', playerId, 'turnId:', turnId);
-        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId as unknown as number, TurnPhase.START_TIMER));
+        publish(GameConfig.GAME_NEXT_EVENT, new NextEventRequest(playerId, turnId, TurnPhase.START_TIMER));
+    }
+
+    const renderDie = (value: number | null, animated: boolean, label: string) => {
+      const activePips = value == null ? [] : (DIE_PIP_LAYOUTS[value] ?? [])
+
+      return (
+        <div className={`dice-face${animated ? ' dice-face--animated' : ''}`} aria-label={label}>
+          {Array.from({ length: 9 }, (_, index) => (
+            <span
+              key={`${label}-${index}`}
+              className={`die-pip${activePips.includes(index) ? ' die-pip--visible' : ''}${value == null ? ' die-pip--ghost' : ''}`}
+            />
+          ))}
+        </div>
+      )
     }
 
   return (
     <div className="control-panel-footer">
+      <div className="control-panel-cluster">
+        <div className="timer-card">
+          <div className="timer-label">Turn Timer</div>
+          <div className="timer-display" aria-live="polite" aria-label={`Time remaining: ${timerDisplay}`}>
+            {timerDisplay}
+          </div>
+        </div>
+
+        <button
+          className={`dice-panel${isDicePromptActive ? ' dice-panel--prompt' : ''}${diceResult ? ' dice-panel--rolled' : ''}`}
+          type="button"
+          onClick={handleDiceClick}
+          disabled={!isDicePromptActive}
+          aria-live="polite"
+          aria-label={isDicePromptActive ? 'Roll dice' : 'Dice result'}
+        >
+          <div className="dice-panel__tray">
+            {renderDie(diceResult?.firstDie ?? null, isDicePromptActive, 'First die')}
+            {renderDie(diceResult?.secondDie ?? null, isDicePromptActive, 'Second die')}
+          </div>
+        </button>
+      </div>
+
       <button
         className="control-panel-button"
         onClick={handleNextMove}
       >
-        Finish Turn
+        Next Event
       </button>
     </div>
   );
