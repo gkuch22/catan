@@ -36,6 +36,14 @@ public class BoardService {
     return this.board;
   }
 
+  public Board upgradeHouse(int row, int col) {
+    Vertex vertex = this.board.getVertexAt(row, col);
+    if(vertex.getHouse() != null && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
+      House newHouse = new House(row, col, House.HouseType.BIG, Color.RED); // TODO
+      vertex.setHouse(newHouse);
+    }
+    return this.board;
+  }
 
   public Board buildRoad(int row, int col) {
     Edge edge = this.board.getEdgeAt(row, col);

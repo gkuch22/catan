@@ -1,5 +1,6 @@
 export type Resource = 'WOOD' | 'STONE' | 'WHEAT' | 'BRICK' | 'SHEEP' | 'DESERT';
 export type Color = 'RED' | 'GREEN' | 'BLUE' | 'YELLOW';
+export type HouseType = 'SMALL' | 'BIG';
 
 export interface Vertex {
   row: number;
@@ -24,6 +25,7 @@ export interface House {
   row: number;
   col: number;
   color: Color;
+  houseType: HouseType;
 }
 
 export interface Road {

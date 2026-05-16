@@ -12,10 +12,10 @@ import houseSmallGreen from "../assets/house/small/house-small-green.png";
 import houseSmallBlue from "../assets/house/small/house-small-blue.png";
 import houseSmallYellow from "../assets/house/small/house-small-yellow.png";
 
-// import houseBigRed from './assets/house/small/house-big-red.png';
-// import houseBigGreen from './assets/house/small/house-big-green.png';
-// import houseBigBlue from './assets/house/small/house-big-blue.png';
-// import houseBigYellow from './assets/house/small/house-big-yellow.png';
+import houseBigRed from '../assets/house/big/house-big-red.png';
+import houseBigGreen from '../assets/house/big/house-big-green.png';
+import houseBigBlue from '../assets/house/big/house-big-blue.png';
+import houseBigYellow from '../assets/house/big/house-big-yellow.png';
 
 
 export const resourceToImage = new Map<Resource, string>([
@@ -27,11 +27,18 @@ export const resourceToImage = new Map<Resource, string>([
   ["DESERT", desertHex]
 ]);
 
-export const colorToHouseImage = new Map<string, string>([
+export const colorToSmallHouseImage = new Map<string, string>([
   ['RED', houseSmallRed],
   ['GREEN', houseSmallGreen],
   ['BLUE', houseSmallBlue],
   ['YELLOW', houseSmallYellow],
+]);
+
+export const colorToBigHouseImage = new Map<string, string>([
+  ['RED', houseBigRed],
+  ['GREEN', houseBigGreen],
+  ['BLUE', houseBigBlue],
+  ['YELLOW', houseBigYellow],
 ]);
 
 export const diceNumberToDotCount = new Map<number, number>([

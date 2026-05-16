@@ -52,6 +52,14 @@ export function requestBuildHouse(client: Client | null, row: number, col: numbe
   });
 }
 
+export function requestUpgradeHouse(client: Client | null, row: number, col: number) {
+  if (!client) return;
+
+  client.publish({
+    destination: '/app/upgrade-house',
+    body: JSON.stringify({ row, col }),
+  });
+}
 
 export function requestBuildRoad(client: Client | null, row: number, col: number) {
   if (!client) return;

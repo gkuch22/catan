@@ -1,12 +1,12 @@
 import {useState} from 'react';
-import {colorToHouseImage, diceNumberToDotCount, resourceToImage} from "./board/mappings.ts";
+import {colorToBigHouseImage, colorToSmallHouseImage, diceNumberToDotCount, resourceToImage} from "./board/mappings.ts";
 import {
   buildGeometry,
   getEdgePixelMidpoint,
   getEdgeRenderAngle,
   getHexPixelCenter, getVertexPixelX, getVertexPixelY, useViewportR
 } from "./board/geometry.ts";
-import {requestBuildHouse, requestBuildRoad, useBoard, useStompClient} from "./board/hooks.ts";
+import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard, useStompClient} from "./board/hooks.ts";
 
 import houseSmallRed from "./assets/house/small/house-small-red.png";
 
@@ -191,7 +191,7 @@ export default function Game() {
                             x={popupx - R * 0.12}
                             y={popupy - R * 0.03}
                             width={R * 0.24}
-                            height={R * 0.07}
+                            height={R * 0.06}
                             rx={R * 0.04}
                             fill="#fd6758"
                             stroke="#2b2a2d"
@@ -216,17 +216,62 @@ export default function Game() {
 
 
                   if (house) {
-                    const houseImage = colorToHouseImage.get(house.color);
+                    const isSmall = house.houseType == 'SMALL';
+                    let houseImage = null;
+                    if (isSmall) {
+                      houseImage = colorToSmallHouseImage.get(house.color);
+                    } else {
+                      houseImage = colorToBigHouseImage.get(house.color);
+                    }
                     return (
-                      <image
-                        key={`vertex-${row}-${col}`}
-                        href={houseImage}
-                        x={cx - R * 0.28}
-                        y={cy - R * 0.32}
-                        width={R * 0.55}
-                        height={R * 0.55}
-                        style={{ pointerEvents: 'none', userSelect: 'none' }}
-                      />
+                      <g key={`vertex-${row}-${col}`}>
+                        <image
+                          href={houseImage}
+                          x={isSmall? cx - R * 0.24 : cx - R * 0.28}
+                          y={isSmall? cy - R * 0.34: cy - R * 0.40}
+                          width={isSmall? R * 0.52: R * 0.65}
+                          height={isSmall? R * 0.52: R * 0.65}
+                          style={{
+                            pointerEvents: !isSmall ? 'none' : 'auto',
+                            userSelect: 'none',
+                            cursor: !isSmall ? 'default' : 'pointer'
+                          }}
+                          onClick={(e) => {
+                            if(!isSmall) return;
+                            e.stopPropagation();
+                            setPendingVertex(isPending ? null : { row, col });
+                            setPendingEdge(null);
+                          }}
+                        />
+                        {isPending && isSmall && (
+                            <g
+                                style={{ cursor: 'pointer' }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  requestUpgradeHouse(client, row, col);
+                                  setPendingVertex(null);
+                                }}
+                            >
+                              <circle
+                                  cx={cx}
+                                  cy={cy - R * 0.32}
+                                  r={R * 0.18}
+                                  fill="#2a5298"
+                                  stroke="white"
+                                  strokeWidth={Math.max(1, R * 0.02)}
+                              />
+                              <image
+                                  href={colorToBigHouseImage.get(house.color)}
+                                  x={cx - R * 0.13}
+                                  y={cy - R * 0.32 - R * 0.13}
+                                  width={R * 0.26}
+                                  height={R * 0.26}
+                                  style={{ pointerEvents: 'none', userSelect: 'none' }}
+                              />
+                            </g>
+                        )}
+
+                      </g>
                     );
                   }
 
