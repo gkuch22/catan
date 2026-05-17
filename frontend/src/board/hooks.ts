@@ -1,0 +1,73 @@
+import {Client} from "@stomp/stompjs";
+import {useEffect, useRef, useState} from "react";
+import SockJS from "sockjs-client";
+import type {Board} from "./types.ts";
+
+
+export function useStompClient(): Client | null {
+  const [connected, setConnected] = useState(false);
+  const clientRef = useRef<Client | null>(null);
+
+  useEffect(() => {
+    const client = new Client({
+      webSocketFactory: () => new SockJS('/ws'),
+      reconnectDelay: 5000,
+      onConnect: () => setConnected(true),
+      onStompError: (frame) => console.error('STOMP error', frame),
+    });
+    client.activate();
+    clientRef.current = client;
+    return () => { client.deactivate(); };
+  }, []);
+
+  return connected ? clientRef.current : null;
+}
+
+export function useBoard(client: Client | null): Board | null {
+  const [board, setBoard] = useState<Board | null>(null);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const boardSubscription = client.subscribe('/topic/board', (msg) => {
+      setBoard(JSON.parse(msg.body) as Board);
+    });
+
+    client.publish({ destination: '/app/init-board' });
+
+    return () => {
+      boardSubscription.unsubscribe();
+    };
+  }, [client]);
+
+  return board;
+}
+
+const MOCK_PLAYER_ID = "123"; // TODO
+
+export function requestBuildHouse(client: Client | null, row: number, col: number) {
+  if (!client) return;
+
+  client.publish({
+    destination: '/app/build-house',
+    body: JSON.stringify({ row, col, playerId: MOCK_PLAYER_ID }),
+  });
+}
+
+export function requestUpgradeHouse(client: Client | null, row: number, col: number) {
+  if (!client) return;
+
+  client.publish({
+    destination: '/app/upgrade-house',
+    body: JSON.stringify({ row, col, playerId: MOCK_PLAYER_ID }),
+  });
+}
+
+export function requestBuildRoad(client: Client | null, row: number, col: number) {
+  if (!client) return;
+
+  client.publish({
+    destination: '/app/build-road',
+    body: JSON.stringify({ row, col, playerId: MOCK_PLAYER_ID }),
+  });
+}
