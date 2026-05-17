@@ -7,12 +7,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.springframework.stereotype.Component;
+
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import lombok.AllArgsConstructor;
 
 @Data
 @AllArgsConstructor
+@Component
 public class GameState {
     private Map<String, Player> players;
     private List<String> playerOrder;

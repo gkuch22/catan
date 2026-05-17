@@ -42,8 +42,15 @@ export class GameSocket {
         const onMessage = (message: IMessage) => {
           console.log('Received message from server:', message.body)
           const event: AbstractResponse = JSON.parse(message.body)
-          if (event.turnPhase != null){
-            localStorage.setItem('turnPhase',event.turnPhase.toString())
+          const storedTurnId = Number(localStorage.getItem('turnId') ?? '0')
+          const incomingTurnId = Number(event.currentTurnId ?? 0)
+
+          if (storedTurnId > 0 && incomingTurnId > 0 && incomingTurnId < storedTurnId) {
+            return
+          }
+
+          if (event.turnPhase != null) {
+            localStorage.setItem('turnPhase', event.turnPhase.toString())
           }
           options.onEvent({ type: event.type as EventType, response: event })
         }

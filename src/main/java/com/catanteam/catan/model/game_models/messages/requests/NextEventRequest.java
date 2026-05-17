@@ -8,5 +8,5 @@ import lombok.Data;
 public class NextEventRequest {
     private String playerId;
     private int turnId;
-    private TurnPhase eventType;
+    private TurnPhase turnPhase;
 }

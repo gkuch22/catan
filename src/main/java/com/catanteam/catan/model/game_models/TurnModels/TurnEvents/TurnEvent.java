@@ -74,11 +74,13 @@ public class TurnEvent {
 
     private void sendTimerStartMessage(EventType type){
         GameState state = ctx.getGameState();
+        TurnPhase currentPhase = getEventPhase();
         TimerMessage message = new TimerMessage(
             "ok",
             state.getCurrentPlayerId(),
             state.getTurnId().get(),
             type,
+            currentPhase,
             this.duration,
             this.startTime
         );

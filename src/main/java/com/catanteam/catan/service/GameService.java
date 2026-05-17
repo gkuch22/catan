@@ -31,15 +31,15 @@ public class GameService {
     private final List<TurnEvent> turnEvents;
     private final SimpMessagingTemplate simpMessagingTemplate;
 
-    private final BlockingQueue<String> eventCompletionQueue = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Long> eventCompletionQueue = new LinkedBlockingQueue<>();
     // private final GameContext gameContext;
     private final Set<String> readyPlayers;
 
 
     private volatile Thread gameLoopThread;
 
-    public GameService(SimpMessagingTemplate simpMessagingTemplate) {
-        this.gameState = new GameState();
+    public GameService(SimpMessagingTemplate simpMessagingTemplate,GameState state) {
+        this.gameState = state;
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
         // this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
@@ -93,58 +93,10 @@ public class GameService {
     }
 
     public synchronized boolean gameLoopOn(){
-        return !(this.gameLoopThread==null);
+        return this.gameLoopThread != null && this.gameLoopThread.isAlive();
     }
 
-
-    public synchronized void startGameLoop() {
-        System.out.println("Starting Game loop");
-        if (gameLoopThread != null && gameLoopThread.isAlive()) {
-            gameLoopThread.interrupt();
-        }
-        eventCompletionQueue.clear();
-
-        gameLoopThread = new Thread(() -> {
-            System.out.println("Game loop started");
-            while (!Thread.currentThread().isInterrupted()) {
-                TurnState turn = gameState.getCurrentTurn();
-                if (turn == null) break;
-
-                int idx = turn.getCurrentEventIndex();
-                List<TurnEvent> events = turn.getTurnEvents();
-
-                if (idx >= events.size()) {
-                    // All events for this turn done — advance to next player
-                    System.out.println("Turn complete, advancing to next player");
-                    advanceTurn();
-                    continue;
-                }
-
-                // System.out.println("Starting event " + idx + ": " + events.get(idx).getEventPhase());
-                events.get(idx).startEvent();
-
-                try {
-                    // Block here until the event signals it is done
-                    eventCompletionQueue.take();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-
-                turn.setCurrentEventIndex(idx + 1);
-            }
-            System.out.println("Game loop stopped");
-        });
-        gameLoopThread.setDaemon(true);
-        gameLoopThread.setName("game-loop");
-        gameLoopThread.start();
-    }
-
-    public synchronized void resetGameStartReadiness() {
-        this.readyPlayers.clear();
-    }
-
-    public synchronized boolean markPlayerReadyAndShouldStart(String playerId) {
+    public synchronized boolean markPlayerReadyAndStartIfNeeded(String playerId) {
         if (playerId == null || playerId.isBlank()) {
             return false;
         }
@@ -159,11 +111,78 @@ public class GameService {
             return false;
         }
 
-        boolean shouldStart = gameLoopThread == null || !gameLoopThread.isAlive();
-        if (shouldStart) {
-            this.readyPlayers.clear();
+        if (gameLoopThread != null && gameLoopThread.isAlive()) {
+            return false;
         }
-        return shouldStart;
+
+        this.readyPlayers.clear();
+        startGameLoop();
+        return true;
+    }
+
+    public synchronized void startGameLoop() {
+        System.out.println("Starting Game loop");
+        if (gameLoopThread != null && gameLoopThread.isAlive()) {
+            gameLoopThread.interrupt();
+        }
+        eventCompletionQueue.clear();
+
+        gameLoopThread = new Thread(() -> {
+            System.out.println("Game loop started");
+            try {
+                while (!Thread.currentThread().isInterrupted()) {
+                    TurnState turn = gameState.getCurrentTurn();
+                    if (turn == null) break;
+
+                    int idx = turn.getCurrentEventIndex();
+                    List<TurnEvent> events = turn.getTurnEvents();
+
+                    if (idx >= events.size()) {
+                        // All events for this turn done — advance to next player
+                        System.out.println("Turn complete, advancing to next player");
+                        advanceTurn();
+                        continue;
+                    }
+
+                    long expectedTurnId = gameState.getTurnId().get();
+
+                    // System.out.println("Starting event " + idx + ": " + events.get(idx).getEventPhase());
+                    events.get(idx).startEvent();
+
+                    try {
+                        while (!Thread.currentThread().isInterrupted()) {
+                            Long completionTurnId = eventCompletionQueue.take();
+                            if (completionTurnId != null && completionTurnId == expectedTurnId) {
+                                break;
+                            }
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+
+                    turn.setCurrentEventIndex(idx + 1);
+                }
+            } finally {
+                synchronized (this) {
+                    if (Thread.currentThread() == gameLoopThread) {
+                        gameLoopThread = null;
+                    }
+                }
+            }
+            System.out.println("Game loop stopped");
+        });
+        gameLoopThread.setDaemon(true);
+        gameLoopThread.setName("game-loop");
+        gameLoopThread.start();
+    }
+
+    public synchronized void resetGameStartReadiness() {
+        this.readyPlayers.clear();
+    }
+
+    public synchronized boolean markPlayerReadyAndShouldStart(String playerId) {
+        return markPlayerReadyAndStartIfNeeded(playerId);
     }
 
     public synchronized TurnPhase getCurrentPhase(){
@@ -184,7 +203,7 @@ public class GameService {
             AdvanceTurnResponseType.OK.getValue(),
             this.getCurrentPlayerId(),
             this.getTurnId(),
-            this.getCurrentPhase()
+            null
         );
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }
@@ -198,13 +217,12 @@ public class GameService {
             return AdvanceTurnResponseType.NOT_YOUR_TURN;
         }
         
-        // check if current event is Timer
         TurnState turn = gameState.getCurrentTurn();
-        // if (turn == null) return AdvanceTurnResponseType.TURN_NOT_FINISHED;
-        // TurnPhase currentEventPhase = turn.getCurrentEventPhase();
-        // if (currentEventPhase != eventPhase || turn.getCurrentEventClassType()!=EventClassType.TIMER) {
-        //     return AdvanceTurnResponseType.STRICT_EVENT;
-        // }
+        TurnPhase currentEventPhase = turn.getCurrentEventPhase();
+        if (currentEventPhase == null || currentEventPhase != eventPhase) {
+            System.out.println("Event pahse: " + currentEventPhase + "   "+ eventPhase);
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
         turn.endCurrentEvent();
         return AdvanceTurnResponseType.OK;
     }

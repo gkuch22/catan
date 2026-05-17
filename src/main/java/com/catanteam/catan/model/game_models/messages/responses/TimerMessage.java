@@ -16,10 +16,11 @@ public class TimerMessage extends GeneralResponse {
         String currentPlayerId,
         int currentTurnId,
         EventType eventType,
+        TurnPhase turnPhase,
         long duration,
         long startTime
     ) {
-        super(status, eventType.name(), currentPlayerId, currentTurnId,TurnPhase.PLAYER_ACTION);
+        super(status, eventType.name(), currentPlayerId, currentTurnId, turnPhase);
         this.duration = duration;
         this.startPoint = startTime;
     }

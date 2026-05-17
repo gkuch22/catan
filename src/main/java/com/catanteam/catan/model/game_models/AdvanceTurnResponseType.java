@@ -6,7 +6,7 @@ public enum AdvanceTurnResponseType {
     OK("OK"),
     TURN_ID_MISMATCH("TURN_ID_MISMATCH"),
     NOT_YOUR_TURN("NOT_YOUR_TURN"),
-    STRICT_EVENT("STRICT_EVENT"); // if player tries to end events is are not allowed to end forcefully
+    PHASE_MISMATCH("PHASE_MISMATCH");
 
     private final String value;
 
