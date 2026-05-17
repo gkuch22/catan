@@ -1,11 +1,13 @@
 package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.board_models.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
 
 @Service
+@Slf4j
 public class BoardService {
 
   private static final int[] VERTEX_ROW_COUNTS = {3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3};
@@ -29,9 +31,24 @@ public class BoardService {
 
   public Board buildHouse(int row, int col, String playerId) {
     Vertex vertex = this.board.getVertexAt(row, col);
-    if(vertex.getHouse() != null) return this.board;
-    if(hasHousesNear(row, col)) return this.board;
-    if(!hasOwnRoadNear(row, col, playerId)) return this.board;
+
+    if(row == 4 && col == 1){ // TODO WASASHLELIA PIRVELI SAXLIS CHASADGMELAD
+      House newHouse = new House(row, col, playerId, House.HouseType.SMALL);
+      vertex.setHouse(newHouse);
+    }
+
+    if(vertex.getHouse() != null){
+      log.error("house already exists on vertex[{}][{}]", row, col);
+      return this.board;
+    }
+    if(vertexHasHousesNear(row, col)){
+      log.error("house already exists near vertex[{}][{}]", row, col);
+      return this.board;
+    }
+    if(!vertexOwnsRoadNear(row, col, playerId)){
+      log.error("does not own road around vertex[{}][{}]", row, col);
+      return this.board;
+    }
 
     House newHouse = new House(row, col, playerId, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
@@ -39,33 +56,91 @@ public class BoardService {
     return this.board;
   }
 
-  private boolean hasOwnRoadNear(int row, int col, String playerId) {
-    Edge[][] edges = this.board.getEdgeMatrix();
-
-    if(row % 2 == 0){
-      if(edgeInBounds(row - 1, col)
-          && edges[row - 1][col].getRoad() != null
-          && playerId.equals(edges[row - 1][col].getRoad().getOwnerId())) return true;
-      if(edgeInBounds(row, col*2)
-          && edges[row][col*2].getRoad() != null
-          && playerId.equals(edges[row][col*2].getRoad().getOwnerId())) return true;
-      int dy = row < 6 ? 1 : -1;
-      if(edgeInBounds(row, col*2 + dy)
-          && edges[row][col*2 + dy].getRoad() != null
-          && playerId.equals(edges[row][col*2 + dy].getRoad().getOwnerId())) return true;
-    }else{
-      if(edgeInBounds(row, col)
-          && edges[row][col].getRoad() != null
-          && playerId.equals(edges[row][col].getRoad().getOwnerId())) return true;
-      if(edgeInBounds(row - 1, col*2)
-              && edges[row - 1][col*2].getRoad() != null
-              && playerId.equals(edges[row - 1][col*2].getRoad().getOwnerId())) return true;
-      int dy = row < 6 ? -1 : 1;
-      if(edgeInBounds(row - 1, col*2 + dy)
-              && edges[row - 1][col*2 + dy].getRoad() != null
-              && playerId.equals(edges[row - 1][col*2 + dy].getRoad().getOwnerId())) return true;
+  private boolean vertexOwnsRoadNear(int row, int col, String playerId) {
+    List<Edge> neighEdges = getVertexEdges(row, col);
+    for(Edge edge : neighEdges){
+      if(edge.getRoad() != null && playerId.equals(edge.getRoad().getOwnerId())) return true;
     }
     return false;
+  }
+
+  private boolean vertexHasHousesNear(int row, int col){
+    List<Vertex> neighVertices = new ArrayList<>();
+
+    List<Edge> neighEdges = getVertexEdges(row, col);
+    for(Edge currEdge : neighEdges){
+      List<Vertex> edgeVertices = getEdgeVertices(currEdge.getRow(), currEdge.getCol());
+      for(Vertex currVertex : edgeVertices){
+        if(currVertex.getRow() == row && currVertex.getCol() == col) continue;
+        neighVertices.add(currVertex);
+      }
+    }
+    for(Vertex currVertex : neighVertices){
+      if(currVertex.getHouse() != null) return true;
+    }
+    return false;
+  }
+
+
+  public Board upgradeHouse(int row, int col, String playerId) {
+    Vertex vertex = this.board.getVertexAt(row, col);
+    if(vertex.getHouse() != null
+        && playerId.equals(vertex.getHouse().getOwnerId())
+        && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
+      House newHouse = new House(row, col, playerId, House.HouseType.BIG); // TODO
+      vertex.setHouse(newHouse);
+    }
+    return this.board;
+  }
+
+
+  public Board buildRoad(int row, int col, String playerId) {
+    Edge edge = this.board.getEdgeAt(row, col);
+    if(edge.getRoad() != null){
+      log.error("road already exists on edge[{}][{}]", row, col);
+      return this.board;
+    }
+    if(!edgeOwnsHouseNear(row, col, playerId) && !edgeOwnsRoadNear(row, col, playerId)){
+      log.error("does not own house or road around edge[{}][{}]", row, col);
+      return this.board;
+    }
+
+    Road newRoad = new Road(row, col, playerId);
+    edge.setRoad(newRoad);
+
+    return this.board;
+  }
+
+  private boolean edgeOwnsRoadNear(int row, int col, String playerId) {
+    List<Vertex> neighVertices = getEdgeVertices(row, col);
+    for(Vertex currVertex : neighVertices){
+      if(currVertex.getHouse() != null && !playerId.equals(currVertex.getHouse().getOwnerId())) continue;
+      List<Edge> vertexEdges = getVertexEdges(currVertex.getRow(), currVertex.getCol());
+      for(Edge currEdge : vertexEdges){
+        if(currEdge.getRow() == row && currEdge.getCol() == col) continue;
+        if(currEdge.getRoad() != null && playerId.equals(currEdge.getRoad().getOwnerId())) return true;
+      }
+    }
+    return false;
+  }
+
+  private List<Edge> getVertexEdges(int row, int col){
+    List<Edge> result =  new ArrayList<>();
+
+    Edge[][] edges = this.board.getEdgeMatrix();
+    if(row % 2 == 0){
+      if(edgeInBounds(row - 1, col)) result.add(edges[row - 1][col]);
+      if(edgeInBounds(row, col*2)) result.add(edges[row][col*2]);
+      int dy = row < 6 ? 1 : -1;
+      if(edgeInBounds(row, col*2 + dy)) result.add(edges[row][col*2 + dy]);
+    }else{
+      if(edgeInBounds(row, col)) result.add(edges[row][col]);
+      if(edgeInBounds(row - 1, col*2)) result.add(edges[row - 1][col*2]);
+      int dy = row < 6 ? -1 : 1;
+      if(edgeInBounds(row - 1, col*2 + dy)) result.add(edges[row - 1][col*2 + dy]);
+    }
+
+    return result;
   }
 
   private boolean edgeInBounds(int row, int col){
@@ -73,43 +148,45 @@ public class BoardService {
     return row >= 0 && row < edges.length && col >= 0 && col < edges[row].length;
   }
 
-  private boolean hasHousesNear(int row, int col){
-    Vertex[][] vertices = this.board.getVertexMatrix();
-    if (row % 2 == 0) {
-      if (vertexInBounds(row - 1, col) && vertices[row - 1][col].getHouse() != null) return true;
-      if (vertexInBounds(row + 1, col) && vertices[row + 1][col].getHouse() != null) return true;
-      int dy = row < 6 ? 1 : -1;
-      if (vertexInBounds(row + 1, col + dy) && vertices[row + 1][col + dy].getHouse() != null) return true;
-    } else {
-      if (vertexInBounds(row + 1, col) && vertices[row + 1][col].getHouse() != null) return true;
-      if (vertexInBounds(row - 1, col) && vertices[row - 1][col].getHouse() != null) return true;
-      int dy = row < 6 ? -1 : 1;
-      if (vertexInBounds(row - 1, col + dy) && vertices[row - 1][col + dy].getHouse() != null) return true;
+  private boolean edgeOwnsHouseNear(int row, int col, String playerId) {
+    List<Vertex> neighVertices = getEdgeVertices(row, col);
+    for(Vertex currVertex : neighVertices){
+      if(currVertex.getHouse() != null && playerId.equals(currVertex.getHouse().getOwnerId())) return true;
     }
     return false;
+  }
+
+  private List<Vertex> getEdgeVertices(int row, int col){
+    Vertex[][] vertices = this.board.getVertexMatrix();
+    List<Vertex> result = new ArrayList<>();
+
+    if(row % 2 == 0) {
+      int c1 = 0;
+      int c2 = 0;
+      if(col % 2 == 0){
+        c1 = col/2;
+        c2 = col/2;
+      }else if(row < 6){
+        c1 = col/2;
+        c2 = col/2 + 1;
+      }else{
+        c1 = col/2 + 1;
+        c2 = col/2;
+      }
+      if(vertexInBounds(row, c1)) result.add(vertices[row][c1]);
+      if(vertexInBounds(row + 1, c2)) result.add(vertices[row + 1][c2]);
+
+    }else{
+      if(vertexInBounds(row, col)) result.add(vertices[row][col]);
+      if(vertexInBounds(row + 1, col)) result.add(vertices[row + 1][col]);
+    }
+
+    return result;
   }
 
   private boolean vertexInBounds(int row, int col){
     Vertex[][] vertices = this.board.getVertexMatrix();
     return row >= 0 && row < vertices.length && col >= 0 && col < vertices[row].length;
-  }
-
-  public Board upgradeHouse(int row, int col, String playerId) {
-    Vertex vertex = this.board.getVertexAt(row, col);
-    if(vertex.getHouse() != null && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
-      House newHouse = new House(row, col, playerId, House.HouseType.BIG); // TODO
-      vertex.setHouse(newHouse);
-    }
-    return this.board;
-  }
-
-  public Board buildRoad(int row, int col, String playerId) {
-    Edge edge = this.board.getEdgeAt(row, col);
-    if(edge.getRoad() == null){
-      Road newRoad = new Road(row, col, playerId);
-      edge.setRoad(newRoad);
-    }
-    return this.board;
   }
 
   public Board initBoard(){
