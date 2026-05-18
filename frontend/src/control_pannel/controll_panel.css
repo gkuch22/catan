@@ -8,10 +8,10 @@
   align-items: flex-end;
   gap: 10px;
   padding: 10px 14px 14px;
-  background:
-    linear-gradient(180deg, rgba(17, 30, 42, 0), rgba(17, 30, 42, 0.28) 34%, rgba(17, 30, 42, 0.62)),
-    radial-gradient(circle at top center, rgba(255, 209, 126, 0.18), transparent 40%);
-  backdrop-filter: blur(10px);
+  /*background:*/
+  /*  linear-gradient(180deg, rgba(17, 30, 42, 0), rgba(17, 30, 42, 0.28) 34%, rgba(17, 30, 42, 0.62)),*/
+  /*  radial-gradient(circle at top center, rgba(255, 209, 126, 0.18), transparent 40%);*/
+  /*backdrop-filter: blur(10px);*/
   z-index: 20;
 }
 
