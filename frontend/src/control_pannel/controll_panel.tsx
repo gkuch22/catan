@@ -76,11 +76,12 @@ export default function ControlPanel() {
         new EventOrganizer({
         [EventType.TURN_ADVANCED] : (event:NextEventResponse) => {
                 console.log('Turn finished event received:', event)
-          setIsDicePromptActive(false)
-          setDiceResult(null)
+                setIsDicePromptActive(false)
+                setDiceResult(null)
                 // You can add additional logic here to update the UI or state based on the event        
                 localStorage.setItem('turnId', event.currentTurnId.toString())
                 localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
+                localStorage.setItem('playerColor', event.playerColor.toString())
                 
                 
                 if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase() || 

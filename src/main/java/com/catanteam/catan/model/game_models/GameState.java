@@ -22,6 +22,8 @@ public class GameState {
     private AtomicInteger currentPlayerIndex = new AtomicInteger(0);
     private AtomicInteger turnId = new AtomicInteger(1);
     private TurnState currentTurn;
+    private String[] Colors = {"RED","GREEN","BLUE","YELLOW"};
+
 
     public GameState(Map<String, Player> players, List<String> playerOrder) {
         this.players = players;
@@ -47,5 +49,9 @@ public class GameState {
 
     public TurnPhase getCurrentPhase(){
         return this.currentTurn.getCurrentEventPhase();
+    }
+
+    public String getCurrentColor(){
+        return this.Colors[this.currentPlayerIndex.get()];
     }
 }

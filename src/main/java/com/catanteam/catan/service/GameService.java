@@ -203,6 +203,7 @@ public class GameService {
             AdvanceTurnResponseType.OK.getValue(),
             this.getCurrentPlayerId(),
             this.getTurnId(),
+            this.gameState.getCurrentColor(),
             null
         );
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
@@ -242,6 +243,10 @@ public class GameService {
 
     public int getTurnId() {
         return gameState.getTurnId().get();
+    }
+
+    public String getCurrentColor(){
+        return this.gameState.getCurrentColor();
     }
 
     // public synchronized AdvanceTurnResponseType finishTurn(String playerId, int version) {
