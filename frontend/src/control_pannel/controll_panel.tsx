@@ -74,7 +74,7 @@ export default function ControlPanel() {
 
     const eventOrganizerRef = useRef(
         new EventOrganizer({
-        [EventType.TURN_ADVANCED] : (event:NextEventResponse) => {
+            [EventType.TURN_ADVANCED] : (event:NextEventResponse) => {
                 console.log('Turn finished event received:', event)
                 setIsDicePromptActive(false)
                 setDiceResult(null)
@@ -96,11 +96,11 @@ export default function ControlPanel() {
                   console.log('Turn finished successfully, updated version and current player')
                 }
             },
-            [EventType.TIMER_STARTED]: (rawEvent) => {
+            [EventType.TIMER_STARTED]: (rawEvent:StartTimerResponse) => {
               const event = rawEvent as StartTimerResponse
                 applyTimerPayload(event)
             },
-            [EventType.TIMER_FINISHED]: (rawEvent) => {
+            [EventType.TIMER_FINISHED]: (rawEvent:StartTimerResponse) => {
                 const event = rawEvent as StartTimerResponse
                 const finishedStartPointMs = Number(event.startPoint ?? 0)
 

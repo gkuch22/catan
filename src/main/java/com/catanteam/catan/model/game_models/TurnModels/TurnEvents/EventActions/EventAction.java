@@ -4,6 +4,7 @@ import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventCompletionReason;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,9 +16,9 @@ public abstract class EventAction {
 
     public void onStart(GameContext ctx){}
 
-    public void onComplete(GameContext ctx, EventCompletionReason reason){}
+    public void onComplete(GameContext ctx, EventCompletionReason reason,StepMetaData metaData){}
 
     public boolean validateAction(GameContext ctx, GameStep step){
-        return true;
+        return this.turnPhase == step.getTurnPhase();
     }
 }

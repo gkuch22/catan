@@ -78,7 +78,7 @@ public class TurnEvent {
         TimerMessage message = new TimerMessage(
             "ok",
             state.getCurrentPlayerId(),
-            state.getTurnId().get(),
+            state.getTurnId(),
             type,
             currentPhase,
             this.duration,
@@ -87,31 +87,36 @@ public class TurnEvent {
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", message);
     }
 
-    public synchronized void endAction(GameStep step){
+    public synchronized boolean endAction(GameStep step){
         if (completed.get()) {
-            return;
+            return false;
         }
 
         EventAction currentAction = this.events.peek();
         if (currentAction == null) {
             onComplete();
-            return;
+            return false;
         }
+
+        System.out.println("Action Ending 1");
 
         if (!currentAction.validateAction(ctx, step)) {
-            return;
+            return false;
         }
 
-        currentAction.onComplete(ctx, EventCompletionReason.FORCE_END);
+        currentAction.onComplete(ctx, EventCompletionReason.FORCE_END,step.getMetaData());
         this.events.pop();
+
+        System.out.println("Action Ending 2");
 
         EventAction nextAction = this.events.peek();
         if (nextAction == null) {
             onComplete();
-            return;
+            return true;
         }
 
         nextAction.onStart(ctx);
+        return true;
     }
 
     public synchronized void syncEvent(){
@@ -156,7 +161,7 @@ public class TurnEvent {
         while (!events.isEmpty()) {
             EventAction action = events.pop();
             if (action != null) {
-                action.onComplete(ctx, EventCompletionReason.NATURAL_END);
+                action.onComplete(ctx, EventCompletionReason.NATURAL_END,null);
             }
         }
         this.sendTimerStartMessage(EventType.TIMER_FINISHED);

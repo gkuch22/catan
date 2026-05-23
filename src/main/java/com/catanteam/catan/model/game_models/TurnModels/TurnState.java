@@ -24,10 +24,11 @@ public class TurnState {
         currentEventIndex = newVal;
     }
 
-    public synchronized void endCurrentEvent() {
+    public synchronized boolean endCurrentEvent(GameStep step) {
         if (currentEventIndex >= 0 && currentEventIndex < turnEvents.size()) {
-            turnEvents.get(currentEventIndex).endAction(new GameStep());
+            return turnEvents.get(currentEventIndex).endAction(step);
         }
+        return true;
     }
 
     public synchronized void startCurrentEvent() {
