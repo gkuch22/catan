@@ -19,35 +19,9 @@ public class BoardService {
 
   private final GameState gameState;
 
-  private static final int[] VERTEX_ROW_COUNTS = {3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3};
-
-  private static final int[] EDGE_ROW_COUNTS = {6, 4, 8, 5, 10, 6, 10, 5, 8, 4, 6};
-
-  private static final int[] HEX_ROW_COUNTS = {3, 4, 5, 4, 3};
-
-  private static final Map<Resource, Integer> HEX_RESOURCES = Map.ofEntries(
-          Map.entry(Resource.WOOD, 4),
-          Map.entry(Resource.WHEAT, 4),
-          Map.entry(Resource.SHEEP, 4),
-          Map.entry(Resource.STONE, 3),
-          Map.entry(Resource.BRICK, 3),
-          Map.entry(Resource.DESERT, 1)
-  );
-
-  private static final List<Integer> HEX_NUMBERS = List.of(2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12);
-
-  private static final Map<Resource, Integer> INITIAL_RESOURCE_BANK = Map.of(
-          Resource.WOOD, 19,
-          Resource.WHEAT, 19,
-          Resource.SHEEP, 19,
-          Resource.STONE, 19,
-          Resource.BRICK, 19
-  );
-
-  private Map<Resource, Integer> resourceBank = new HashMap<>(INITIAL_RESOURCE_BANK);
-
   private Board board;
 
+  private ResourceBank resourceBank;
 
 
   private void publishBoard(){
@@ -57,14 +31,112 @@ public class BoardService {
   public void distributeResources(int diceNumber){
     log.info("distributeResources: dice received {}",  diceNumber);
     Map<String, Player> players = gameState.getPlayers();
-    for(Player player : players.values()){
-      Map<Resource, Integer> playerResources = player.getResources();
-      log.error(playerResources.toString());
-      for(Resource  resource : playerResources.keySet()){
-        playerResources.put(resource, playerResources.get(resource) + 2);
-      }
-      log.error(playerResources.toString());
+
+    Map<Resource, Map<String, Integer>> resourceMap = getPendingResources(diceNumber);
+    log.info(resourceBank.toString());
+    for (Player player : players.values()) {
+      log.error(player.getResources().toString());
     }
+    for(Resource resource : resourceMap.keySet()){
+      Map<String, Integer> playerCounts = resourceMap.get(resource);
+      int needed = 0;
+      for(int count : playerCounts.values()) needed += count;
+      int available = resourceBank.get(resource);
+
+      if(needed <= available){
+        for(String playerId : playerCounts.keySet()){
+          int count = playerCounts.get(playerId);
+          resourceBank.takeResource(resource, count);
+          players.get(playerId).giveResource(resource, count);
+        }
+
+      }else if(playerCounts.size() == 1){
+        Map.Entry<String, Integer> entry = playerCounts.entrySet().iterator().next();
+        int count = Math.min(entry.getValue(), available);
+        resourceBank.takeResource(resource, count);
+        players.get(entry.getKey()).giveResource(resource, count);
+      }
+    }
+    log.info(resourceMap.toString());
+    log.info(resourceBank.toString());
+    for (Player player : players.values()) {
+      log.error(player.getResources().toString());
+    }
+
+//    messagingTemplate.convertAndSend("/topic/player{id?}", player?);  TODO
+  }
+
+  private Map<Resource, Map<String, Integer>> getPendingResources(int diceNumber){
+    Hex[][] hexes = this.board.getHexMatrix();
+    Map<Resource, Map<String, Integer>> resourceMap = new HashMap<>();
+
+    for(Hex[] hexRow : hexes){
+      for(Hex hex : hexRow){
+        if(Resource.DESERT == hex.getResource()) continue;
+        if(diceNumber != hex.getDiceNumber()) continue;
+//        robber TODO
+
+        Resource resource = hex.getResource();
+
+        List<Vertex> hexVertices = getHexVertices(hex);
+        for(Vertex vertex : hexVertices){
+          if(vertex.getHouse() == null) continue;
+          House house = vertex.getHouse();
+          int count = House.HouseType.SMALL == house.getHouseType() ? 1 : 2;
+
+          Map<String, Integer> playerCounts = resourceMap.computeIfAbsent(resource, k -> new HashMap<>());
+          String ownerId = house.getOwnerId();
+          int curr = playerCounts.computeIfAbsent(ownerId, k -> 0);
+
+          playerCounts.put(ownerId, curr + count);
+        }
+      }
+    }
+    return resourceMap;
+  }
+
+  private List<Vertex> getHexVertices(Hex hex) {
+    List<Vertex> result = new ArrayList<>();
+    Vertex[][] vertices = this.board.getVertexMatrix();
+    int hexRow = hex.getRow();
+    int hexCol = hex.getCol();
+
+    int mid = BoardConstants.HEX_ROW_COUNTS.length / 2;
+    if(hexRow < mid){
+      int vRow = 2*hexRow;
+      int vCol = hexCol;
+
+      result.add(vertices[vRow][vCol]);
+      result.add(vertices[vRow + 1][vCol]);
+      result.add(vertices[vRow + 1][vCol + 1]);
+      result.add(vertices[vRow + 2][vCol]);
+      result.add(vertices[vRow + 2][vCol + 1]);
+      result.add(vertices[vRow + 3][vCol + 1]);
+
+    }else if (hexRow == mid){
+      int vRow = 2*hexRow;
+      int vCol = hexCol;
+
+      result.add(vertices[vRow][vCol]);
+      result.add(vertices[vRow + 1][vCol]);
+      result.add(vertices[vRow + 1][vCol + 1]);
+      result.add(vertices[vRow + 2][vCol]);
+      result.add(vertices[vRow + 2][vCol + 1]);
+      result.add(vertices[vRow + 3][vCol]);
+
+    }else{
+      int vRow = 2*hexRow;
+      int vCol = hexCol + 1;
+
+      result.add(vertices[vRow][vCol]);
+      result.add(vertices[vRow + 1][vCol - 1]);
+      result.add(vertices[vRow + 1][vCol]);
+      result.add(vertices[vRow + 2][vCol - 1]);
+      result.add(vertices[vRow + 2][vCol]);
+      result.add(vertices[vRow + 3][vCol - 1]);
+    }
+
+    return result;
   }
 
   public void buildHouse(int row, int col, String playerId) {
@@ -237,13 +309,14 @@ public class BoardService {
     Hex[][] hexes = buildHexMatrix();
     this.board = new Board(vertices, edges, hexes);
     publishBoard();
+    this.resourceBank = new ResourceBank(BoardConstants.INITIAL_RESOURCE_BANK);
   }
 
   private Vertex[][] buildVertexMatrix() {
-    Vertex[][] vertices = new Vertex[VERTEX_ROW_COUNTS.length][];
-    for (int row = 0; row < VERTEX_ROW_COUNTS.length; row++) {
-      vertices[row] = new Vertex[VERTEX_ROW_COUNTS[row]];
-      for (int col = 0; col < VERTEX_ROW_COUNTS[row]; col++) {
+    Vertex[][] vertices = new Vertex[BoardConstants.VERTEX_ROW_COUNTS.length][];
+    for (int row = 0; row < BoardConstants.VERTEX_ROW_COUNTS.length; row++) {
+      vertices[row] = new Vertex[BoardConstants.VERTEX_ROW_COUNTS[row]];
+      for (int col = 0; col < BoardConstants.VERTEX_ROW_COUNTS[row]; col++) {
         vertices[row][col] = new Vertex(row, col);
       }
     }
@@ -251,10 +324,10 @@ public class BoardService {
   }
 
   private Edge[][] buildEdgeMatrix() {
-    Edge[][] edges = new Edge[EDGE_ROW_COUNTS.length][];
-    for (int row = 0; row < EDGE_ROW_COUNTS.length; row++) {
-      edges[row] = new Edge[EDGE_ROW_COUNTS[row]];
-      for (int col = 0; col < EDGE_ROW_COUNTS[row]; col++) {
+    Edge[][] edges = new Edge[BoardConstants.EDGE_ROW_COUNTS.length][];
+    for (int row = 0; row < BoardConstants.EDGE_ROW_COUNTS.length; row++) {
+      edges[row] = new Edge[BoardConstants.EDGE_ROW_COUNTS[row]];
+      for (int col = 0; col < BoardConstants.EDGE_ROW_COUNTS[row]; col++) {
         edges[row][col] = new Edge(row, col);
       }
     }
@@ -262,12 +335,12 @@ public class BoardService {
   }
 
   private Hex[][] buildHexMatrix() {
-    Hex[][] hexes = new Hex[HEX_ROW_COUNTS.length][];
+    Hex[][] hexes = new Hex[BoardConstants.HEX_ROW_COUNTS.length][];
     List<Resource> resources = getResourceList();
     int resourceIndex = 0;
-    for (int row = 0; row < HEX_ROW_COUNTS.length; row++) {
-      hexes[row] = new Hex[HEX_ROW_COUNTS[row]];
-      for (int col = 0; col < HEX_ROW_COUNTS[row]; col++) {
+    for (int row = 0; row < BoardConstants.HEX_ROW_COUNTS.length; row++) {
+      hexes[row] = new Hex[BoardConstants.HEX_ROW_COUNTS[row]];
+      for (int col = 0; col < BoardConstants.HEX_ROW_COUNTS[row]; col++) {
         hexes[row][col] = new Hex(row, col, resources.get(resourceIndex++));
       }
     }
@@ -278,7 +351,7 @@ public class BoardService {
   private void assignHexDiceNumbers(Hex[][] hexes) {
     int row = 0;
     int col = 0;
-    List<Integer> numbers = new ArrayList<>(HEX_NUMBERS);
+    List<Integer> numbers = new ArrayList<>(BoardConstants.HEX_NUMBERS);
     Collections.shuffle(numbers);
     rec(row, col, hexes, numbers);
   }
@@ -339,7 +412,7 @@ public class BoardService {
 
   private List<Resource> getResourceList(){
     List<Resource> resources = new ArrayList<>();
-    for(Map.Entry<Resource, Integer> entry : HEX_RESOURCES.entrySet()){
+    for(Map.Entry<Resource, Integer> entry : BoardConstants.HEX_RESOURCES.entrySet()){
       Resource resource = entry.getKey();
       int count = entry.getValue();
       for(int i = 0; i < count; i++){
