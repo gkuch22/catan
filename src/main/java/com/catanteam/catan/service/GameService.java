@@ -35,11 +35,14 @@ public class GameService {
     // private final GameContext gameContext;
     private final Set<String> readyPlayers;
 
+    private final BoardService boardService;
+
 
     private volatile Thread gameLoopThread;
 
-    public GameService(SimpMessagingTemplate simpMessagingTemplate,GameState state) {
+    public GameService(SimpMessagingTemplate simpMessagingTemplate, GameState state, BoardService boardService) {
         this.gameState = state;
+        this.boardService = boardService;
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
         // this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
@@ -61,15 +64,15 @@ public class GameService {
         this.turnEvents.clear();
         
         // Dice part
-        GameContext gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
+        GameContext gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue, boardService);
         List<EventAction> diceTimeActions = new ArrayList<>();
         diceTimeActions.add(new DiceAction());
-        this.turnEvents.add(new TurnEvent(5000, diceTimeActions, gamecontext));
+        this.turnEvents.add(new TurnEvent(15000, diceTimeActions, gamecontext));
 
-        gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
+        gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue, boardService);
         List<EventAction> playTimeActions = new ArrayList<>();
         playTimeActions.add(new PlayAction());
-        this.turnEvents.add(new TurnEvent(10000, playTimeActions, gamecontext));
+        this.turnEvents.add(new TurnEvent(100000, playTimeActions, gamecontext));
         
 
     }

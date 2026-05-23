@@ -43,6 +43,9 @@ public class DiceAction extends EventAction{
             secondDie
         );
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
+
+        int total = firstDie + secondDie;
+        ctx.getBoardService().distributeResources(total);
     }
 
     @Override

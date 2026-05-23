@@ -1,14 +1,23 @@
 package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.board_models.*;
+import com.catanteam.catan.model.game_models.GameState;
+import com.catanteam.catan.model.game_models.Player;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class BoardService {
+
+  private final SimpMessagingTemplate messagingTemplate;
+
+  private final GameState gameState;
 
   private static final int[] VERTEX_ROW_COUNTS = {3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3};
 
@@ -27,33 +36,63 @@ public class BoardService {
 
   private static final List<Integer> HEX_NUMBERS = List.of(2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12);
 
+  private static final Map<Resource, Integer> INITIAL_RESOURCE_BANK = Map.of(
+          Resource.WOOD, 19,
+          Resource.WHEAT, 19,
+          Resource.SHEEP, 19,
+          Resource.STONE, 19,
+          Resource.BRICK, 19
+  );
+
+  private Map<Resource, Integer> resourceBank = new HashMap<>(INITIAL_RESOURCE_BANK);
+
   private Board board;
 
-  public Board buildHouse(int row, int col, String playerId) {
+
+
+  private void publishBoard(){
+    messagingTemplate.convertAndSend("/topic/board", this.board);
+  }
+
+  public void distributeResources(int diceNumber){
+    log.info("distributeResources: dice received {}",  diceNumber);
+    Map<String, Player> players = gameState.getPlayers();
+    for(Player player : players.values()){
+      Map<Resource, Integer> playerResources = player.getResources();
+      log.error(playerResources.toString());
+      for(Resource  resource : playerResources.keySet()){
+        playerResources.put(resource, playerResources.get(resource) + 2);
+      }
+      log.error(playerResources.toString());
+    }
+  }
+
+  public void buildHouse(int row, int col, String playerId) {
     Vertex vertex = this.board.getVertexAt(row, col);
 
     if(row == 4 && col == 1){ // TODO WASASHLELIA PIRVELI SAXLIS CHASADGMELAD
       House newHouse = new House(row, col, playerId, House.HouseType.SMALL);
       vertex.setHouse(newHouse);
+      publishBoard();
+      return;
     }
 
     if(vertex.getHouse() != null){
       log.error("house already exists on vertex[{}][{}]", row, col);
-      return this.board;
+      return;
     }
     if(vertexHasHousesNear(row, col)){
       log.error("house already exists near vertex[{}][{}]", row, col);
-      return this.board;
+      return;
     }
     if(!vertexOwnsRoadNear(row, col, playerId)){
       log.error("does not own road around vertex[{}][{}]", row, col);
-      return this.board;
+      return;
     }
 
     House newHouse = new House(row, col, playerId, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
-
-    return this.board;
+    publishBoard();
   }
 
   private boolean vertexOwnsRoadNear(int row, int col, String playerId) {
@@ -82,33 +121,32 @@ public class BoardService {
   }
 
 
-  public Board upgradeHouse(int row, int col, String playerId) {
+  public void upgradeHouse(int row, int col, String playerId) {
     Vertex vertex = this.board.getVertexAt(row, col);
     if(vertex.getHouse() != null
         && playerId.equals(vertex.getHouse().getOwnerId())
         && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
       House newHouse = new House(row, col, playerId, House.HouseType.BIG); // TODO
       vertex.setHouse(newHouse);
+      publishBoard();
     }
-    return this.board;
   }
 
 
-  public Board buildRoad(int row, int col, String playerId) {
+  public void buildRoad(int row, int col, String playerId) {
     Edge edge = this.board.getEdgeAt(row, col);
     if(edge.getRoad() != null){
       log.error("road already exists on edge[{}][{}]", row, col);
-      return this.board;
+      return;
     }
     if(!edgeOwnsHouseNear(row, col, playerId) && !edgeOwnsRoadNear(row, col, playerId)){
       log.error("does not own house or road around edge[{}][{}]", row, col);
-      return this.board;
+      return;
     }
 
     Road newRoad = new Road(row, col, playerId);
     edge.setRoad(newRoad);
-
-    return this.board;
+    publishBoard();
   }
 
   private boolean edgeOwnsRoadNear(int row, int col, String playerId) {
@@ -189,15 +227,16 @@ public class BoardService {
     return row >= 0 && row < vertices.length && col >= 0 && col < vertices[row].length;
   }
 
-  public Board initBoard(){
+  public void initBoard(){
     if(this.board != null){
-      return this.board;
+      publishBoard();
+      return;
     }
     Vertex[][] vertices = buildVertexMatrix();
     Edge[][] edges = buildEdgeMatrix();
     Hex[][] hexes = buildHexMatrix();
     this.board = new Board(vertices, edges, hexes);
-    return this.board;
+    publishBoard();
   }
 
   private Vertex[][] buildVertexMatrix() {
