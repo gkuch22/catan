@@ -116,9 +116,9 @@ public class LobbyController {
     @MessageMapping("/lobby.ready")
     @SendTo("/topic/lobby")
     public ReadyResponse ready(GeneralMessage message) {
-        PlayerLobbyState player = lobbyService.getPlayerById(message.getPlayerId());
-        if (player != null) {
-            player.setReady(!player.isReady());
+        boolean toggled = lobbyService.toggleReady(message.getPlayerId());
+        if (!toggled) {
+            return new ReadyResponse("error");
         }
         return new ReadyResponse("ok", message.getPlayerId());
     }
@@ -148,8 +148,7 @@ public class LobbyController {
             return new GameStartedResponse("error");
         }
 
-        this.gameService.copyPlayersToGameState(lobbyService.getPlayers());
-        this.gameService.resetGameStartReadiness();
+        this.gameService.initializeGame(lobbyService.getPlayers());
         lobbyService.setGameStarted(true);
         return new GameStartedResponse("ok", lobbyService.getCurrentPlayerIds(), this.gameService.getTurnId(), this.gameService.getCurrentPlayerId());
     }

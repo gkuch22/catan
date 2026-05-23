@@ -13,7 +13,11 @@ public class LobbyService {
     private boolean gameStarted = false;
 
     public synchronized PlayerLobbyState addPlayer(String playerName) throws IllegalArgumentException {
-        boolean playerExist = pendingPlayers.values().stream().anyMatch(p -> p.getName().toLowerCase().equals(playerName.toLowerCase()));
+        if (playerName == null || playerName.isBlank()) {
+            throw new IllegalArgumentException("Player name cannot be empty.");
+        }
+
+        boolean playerExist = hasPlayerWithName(playerName);
         if (playerExist) {
             // Handle duplicate player name case (e.g., throw an exception or return an error response)
             throw new IllegalArgumentException("Player name already exists in the lobby.");
@@ -27,14 +31,28 @@ public class LobbyService {
     }
 
     public synchronized PlayerLobbyState ackPlayer(String playerId, String playerName) throws IllegalArgumentException {
-        boolean playerExist = pendingPlayers.containsKey(playerId);
-        if (!playerExist) {
+        PlayerLobbyState player = pendingPlayers.get(playerId);
+        if (player == null) {
             throw new IllegalArgumentException("Such player did not join!!!");
         }   
-        PlayerLobbyState player = pendingPlayers.get(playerId);
+
+        if (playerName == null || !player.getName().equals(playerName)) {
+            throw new IllegalArgumentException("Player ack does not match pending player.");
+        }
+
+        pendingPlayers.remove(playerId);
         players.put(playerId, player);
         
         return player;
+    }
+
+    public synchronized boolean toggleReady(String playerId) {
+        PlayerLobbyState player = players.get(playerId);
+        if (player == null) {
+            return false;
+        }
+        player.setReady(!player.isReady());
+        return true;
     }
 
     public synchronized PlayerLobbyState[] getPlayers() {
@@ -58,8 +76,15 @@ public class LobbyService {
         this.gameStarted = gameStarted;
     }
 
-    public String[] getCurrentPlayerIds() {
+    public synchronized String[] getCurrentPlayerIds() {
         return players.keySet().toArray(new String[0]);
+    }
+
+    private boolean hasPlayerWithName(String playerName) {
+        return pendingPlayers.values().stream()
+            .anyMatch(p -> p.getName().equalsIgnoreCase(playerName))
+            || players.values().stream()
+            .anyMatch(p -> p.getName().equalsIgnoreCase(playerName));
     }
 
 }
