@@ -43,14 +43,14 @@ export function useBoard(client: Client | null): Board | null {
   return board;
 }
 
-const MOCK_PLAYER_ID = "123"; // TODO
+const currentPlayerId = localStorage.getItem("currentPlayer");
 
 export function requestBuildHouse(client: Client | null, row: number, col: number) {
   if (!client) return;
 
   client.publish({
     destination: '/app/build-house',
-    body: JSON.stringify({ row, col, playerId: MOCK_PLAYER_ID }),
+    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
   });
 }
 
@@ -59,7 +59,7 @@ export function requestUpgradeHouse(client: Client | null, row: number, col: num
 
   client.publish({
     destination: '/app/upgrade-house',
-    body: JSON.stringify({ row, col, playerId: MOCK_PLAYER_ID }),
+    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
   });
 }
 
@@ -68,6 +68,6 @@ export function requestBuildRoad(client: Client | null, row: number, col: number
 
   client.publish({
     destination: '/app/build-road',
-    body: JSON.stringify({ row, col, playerId: MOCK_PLAYER_ID }),
+    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
   });
 }
