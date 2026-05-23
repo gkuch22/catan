@@ -77,7 +77,12 @@ public class GameService {
 
     }
 
-    public void copyPlayersToGameState(PlayerLobbyState[] players) {
+    public synchronized void initializeGame(PlayerLobbyState[] players) {
+        copyPlayersToGameState(players);
+        resetGameStartReadiness();
+    }
+
+    public synchronized void copyPlayersToGameState(PlayerLobbyState[] players) {
         System.out.println("Copying players to game state...");
         Map<String, Player> playerMap = new ConcurrentHashMap<>();
         for (PlayerLobbyState player : players) {
@@ -91,7 +96,7 @@ public class GameService {
         System.out.println("Players copied to game state: " + playerOrder);
     }
 
-    public List<String> getPlayerOrder() {
+    public synchronized List<String> getPlayerOrder() {
         return this.gameState.getPlayerOrder();
     }
 
@@ -240,15 +245,15 @@ public class GameService {
         currentTurn.insertTurnEvent(index, turnEvent);
     }
 
-    public String getCurrentPlayerId() {
+    public synchronized String getCurrentPlayerId() {
         return gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
     }
 
-    public int getTurnId() {
+    public synchronized int getTurnId() {
         return gameState.getTurnId().get();
     }
 
-    public String getCurrentColor(){
+    public synchronized String getCurrentColor(){
         return this.gameState.getCurrentColor();
     }
 
@@ -258,4 +263,3 @@ public class GameService {
     //     return AdvanceTurnResponseType.OK;
     // }
 }
-
