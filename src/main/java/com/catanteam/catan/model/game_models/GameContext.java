@@ -14,8 +14,8 @@ public class GameContext {
     private final GameState gameState;
     private final SimpMessagingTemplate messagingTemplate;
     private final BlockingQueue<Long> eventCompletionQueue;
-    private TurnEvent turnEvent;
     private final BoardService boardService;
+    private TurnEvent turnEvent;
 
     public GameContext(
             GameState gameState,
@@ -38,6 +38,6 @@ public class GameContext {
     }
 
     public void signalEventComplete() {
-        eventCompletionQueue.offer(Long.valueOf(gameState.getTurnId().get()));
+        eventCompletionQueue.offer(Long.valueOf(gameState.getTurnId()));
     }
 }

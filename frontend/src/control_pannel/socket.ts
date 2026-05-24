@@ -48,6 +48,7 @@ export class GameSocket {
           if (storedTurnId > 0 && incomingTurnId > 0 && incomingTurnId < storedTurnId) {
             return
           }
+          // TODO: same check for version
 
           if (event.turnPhase != null) {
             localStorage.setItem('turnPhase', event.turnPhase.toString())

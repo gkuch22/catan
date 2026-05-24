@@ -4,9 +4,11 @@ import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.DiceAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
@@ -27,6 +29,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 @Service
 public class GameService {
+    private final BoardService boardService;
     private final GameState gameState;
     private final List<TurnEvent> turnEvents;
     private final SimpMessagingTemplate simpMessagingTemplate;
@@ -35,12 +38,9 @@ public class GameService {
     // private final GameContext gameContext;
     private final Set<String> readyPlayers;
 
-    private final BoardService boardService;
-
-
     private volatile Thread gameLoopThread;
 
-    public GameService(SimpMessagingTemplate simpMessagingTemplate, GameState state, BoardService boardService) {
+    public GameService(SimpMessagingTemplate simpMessagingTemplate,GameState state, BoardService boardService) {
         this.gameState = state;
         this.boardService = boardService;
         this.turnEvents = new ArrayList<>();
@@ -54,22 +54,36 @@ public class GameService {
         //     new PlayerLobbyState("1", "Player 1"),
         //     new PlayerLobbyState("2", "Player 2"),
         // });
-        this.__initializeTurnEvents();
+
         // turnId is initialised to 1 in the AtomicInteger field declaration
-        this.gameState.setCurrentPlayerIndex(0);
+        this.gameState.setCurrentPlayerIndex(-1);
         this.gameState.setCurrentTurn(new TurnState(this.turnEvents));
     }
 
-    private void __initializeTurnEvents() {
+    private GameContext getGameContext(){
+        return new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue,this.boardService);
+    }
+
+    private void initializeInitTurnEvents(boolean distResources) {
+        this.turnEvents.clear();
+        
+        // House part
+        GameContext gamecontext = this.getGameContext();
+        List<EventAction> houseEvents = new ArrayList<>();
+        houseEvents.add(new HouseAction(distResources));
+        this.turnEvents.add(new TurnEvent(10000, houseEvents, gamecontext));
+    }
+
+    private void initializeTurnEvents() {
         this.turnEvents.clear();
         
         // Dice part
-        GameContext gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue, boardService);
+        GameContext gamecontext = this.getGameContext();
         List<EventAction> diceTimeActions = new ArrayList<>();
         diceTimeActions.add(new DiceAction());
         this.turnEvents.add(new TurnEvent(15000, diceTimeActions, gamecontext));
 
-        gamecontext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue, boardService);
+        gamecontext = this.getGameContext();
         List<EventAction> playTimeActions = new ArrayList<>();
         playTimeActions.add(new PlayAction());
         this.turnEvents.add(new TurnEvent(100000, playTimeActions, gamecontext));
@@ -134,7 +148,7 @@ public class GameService {
             gameLoopThread.interrupt();
         }
         eventCompletionQueue.clear();
-
+        advanceTurn();
         gameLoopThread = new Thread(() -> {
             System.out.println("Game loop started");
             try {
@@ -152,7 +166,7 @@ public class GameService {
                         continue;
                     }
 
-                    long expectedTurnId = gameState.getTurnId().get();
+                    long expectedTurnId = gameState.getTurnId();
 
                     // System.out.println("Starting event " + idx + ": " + events.get(idx).getEventPhase());
                     events.get(idx).startEvent();
@@ -200,11 +214,32 @@ public class GameService {
     private synchronized void advanceTurn() {
         int next = (gameState.getCurrentPlayerIndex() + 1) % gameState.getPlayerOrder().size();
         gameState.setCurrentPlayerIndex(next);
-        gameState.getTurnId().incrementAndGet();
+        gameState.incTurnId();
 
-        __initializeTurnEvents();
+        int cycle = this.gameState.getCycle();
+        int turnId = this.gameState.getTurnId();
+        
+        if(turnId==0 || turnId==this.gameState.getPlayerCount()*2){
+            this.gameState.setPlayerOrderDir(1);
+            this.gameState.setCurrentPlayerIndex(0);
+        }else if(turnId==this.gameState.getPlayerCount()){
+            this.gameState.setPlayerOrderDir(-1);
+            this.gameState.setCurrentPlayerIndex(turnId-1);
+        }
+
+        if(cycle==0){
+            initializeInitTurnEvents(false);
+        }else if(cycle==1){
+            initializeInitTurnEvents(true);
+        }else{
+            initializeTurnEvents();
+        }
+
+
         gameState.getCurrentTurn().setTurnEvents(this.turnEvents);
         gameState.getCurrentTurn().setCurrentEventIndex(0);
+        
+        System.err.println("Current PlayerIndex: " + gameState.getCurrentPlayerIndex());
 
         // Broadcast turn change to all clients
         AdvanceTurnResponse response = new AdvanceTurnResponse(
@@ -218,7 +253,7 @@ public class GameService {
     }
 
     public synchronized AdvanceTurnResponseType endCurrentEvent(String playerId, int turnId,TurnPhase eventPhase) {
-        if (turnId != gameState.getTurnId().get()) {
+        if (turnId != gameState.getTurnId()) {
             return AdvanceTurnResponseType.TURN_ID_MISMATCH;
         }
         String currentPlayerId = gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
@@ -232,7 +267,7 @@ public class GameService {
             System.out.println("Event pahse: " + currentEventPhase + "   "+ eventPhase);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
-        turn.endCurrentEvent();
+        turn.endCurrentEvent(new GameStep(eventPhase, null));
         return AdvanceTurnResponseType.OK;
     }
 
@@ -250,7 +285,7 @@ public class GameService {
     }
 
     public synchronized int getTurnId() {
-        return gameState.getTurnId().get();
+        return gameState.getTurnId();
     }
 
     public synchronized String getCurrentColor(){

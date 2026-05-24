@@ -4,6 +4,11 @@ import com.catanteam.catan.model.board_models.*;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import lombok.RequiredArgsConstructor;
+import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.RoadAction;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -16,11 +21,9 @@ import java.util.*;
 public class BoardService {
 
   private final SimpMessagingTemplate messagingTemplate;
-
   private final GameState gameState;
 
   private Board board;
-
   private ResourceBank resourceBank;
 
 
@@ -144,12 +147,10 @@ public class BoardService {
   public void buildHouse(int row, int col, String playerId) {
     Vertex vertex = this.board.getVertexAt(row, col);
 
-    if(row == 4 && col == 1){ // TODO WASASHLELIA PIRVELI SAXLIS CHASADGMELAD
-      House newHouse = new House(row, col, playerId, House.HouseType.SMALL);
-      vertex.setHouse(newHouse);
-      publishBoard();
-      return;
-    }
+    // if(row == 4 && col == 1){ // TODO WASASHLELIA PIRVELI SAXLIS CHASADGMELAD
+    //   House newHouse = new House(row, col, playerId, House.HouseType.SMALL);
+    //   vertex.setHouse(newHouse);
+    // }
 
     if(vertex.getHouse() != null){
       log.error("house already exists on vertex[{}][{}]", row, col);
@@ -159,14 +160,58 @@ public class BoardService {
       log.error("house already exists near vertex[{}][{}]", row, col);
       return;
     }
+
+    int cycles = this.gameState.getCycle();
+
+    if(cycles<2){
+      
+      System.out.println("House action to End " + cycles);
+      boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
+        new GameStep(TurnPhase.HOUSE_ACTION, new HouseAction.HouseMetaData(row,col))
+      );
+      
+      if(ans){
+        House newHouse = new House(row, col, playerId, House.HouseType.SMALL); 
+        vertex.setHouse(newHouse);
+      }
+      publishBoard();
+      return;
+    }
+    
     if(!vertexOwnsRoadNear(row, col, playerId)){
       log.error("does not own road around vertex[{}][{}]", row, col);
       return;
     }
-
+    
+    System.out.println("House puted");
     House newHouse = new House(row, col, playerId, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
     publishBoard();
+  }
+
+  public HouseAction.RandomHouseData buildHouseAtRandomLocation(String playerId) {
+    List<Vertex> possibleVertices = new ArrayList<>();
+    Vertex[][] vertices = this.board.getVertexMatrix();
+
+    for(int row = 0; row < vertices.length; row++){
+      for(int col = 0; col < vertices[row].length; col++){
+        Vertex vertex = vertices[row][col];
+        if(vertex.getHouse() == null && !vertexHasHousesNear(row, col)){
+          possibleVertices.add(vertex);
+        }
+      }
+    }
+
+    if(possibleVertices.isEmpty()){
+      log.error("no available random location for house");
+      return new HouseAction.RandomHouseData(this.board, -1, -1);
+    }
+
+    Vertex randomVertex = possibleVertices.get(new Random().nextInt(possibleVertices.size()));
+    House newHouse = new House(randomVertex.getRow(), randomVertex.getCol(), playerId, House.HouseType.SMALL);
+    randomVertex.setHouse(newHouse);
+
+    return new HouseAction.RandomHouseData(this.board, randomVertex.getRow(), randomVertex.getCol());
   }
 
   private boolean vertexOwnsRoadNear(int row, int col, String playerId) {
@@ -218,9 +263,52 @@ public class BoardService {
       return;
     }
 
+    
+    System.out.println("House action to End");
+    boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
+      new GameStep(TurnPhase.ROAD_ACTION, new RoadAction.RoadMetaData(row, col)));
+    
+    if(ans==false){
+      return;
+    }
+
     Road newRoad = new Road(row, col, playerId);
     edge.setRoad(newRoad);
     publishBoard();
+  }
+
+  public Board buildRoadAtRandomLocationNearVertex(int vertexRow, int vertexCol, String playerId) {
+    List<Edge> possibleEdges = new ArrayList<>();
+    List<Edge> vertexEdges = getVertexEdges(vertexRow, vertexCol);
+
+    for(Edge edge : vertexEdges){
+      if(edge.getRoad() == null){
+        possibleEdges.add(edge);
+      }
+    }
+
+    if(possibleEdges.isEmpty()){
+      log.error("no available random road location near vertex[{}][{}]", vertexRow, vertexCol);
+      return this.board;
+    }
+
+    Edge randomEdge = possibleEdges.get(new Random().nextInt(possibleEdges.size()));
+    Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), playerId);
+    randomEdge.setRoad(newRoad);
+
+    return this.board;
+  }
+
+  public boolean edgeIsNearVertex(int edgeRow, int edgeCol, int vertexRow, int vertexCol) {
+    List<Edge> vertexEdges = getVertexEdges(vertexRow, vertexCol);
+
+    for(Edge edge : vertexEdges){
+      if(edge.getRow() == edgeRow && edge.getCol() == edgeCol){
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private boolean edgeOwnsRoadNear(int row, int col, String playerId) {
