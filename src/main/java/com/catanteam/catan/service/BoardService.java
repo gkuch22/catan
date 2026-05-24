@@ -144,6 +144,50 @@ public class BoardService {
     return result;
   }
 
+  public void distributeResourcesAroundHouse(int row, int col, String playerId) {
+    Player player = gameState.getPlayers().get(playerId);
+    if(player == null){
+      log.error("player [{}] not found while distributing house resources", playerId);
+      return;
+    }
+    if(resourceBank == null){
+      log.error("resource bank is not initialized");
+      return;
+    }
+    if(!vertexInBounds(row, col)){
+      log.error("vertex[{}][{}] is out of bounds while distributing house resources", row, col);
+      return;
+    }
+
+    Map<Resource, Integer> pendingResources = new HashMap<>();
+    Hex[][] hexes = this.board.getHexMatrix();
+
+    for(Hex[] hexRow : hexes){
+      for(Hex hex : hexRow){
+        Resource resource = hex.getResource();
+        if(Resource.DESERT == resource) continue;
+
+        for(Vertex vertex : getHexVertices(hex)){
+          if(vertex.getRow() == row && vertex.getCol() == col){
+            pendingResources.put(resource, pendingResources.getOrDefault(resource, 0) + 1);
+            break;
+          }
+        }
+      }
+    }
+
+    for(Map.Entry<Resource, Integer> entry : pendingResources.entrySet()){
+      Resource resource = entry.getKey();
+      int count = Math.min(entry.getValue(), resourceBank.get(resource));
+      if(count <= 0) continue;
+
+      resourceBank.takeResource(resource, count);
+      player.giveResource(resource, count);
+    }
+
+    messagingTemplate.convertAndSend("/topic/player/" + playerId + "/resources", player.getResources());
+  }
+
   public void buildHouse(int row, int col, String playerId) {
     Vertex vertex = this.board.getVertexAt(row, col);
 
@@ -263,13 +307,15 @@ public class BoardService {
       return;
     }
 
-    
-    System.out.println("House action to End");
-    boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
-      new GameStep(TurnPhase.ROAD_ACTION, new RoadAction.RoadMetaData(row, col)));
-    
-    if(ans==false){
-      return;
+    int cycle = this.gameState.getCycle();
+    if(cycle < 2){
+      System.out.println("House action to End");
+      boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
+        new GameStep(TurnPhase.ROAD_ACTION, new RoadAction.RoadMetaData(row, col)));
+      
+      if(ans==false){
+        return;
+      }
     }
 
     Road newRoad = new Road(row, col, playerId);

@@ -63,7 +63,11 @@ public class HouseAction  extends EventAction{
     }
 
     private void distResourcesAroundHouse(GameContext ctx, int row, int col){
-
+        ctx.getBoardService().distributeResourcesAroundHouse(
+            row,
+            col,
+            ctx.getGameState().getCurrentPlayerId()
+        );
     }
 
     @Override
