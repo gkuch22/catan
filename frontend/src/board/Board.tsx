@@ -1,14 +1,15 @@
 import {useState} from 'react';
-import {colorToBigHouseImage, colorToSmallHouseImage, diceNumberToDotCount, resourceToImage} from "./board/mappings.ts";
+import {colorToBigHouseImage, colorToSmallHouseImage, diceNumberToDotCount, resourceToImage} from "./mappings.ts";
 import {
   buildGeometry,
   getEdgePixelMidpoint,
   getEdgeRenderAngle,
   getHexPixelCenter, getVertexPixelX, getVertexPixelY, useViewportR
-} from "./board/geometry.ts";
-import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard, useStompClient} from "./board/hooks.ts";
+} from "./geometry.ts";
+import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from "../hooks.ts";
 
-import houseSmallRed from "./assets/house/small/house-small-red.png";
+import houseSmallRed from "../assets/house/small/house-small-red.png";
+import type {Client} from "@stomp/stompjs";
 
 function getPopupOffset(angle: number, R: number): { dx: number; dy: number } {
   if (angle === 90) {
@@ -20,8 +21,12 @@ function getPopupOffset(angle: number, R: number): { dx: number; dy: number } {
   return { dx: R * 0.12, dy: -R * 0.28 };
 }
 
-export default function Board() {
-  const client = useStompClient();
+
+interface BoardProps {
+  client: Client | null;
+}
+
+export default function Board({ client }: BoardProps) {
   const board = useBoard(client);
   const R = useViewportR();
   const [pendingVertex, setPendingVertex] = useState<{ row: number; col: number } | null>(null);

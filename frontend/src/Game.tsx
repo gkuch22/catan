@@ -1,7 +1,11 @@
-import Board from "./Board.tsx";
+import Board from "./board/Board.tsx";
 import ControlPanel from "./control_pannel/controll_panel.tsx";
+import {useStompClient} from "./hooks.ts";
+import ResourcePanel from "./resource-panel/ResourcePanel.tsx";
 
 export default function Game() {
+  const client = useStompClient();
+
   return (
       <div style={{
         width: '100vw',
@@ -9,7 +13,16 @@ export default function Game() {
         position: 'relative',
         overflow: 'hidden',
       }}>
-        <Board />
+        <Board client={client} />
+
+        <div style={{
+          position: 'absolute',
+          top: 16,
+          left: 16,
+        }}>
+          <ResourcePanel client={client} />
+        </div>
+
         <div style={{
           position: 'absolute',
           bottom: 0,

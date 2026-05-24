@@ -1,7 +1,7 @@
 import {Client} from "@stomp/stompjs";
 import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
-import type {Board} from "./types.ts";
+import type {Board} from "./board/types.ts";
 
 
 export function useStompClient(): Client | null {
@@ -23,6 +23,31 @@ export function useStompClient(): Client | null {
   return connected ? clientRef.current : null;
 }
 
+type Resources = Record<string, number>;
+
+export function useResources(client: Client | null): Resources {
+  const [resources, setResources] = useState<Resources>({});
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem('playerId');
+
+    if (!playerId) return;
+
+    const resourcesSubscription = client.subscribe(
+        `/topic/player/${playerId}/resources`,
+        (msg) => { setResources(JSON.parse(msg.body) as Resources); }
+    );
+
+    return () => {
+      resourcesSubscription.unsubscribe();
+    };
+  }, [client]);
+
+  return resources;
+}
+
 export function useBoard(client: Client | null): Board | null {
   const [board, setBoard] = useState<Board | null>(null);
 
@@ -42,6 +67,9 @@ export function useBoard(client: Client | null): Board | null {
 
   return board;
 }
+
+
+
 
 const currentPlayerId = localStorage.getItem("currentPlayer");
 

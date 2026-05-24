@@ -1,6 +1,6 @@
 import './App.css'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import Board from './Board.tsx'
+import Board from './board/Board.tsx'
 import Lobby from './lobby/Lobby.tsx'
 import ControlPanel from './control_pannel/controll_panel'
 import Game from "./Game.tsx";
