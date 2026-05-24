@@ -98,16 +98,12 @@ public class TurnEvent {
             return false;
         }
 
-        System.out.println("Action Ending 1");
-
         if (!currentAction.validateAction(ctx, step)) {
             return false;
         }
 
         currentAction.onComplete(ctx, EventCompletionReason.FORCE_END,step.getMetaData());
         this.events.pop();
-
-        System.out.println("Action Ending 2");
 
         EventAction nextAction = this.events.peek();
         if (nextAction == null) {

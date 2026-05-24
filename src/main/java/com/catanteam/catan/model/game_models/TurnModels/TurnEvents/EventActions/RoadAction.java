@@ -64,7 +64,9 @@ public class RoadAction extends EventAction{
 
     @Override
     public boolean validateAction(GameContext ctx, GameStep step){
+        System.err.println("END ROAD Action" + this.getTurnPhase().name() + "  " + step.getTurnPhase().name());
         if (this.getTurnPhase() != step.getTurnPhase()){
+            System.err.println("Road Action Rejected");    
             return false;
         }
 

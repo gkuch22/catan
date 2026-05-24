@@ -61,22 +61,26 @@ public class BoardService {
     int cycles = this.gameState.getCycle();
 
     if(cycles<2){
-      House newHouse = new House(row, col, playerId, House.HouseType.SMALL); 
-      vertex.setHouse(newHouse);
-
-      System.out.println("House action to End");
-      this.gameState.getCurrentTurn().endCurrentEvent(
+      
+      System.out.println("House action to End " + cycles);
+      boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
         new GameStep(TurnPhase.HOUSE_ACTION, new HouseAction.HouseMetaData(row,col))
       );
+      
+      if(ans){
+        House newHouse = new House(row, col, playerId, House.HouseType.SMALL); 
+        vertex.setHouse(newHouse);
+      }
+
       return this.board;
     }
-
-
+    
     if(!vertexOwnsRoadNear(row, col, playerId)){
       log.error("does not own road around vertex[{}][{}]", row, col);
       return this.board;
     }
-
+    
+    System.out.println("House puted");
     House newHouse = new House(row, col, playerId, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
 
