@@ -36,6 +36,38 @@ export function buildGeometry(R: number) {
   return { HEX_W, HEX_H, HEX_DX, HEX_DY, SVG_W, SVG_H, TX, TY };
 }
 
+export function getBoardOutlinePoints(HEX_DX: number, HEX_DY: number, R: number): string {
+  const VERTEX_ROW_COUNTS = [3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3];
+
+  const vx = (row: number, col: number) => getVertexPixelX(HEX_DX, VERTEX_ROW_COUNTS[row], col);
+  const vy = (row: number) => getVertexPixelY(R, HEX_DY, row);
+  const pt = (row: number, col: number) => ({ x: vx(row, col), y: vy(row) });
+
+  const points: { x: number; y: number }[] = [];
+
+  for (let i = 0; i < VERTEX_ROW_COUNTS[0]; i++) {
+    points.push(pt(0, i));
+    points.push(pt(1, i + 1));
+  }
+
+  for (let row = 2; row <= 10; row += 2) {
+    points.push(pt(row, VERTEX_ROW_COUNTS[row] - 1));
+    points.push(pt(row + 1, VERTEX_ROW_COUNTS[row + 1] - 1));
+  }
+
+  for (let i = VERTEX_ROW_COUNTS[11] - 1; i >= 0; i--) {
+    points.push(pt(11, i));
+    points.push(pt(10, i));
+  }
+
+  for (let row = 9; row >= 1; row -= 2) {
+    points.push(pt(row, 0));
+    points.push(pt(row - 1, 0));
+  }
+
+  return points.map(p => `${p.x},${p.y}`).join(' ');
+}
+
 export function getVertexPixelX(HEX_DX: number, count: number, col: number): number {
   return -(count - 1) / 2 * HEX_DX + col * HEX_DX;
 }

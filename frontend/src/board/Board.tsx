@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {colorToBigHouseImage, colorToSmallHouseImage, diceNumberToDotCount, resourceToImage} from "./mappings.ts";
 import {
-  buildGeometry,
+  buildGeometry, getBoardOutlinePoints,
   getEdgePixelMidpoint,
   getEdgeRenderAngle,
   getHexPixelCenter, getVertexPixelX, getVertexPixelY, useViewportR
@@ -10,6 +10,7 @@ import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from
 
 import houseSmallRed from "../assets/house/small/house-small-red.png";
 import type {Client} from "@stomp/stompjs";
+import BoardDefs from "./BoardDefs.tsx";
 
 function getPopupOffset(angle: number, R: number): { dx: number; dy: number } {
   if (angle === 90) {
@@ -44,6 +45,8 @@ export default function Board({ client }: BoardProps) {
   const { HEX_W, HEX_H, HEX_DX, HEX_DY, SVG_W, SVG_H, TX, TY } = buildGeometry(R);
   const { vertexMatrix, edgeMatrix, hexMatrix } = board;
 
+  const outlinePoints = getBoardOutlinePoints(HEX_DX, HEX_DY, R);
+
   return (
       <div style={{ width: '100vw', height: '100vh', background: '#1a3a5c', overflow: 'hidden' }}>
         <svg
@@ -53,7 +56,30 @@ export default function Board({ client }: BoardProps) {
               setPendingVertex(null);
               setPendingEdge(null);
             }}>
+          <BoardDefs R={R} />
+
           <g transform={`translate(${TX}, ${TY})`}>
+            <polygon
+                points={outlinePoints}
+                fill="#346599"
+                stroke="#346599"
+                strokeWidth={R * 0.54}
+                filter="url(#waves)"
+            />
+            <polygon
+                points={outlinePoints}
+                fill="#a8d8ea"
+                stroke="#a8d8ea"
+                strokeWidth={R * 0.30}
+                filter="url(#waves)"
+            />
+            <polygon
+                points={outlinePoints}
+                fill="#f5d793"
+                stroke="#f5d793"
+                strokeWidth={R * 0.08}
+                filter="url(#island)"
+            />
 
             {hexMatrix.flatMap((hexRow, row) =>
                 hexRow.map((hex, col) => {
