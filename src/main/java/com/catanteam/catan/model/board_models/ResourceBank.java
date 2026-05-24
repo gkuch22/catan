@@ -1,0 +1,38 @@
+package com.catanteam.catan.model.board_models;
+
+
+import lombok.extern.slf4j.Slf4j;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Slf4j
+public class ResourceBank {
+
+  private final Map<Resource, Integer> resources;
+
+  public ResourceBank(Map<Resource, Integer> initialResources) {
+    this.resources = new HashMap<>(initialResources);
+  }
+
+  public boolean hasEnough(Resource resource, int count){
+    return resources.get(resource) >= count;
+  }
+
+  public int get(Resource resource){
+    return resources.get(resource);
+  }
+
+  public void takeResource(Resource resource, int count){
+    if(resources.get(resource) < count){
+      log.error("tried taking more resource then it is in bank");
+      return;
+    }
+    resources.put(resource, resources.get(resource) - count);
+  }
+
+  @Override
+  public String toString() {
+    return resources.toString();
+  }
+}
