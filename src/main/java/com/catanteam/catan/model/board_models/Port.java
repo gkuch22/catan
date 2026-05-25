@@ -1,6 +1,9 @@
 package com.catanteam.catan.model.board_models;
 
-public record Port(PortType portType) {
+import lombok.Data;
+
+@Data
+public class Port {
 
   public enum PortType {
     WOOD,
@@ -10,5 +13,7 @@ public record Port(PortType portType) {
     WHEAT,
     THREE
   }
+
+  private final PortType portType;
 
 }

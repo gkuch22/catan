@@ -28,6 +28,7 @@ export interface House {
   col: number;
   color: Color;
   houseType: HouseType;
+  ownerId: String;
 }
 
 export interface Port {

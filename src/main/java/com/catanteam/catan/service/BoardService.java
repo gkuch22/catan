@@ -32,10 +32,6 @@ public class BoardService {
     log.info("distributeResources: dice received {}",  diceNumber);
     Map<String, Player> players = gameState.getPlayers();
 
-    log.info(resourceBank.toString());
-    for (Player player : players.values()) {
-      log.error(player.getResources().toString());
-    }
     Map<Resource, Map<String, Integer>> resourceMap = getPendingResources(diceNumber);
     for(Resource resource : resourceMap.keySet()){
       Map<String, Integer> playerCounts = resourceMap.get(resource);
@@ -56,11 +52,6 @@ public class BoardService {
         resourceBank.takeResource(resource, count);
         players.get(entry.getKey()).giveResource(resource, count);
       }
-    }
-    log.info(resourceMap.toString());
-    log.info(resourceBank.toString());
-    for (Player player : players.values()) {
-      log.error(player.getResources().toString());
     }
 
     for(Player player : players.values()){
