@@ -54,4 +54,6 @@ public class BoardConstants {
           Port.PortType.THREE
   };
 
+  public static final Color[] PLAYER_COLORS = new Color[]{Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW};
+
 }

@@ -26,9 +26,8 @@ export interface Hex {
 export interface House {
   row: number;
   col: number;
-  color: Color;
+  owner: Player;
   houseType: HouseType;
-  ownerId: String;
 }
 
 export interface Port {
@@ -38,6 +37,12 @@ export interface Port {
 export interface Road {
   row: number;
   col: number;
+  owner: Player;
+}
+
+export interface Player {
+  name: String;
+  id: String;
   color: Color;
 }
 

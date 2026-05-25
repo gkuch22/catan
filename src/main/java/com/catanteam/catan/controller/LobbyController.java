@@ -51,7 +51,7 @@ public class LobbyController {
     @MessageMapping("/lobby.ack")
     @SendTo("/topic/lobby")
     public JoinResponse ack(JoinMessage message, SimpMessageHeaderAccessor headerAccessor) {
-        System.out.println("Attempting to ack player: " + message.getPlayerName() + message.getPlayerId());
+        System.out.println("Attempting to ack player: " + message.getPlayerName() + " " + message.getPlayerId());
         
         try{
             PlayerLobbyState newPlayer = lobbyService.ackPlayer(message.getPlayerId(),message.getPlayerName());

@@ -1,4 +1,4 @@
-import type {PortConfig, PortType, Resource} from "./types.ts";
+import type {Color, PortConfig, PortType, Resource} from "./types.ts";
 
 import woodHex from "../assets/hexes/wood-hex.png";
 import stoneHex from "../assets/hexes/stone-hex.png";
@@ -47,6 +47,13 @@ export const colorToBigHouseImage = new Map<string, string>([
   ['GREEN', houseBigGreen],
   ['BLUE', houseBigBlue],
   ['YELLOW', houseBigYellow],
+]);
+
+export const colorToRoadColor = new Map<Color, string>([
+  ['RED', '#fd6758'],
+  ['GREEN', '#61b367'],
+  ['BLUE', '#4b88bf'],
+  ['YELLOW', '#febf32'],
 ]);
 
 export const diceNumberToDotCount = new Map<number, number>([

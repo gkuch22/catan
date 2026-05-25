@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {
-  colorToBigHouseImage,
+  colorToBigHouseImage, colorToRoadColor,
   colorToSmallHouseImage,
   diceNumberToDotCount,
   PORT_CONFIGS, portTypeToPortImage,
@@ -226,6 +226,8 @@ export default function Board({ client }: BoardProps) {
                   const popupy = my + dy;
 
                   if (road) {
+                    const roadColor = colorToRoadColor.get(road.owner.color)
+
                     return (
                         <rect
                             key={`edge-${row}-${col}`}
@@ -234,7 +236,7 @@ export default function Board({ client }: BoardProps) {
                             width={halfLen * 2}
                             height={halfThick * 2}
                             rx={halfThick}
-                            fill="#fd6758"
+                            fill={roadColor}
                             stroke="#2b2a2d"
                             strokeWidth={Math.max(1, R * 0.020)}
                             transform={`rotate(${angle}, ${mx}, ${my})`}
@@ -310,11 +312,12 @@ export default function Board({ client }: BoardProps) {
 
                   if (house) {
                     const isSmall = house.houseType == 'SMALL';
+                    const houseColor = house.owner.color;
                     let houseImage = null;
                     if (isSmall) {
-                      houseImage = colorToSmallHouseImage.get('RED');
+                      houseImage = colorToSmallHouseImage.get(houseColor);
                     } else {
-                      houseImage = colorToBigHouseImage.get('RED');
+                      houseImage = colorToBigHouseImage.get(houseColor);
                     }
                     return (
                       <g key={`vertex-${row}-${col}`}>

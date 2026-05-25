@@ -81,7 +81,7 @@ public class BoardService {
           int count = House.HouseType.SMALL == house.getHouseType() ? 1 : 2;
 
           Map<String, Integer> playerCounts = resourceMap.computeIfAbsent(resource, k -> new HashMap<>());
-          String ownerId = house.getOwnerId();
+          String ownerId = house.getOwner().getId();
           int curr = playerCounts.computeIfAbsent(ownerId, k -> 0);
 
           playerCounts.put(ownerId, curr + count);
@@ -180,12 +180,19 @@ public class BoardService {
   }
 
   public void buildHouse(int row, int col, String playerId) {
-    Vertex vertex = this.board.getVertexAt(row, col);
+    if(!gameState.getPlayers().containsKey(playerId)){
+      log.error("player with id {} does not exist", playerId);
+      return;
+    }
+    Player player = gameState.getPlayers().get(playerId);
 
-    // if(row == 4 && col == 1){ // TODO WASASHLELIA PIRVELI SAXLIS CHASADGMELAD
-    //   House newHouse = new House(row, col, playerId, House.HouseType.SMALL);
-    //   vertex.setHouse(newHouse);
-    // }
+//    Player currentPlayer = gameState.getPlayers().get(gameState.getCurrentPlayerId());
+//    if(!player.getId().equals(currentPlayer.getId())){
+//      log.error("its not turn for player {}", playerId);
+//      return;
+//    }
+
+    Vertex vertex = this.board.getVertexAt(row, col);
 
     if(vertex.getHouse() != null){
       log.error("house already exists on vertex[{}][{}]", row, col);
@@ -199,14 +206,13 @@ public class BoardService {
     int cycles = this.gameState.getCycle();
 
     if(cycles<2){
-      
       System.out.println("House action to End " + cycles);
       boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
         new GameStep(TurnPhase.HOUSE_ACTION, new HouseAction.HouseMetaData(row,col))
       );
       
       if(ans){
-        House newHouse = new House(row, col, playerId, House.HouseType.SMALL); 
+        House newHouse = new House(row, col, player, House.HouseType.SMALL);
         vertex.setHouse(newHouse);
       }
       publishBoard();
@@ -217,9 +223,9 @@ public class BoardService {
       log.error("does not own road around vertex[{}][{}]", row, col);
       return;
     }
-    
-    System.out.println("House puted");
-    House newHouse = new House(row, col, playerId, House.HouseType.SMALL); // TODO
+
+    log.error("house built on vertex[{}][{}]", row, col);
+    House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
     publishBoard();
   }
@@ -243,7 +249,8 @@ public class BoardService {
     }
 
     Vertex randomVertex = possibleVertices.get(new Random().nextInt(possibleVertices.size()));
-    House newHouse = new House(randomVertex.getRow(), randomVertex.getCol(), playerId, House.HouseType.SMALL);
+    Player player = gameState.getPlayers().get(playerId);
+    House newHouse = new House(randomVertex.getRow(), randomVertex.getCol(), player, House.HouseType.SMALL);
     randomVertex.setHouse(newHouse);
 
     return new HouseAction.RandomHouseData(this.board, randomVertex.getRow(), randomVertex.getCol());
@@ -252,7 +259,7 @@ public class BoardService {
   private boolean vertexOwnsRoadNear(int row, int col, String playerId) {
     List<Edge> neighEdges = getVertexEdges(row, col);
     for(Edge edge : neighEdges){
-      if(edge.getRoad() != null && playerId.equals(edge.getRoad().getOwnerId())) return true;
+      if(edge.getRoad() != null && playerId.equals(edge.getRoad().getOwner().getId())) return true;
     }
     return false;
   }
@@ -278,9 +285,9 @@ public class BoardService {
   public void upgradeHouse(int row, int col, String playerId) {
     Vertex vertex = this.board.getVertexAt(row, col);
     if(vertex.getHouse() != null
-        && playerId.equals(vertex.getHouse().getOwnerId())
+        && playerId.equals(vertex.getHouse().getOwner().getId())
         && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
-      House newHouse = new House(row, col, playerId, House.HouseType.BIG); // TODO
+      House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
       vertex.setHouse(newHouse);
       publishBoard();
     }
@@ -288,6 +295,12 @@ public class BoardService {
 
 
   public void buildRoad(int row, int col, String playerId) {
+    if(!gameState.getPlayers().containsKey(playerId)){
+      log.error("player with id {} does not exist", playerId);
+      return;
+    }
+    Player player = gameState.getPlayers().get(playerId);
+
     Edge edge = this.board.getEdgeAt(row, col);
     if(edge.getRoad() != null){
       log.error("road already exists on edge[{}][{}]", row, col);
@@ -309,7 +322,8 @@ public class BoardService {
       }
     }
 
-    Road newRoad = new Road(row, col, playerId);
+    log.error("road built on edge[{}][{}]", row, col);
+    Road newRoad = new Road(row, col, player);
     edge.setRoad(newRoad);
     publishBoard();
   }
@@ -330,7 +344,8 @@ public class BoardService {
     }
 
     Edge randomEdge = possibleEdges.get(new Random().nextInt(possibleEdges.size()));
-    Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), playerId);
+    Player player = gameState.getPlayers().get(playerId);
+    Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), player);
     randomEdge.setRoad(newRoad);
 
     return this.board;
@@ -351,11 +366,11 @@ public class BoardService {
   private boolean edgeOwnsRoadNear(int row, int col, String playerId) {
     List<Vertex> neighVertices = getEdgeVertices(row, col);
     for(Vertex currVertex : neighVertices){
-      if(currVertex.getHouse() != null && !playerId.equals(currVertex.getHouse().getOwnerId())) continue;
+      if(currVertex.getHouse() != null && !playerId.equals(currVertex.getHouse().getOwner().getId())) continue;
       List<Edge> vertexEdges = getVertexEdges(currVertex.getRow(), currVertex.getCol());
       for(Edge currEdge : vertexEdges){
         if(currEdge.getRow() == row && currEdge.getCol() == col) continue;
-        if(currEdge.getRoad() != null && playerId.equals(currEdge.getRoad().getOwnerId())) return true;
+        if(currEdge.getRoad() != null && playerId.equals(currEdge.getRoad().getOwner().getId())) return true;
       }
     }
     return false;
@@ -388,7 +403,7 @@ public class BoardService {
   private boolean edgeOwnsHouseNear(int row, int col, String playerId) {
     List<Vertex> neighVertices = getEdgeVertices(row, col);
     for(Vertex currVertex : neighVertices){
-      if(currVertex.getHouse() != null && playerId.equals(currVertex.getHouse().getOwnerId())) return true;
+      if(currVertex.getHouse() != null && playerId.equals(currVertex.getHouse().getOwner().getId())) return true;
     }
     return false;
   }
