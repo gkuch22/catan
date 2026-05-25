@@ -1,6 +1,7 @@
 package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
+import com.catanteam.catan.model.board_models.Color;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
@@ -15,18 +16,18 @@ import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnRespo
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
-import java.util.Map;
-import java.util.List;
-import java.util.Set;
-import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.*;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
+import static com.catanteam.catan.model.board_models.BoardConstants.PLAYER_COLORS;
+
+@Slf4j
 @Service
 public class GameService {
     private final BoardService boardService;
@@ -71,7 +72,7 @@ public class GameService {
         GameContext gamecontext = this.getGameContext();
         List<EventAction> houseEvents = new ArrayList<>();
         houseEvents.add(new HouseAction(distResources));
-        this.turnEvents.add(new TurnEvent(10000, houseEvents, gamecontext));
+        this.turnEvents.add(new TurnEvent(30000, houseEvents, gamecontext));
     }
 
     private void initializeTurnEvents() {
@@ -81,7 +82,7 @@ public class GameService {
         GameContext gamecontext = this.getGameContext();
         List<EventAction> diceTimeActions = new ArrayList<>();
         diceTimeActions.add(new DiceAction());
-        this.turnEvents.add(new TurnEvent(15000, diceTimeActions, gamecontext));
+        this.turnEvents.add(new TurnEvent(30000, diceTimeActions, gamecontext));
 
         gamecontext = this.getGameContext();
         List<EventAction> playTimeActions = new ArrayList<>();
@@ -99,15 +100,25 @@ public class GameService {
     public synchronized void copyPlayersToGameState(PlayerLobbyState[] players) {
         System.out.println("Copying players to game state...");
         Map<String, Player> playerMap = new ConcurrentHashMap<>();
+        List<Color> colors = getPlayerColors(players.length);
         for (PlayerLobbyState player : players) {
-            playerMap.put(player.getId(), new Player(player.getName(), player.getId()));
+            Player newPlayer = new Player(player.getName(), player.getId(), colors.removeLast());
+            log.info("player {}", newPlayer);
+            playerMap.put(player.getId(), newPlayer);
         }
         this.gameState.setPlayers(playerMap);
 
         List<String> playerOrder = new ArrayList<>(playerMap.keySet());
+        Collections.shuffle(playerOrder);
         this.gameState.setPlayerOrder(playerOrder);
         this.gameState.setCurrentPlayerIndex(0);
         System.out.println("Players copied to game state: " + playerOrder);
+    }
+
+    private List<Color> getPlayerColors(int playerCount) {
+      List<Color> colors = new ArrayList<>(List.of(PLAYER_COLORS));
+      Collections.shuffle(colors);
+      return colors.subList(0, playerCount);
     }
 
     public synchronized List<String> getPlayerOrder() {
@@ -238,8 +249,10 @@ public class GameService {
 
         gameState.getCurrentTurn().setTurnEvents(this.turnEvents);
         gameState.getCurrentTurn().setCurrentEventIndex(0);
-        
+
+        System.out.println(gameState.getPlayerOrder());
         System.err.println("Current PlayerIndex: " + gameState.getCurrentPlayerIndex());
+        System.err.println("Current Player: " + gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex()));
 
         // Broadcast turn change to all clients
         AdvanceTurnResponse response = new AdvanceTurnResponse(

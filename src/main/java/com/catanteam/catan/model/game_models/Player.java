@@ -1,4 +1,5 @@
 package com.catanteam.catan.model.game_models;
+import com.catanteam.catan.model.board_models.Color;
 import com.catanteam.catan.model.board_models.Resource;
 import lombok.Data;
 
@@ -9,6 +10,7 @@ import java.util.Map;
 public class Player {
   private final String name;
   private final String id;
+  private final Color color;
 
   private Map<Resource, Integer> resources = new HashMap<>(Map.of(
       Resource.WOOD, 0,

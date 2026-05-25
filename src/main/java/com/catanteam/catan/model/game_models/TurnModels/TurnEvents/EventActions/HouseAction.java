@@ -58,7 +58,7 @@ public class HouseAction  extends EventAction{
     private TurnEvent prepareRoadEvent(GameContext ctx,int row,int col){
         List<EventAction> actions = new ArrayList<>();
         actions.add(new RoadAction(row,col));
-        TurnEvent event = new TurnEvent(10000, actions, ctx);
+        TurnEvent event = new TurnEvent(30000, actions, ctx);
         return event;
     }
 
