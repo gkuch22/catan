@@ -322,7 +322,23 @@ public class BoardService {
         vertices[row][col] = new Vertex(row, col);
       }
     }
+    assignPorts(vertices);
     return vertices;
+  }
+
+  private void assignPorts(Vertex[][] vertices) {
+    List<Port.PortType> ports = new ArrayList<>(List.of(BoardConstants.PORTS));
+    Collections.shuffle(ports);
+    for(int[] portVertices: BoardConstants.PORT_VERTICES){
+      Port port = new Port(ports.removeLast());
+      int v1Row = portVertices[0];
+      int v1Col = portVertices[1];
+      vertices[v1Row][v1Col].setPort(port);
+
+      int v2Row = portVertices[2];
+      int v2Col = portVertices[3];
+      vertices[v2Row][v2Col].setPort(port);
+    }
   }
 
   private Edge[][] buildEdgeMatrix() {

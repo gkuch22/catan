@@ -3,7 +3,7 @@ import {
   colorToBigHouseImage,
   colorToSmallHouseImage,
   diceNumberToDotCount,
-  PORT_CONFIGS,
+  PORT_CONFIGS, portTypeToPortImage,
   resourceToImage,
   VERTEX_ROW_COUNTS
 } from "./mappings.ts";
@@ -25,7 +25,6 @@ import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
 
 import bridgeImg from '../assets/port/bridge.png';
-import shipImg from '../assets/port/ship.png';
 
 
 
@@ -35,7 +34,7 @@ interface BoardProps {
 
 export default function Board({ client }: BoardProps) {
   const board = useBoard(client);
-  const R = useViewportR() * 0.95;
+  const R = useViewportR() * 0.92;
   const [pendingVertex, setPendingVertex] = useState<{ row: number; col: number } | null>(null);
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
 
@@ -176,6 +175,8 @@ export default function Board({ client }: BoardProps) {
               const bx2 = x2 + port.bridgeDx2 * R;
               const by2 = y2 + port.bridgeDy2 * R;
 
+              const portType = vertexMatrix[r1][c1]?.port?.portType;
+              const shipImg = portTypeToPortImage.get(portType);
 
               return (
                   <g key={`port-${i}`}>

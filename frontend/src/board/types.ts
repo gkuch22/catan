@@ -1,11 +1,13 @@
 export type Resource = 'WOOD' | 'STONE' | 'WHEAT' | 'BRICK' | 'SHEEP' | 'DESERT';
 export type Color = 'RED' | 'GREEN' | 'BLUE' | 'YELLOW';
 export type HouseType = 'SMALL' | 'BIG';
+export type PortType = 'WOOD' | 'STONE' | 'WHEAT' | 'BRICK' | 'SHEEP' | 'THREE';
 
 export interface Vertex {
   row: number;
   col: number;
   house: House;
+  port: Port;
 }
 
 export interface Edge {
@@ -26,6 +28,10 @@ export interface House {
   col: number;
   color: Color;
   houseType: HouseType;
+}
+
+export interface Port {
+  portType: PortType;
 }
 
 export interface Road {
