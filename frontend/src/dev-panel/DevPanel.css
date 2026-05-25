@@ -1,0 +1,109 @@
+.dev-panel {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92));
+    box-shadow: 0 12px 28px rgba(16, 24, 32, 0.22);
+
+    border-radius: 8px;
+
+    padding: 8px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.dev-card-item {
+    position: relative;
+}
+
+.dev-card-slot {
+    min-width: 92px;
+    height: 56px;
+    padding: 8px 24px 8px 10px;
+    border: 1px solid rgba(167, 74, 20, 0.18);
+    border-radius: 6px;
+    background: rgba(255, 251, 241, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.dev-card-slot:hover {
+    background: rgba(255, 245, 222, 0.94);
+    border-color: rgba(167, 74, 20, 0.34);
+}
+
+.dev-card-slot:focus-visible,
+.dev-card-confirm-button:focus-visible {
+    outline: 2px solid #2e7d68;
+    outline-offset: 2px;
+}
+
+.dev-card-name {
+    color: #5f321c;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: 'Monaco', 'Courier New', monospace;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.dev-card-count {
+    position: absolute;
+    bottom: 1px;
+    right: 8px;
+
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.96), rgba(238, 226, 202, 0.94));
+    color: #a74a14;
+
+    border-radius: 30%;
+
+    width: 16px;
+    height: 16px;
+
+    font-size: 10px;
+    font-weight: 900;
+    font-family: 'Monaco', 'Courier New', monospace;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dev-card-confirm {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    width: 72px;
+    border: 1px solid rgba(167, 74, 20, 0.18);
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.98), rgba(238, 226, 202, 0.98));
+    box-shadow: 0 10px 22px rgba(16, 24, 32, 0.24);
+    padding: 4px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+}
+
+.dev-card-confirm-button {
+    width: 30px;
+    height: 28px;
+    border: 1px solid rgba(95, 50, 28, 0.2);
+    border-radius: 4px;
+    color: #fff;
+    font-weight: 800;
+    font-family: 'Monaco', 'Courier New', monospace;
+    cursor: pointer;
+}
+
+.dev-card-confirm-button--accept {
+    background: #2e7d68;
+}
+
+.dev-card-confirm-button--reject {
+    background: #9b3d2f;
+}

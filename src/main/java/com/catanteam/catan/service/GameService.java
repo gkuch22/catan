@@ -10,12 +10,18 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
+import com.catanteam.catan.model.game_models.devcards.DevCard;
+import com.catanteam.catan.model.game_models.devcards.DevCardOrginizer;
+import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
+import com.catanteam.catan.model.game_models.devcards.DevHandler;
+import com.catanteam.catan.model.game_models.devcards.OwnedDevCard;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.List;
 import java.util.Set;
 import java.util.ArrayList;
@@ -33,6 +39,7 @@ public class GameService {
     private final GameState gameState;
     private final List<TurnEvent> turnEvents;
     private final SimpMessagingTemplate simpMessagingTemplate;
+    private final DevCardOrginizer devCardOrginizer;
 
     private final BlockingQueue<Long> eventCompletionQueue = new LinkedBlockingQueue<>();
     // private final GameContext gameContext;
@@ -40,7 +47,11 @@ public class GameService {
 
     private volatile Thread gameLoopThread;
 
-    public GameService(SimpMessagingTemplate simpMessagingTemplate,GameState state, BoardService boardService) {
+    public GameService(
+        SimpMessagingTemplate simpMessagingTemplate,
+        GameState state, BoardService boardService,
+        DevCardOrginizer orginizer
+    ) {
         this.gameState = state;
         this.boardService = boardService;
         this.turnEvents = new ArrayList<>();
@@ -48,6 +59,7 @@ public class GameService {
         // this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
         this.readyPlayers = new HashSet<>();
         this.gameLoopThread = null;
+        this.devCardOrginizer = orginizer;
 
         // this for testing purposes, will be removed later
         // this.copyPlayersToGameState(new PlayerLobbyState[] {
@@ -297,4 +309,56 @@ public class GameService {
     //     advanceTurn();
     //     return AdvanceTurnResponseType.OK;
     // }
+
+    public synchronized DevCardUseResult useDevCard(DevCard card,String playerId, int turnId,TurnPhase turnPhase){
+        if(!this.getCurrentPlayerId().equals(playerId)){
+            return DevCardUseResult.NOT_YOUR_TURN;
+        }
+        if (turnId != this.gameState.getTurnId()) {
+            return DevCardUseResult.TURN_ID_MISMATCH;
+        }
+        if (turnPhase != this.gameState.getCurrentPhase()) {
+            return DevCardUseResult.PHASE_MISMATCH;
+        }
+
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return DevCardUseResult.CARD_NOT_OWNED;
+        }
+
+        int currentTurnId = this.gameState.getTurnId();
+        Optional<OwnedDevCard> ownedCard = player.getPlayableDevCard(card, currentTurnId);
+        if (ownedCard.isEmpty()) {
+            if (player.hasDevCardBoughtThisTurn(card, currentTurnId)) {
+                return DevCardUseResult.CARD_BOUGHT_THIS_TURN;
+            }
+            return DevCardUseResult.CARD_NOT_OWNED;
+        }
+
+        DevHandler handler = this.devCardOrginizer.getHandler(card);
+        if (handler == null) {
+            return DevCardUseResult.CARD_NOT_SUPPORTED;
+        }
+
+        handler.handleDev(this.getGameContext());
+        player.removeDevCard(ownedCard.get());
+        publishDevCards(player);
+        return DevCardUseResult.OK;
+    }
+
+    public synchronized void giveDevCardToPlayer(String playerId, DevCard card) {
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return;
+        }
+        player.giveDevCard(card, 1, this.gameState.getTurnId());
+        publishDevCards(player);
+    }
+
+    private void publishDevCards(Player player) {
+        this.simpMessagingTemplate.convertAndSend(
+            "/topic/player/" + player.getId() + "/devcards",
+            player.getDevCards()
+        );
+    }
 }

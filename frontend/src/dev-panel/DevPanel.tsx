@@ -1,0 +1,75 @@
+import type {Client} from "@stomp/stompjs";
+import {useState} from "react";
+import "./DevPanel.css";
+import {useDevCards} from "../hooks.ts";
+import type {DevCard as DevCardType, TurnPhase} from "../GeneralTypes.ts";
+import {UseDevCardRequest} from "./messages/requests/UseDevCardRequest.ts";
+import {GAME_USE_DEV_CARD} from "../control_pannel/GameConfig.ts";
+
+
+interface DevPanelProps {
+  client: Client | null;
+}
+
+export default function DevPanel({ client }: DevPanelProps) {
+  const devCards = useDevCards(client);
+  const [selectedDevCard, setSelectedDevCard] = useState<DevCardType | null>(null);
+
+  const filteredDevCards: [DevCardType, number][] = [];
+
+  for (const [devCard, count] of Object.entries(devCards)) {
+    if (count > 0) filteredDevCards.push([devCard as DevCardType, count]);
+  }
+
+  if (filteredDevCards.length === 0) return null;
+
+  const rejectDevCardUse = () => {
+    setSelectedDevCard(null);
+  };
+
+  const acceptDevCardUse = () => {
+    if (!client || !selectedDevCard) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    const turnId = Number(localStorage.getItem("turnId") ?? "0");
+    const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+
+    client.publish({
+      destination: GAME_USE_DEV_CARD,
+      body: JSON.stringify(new UseDevCardRequest(playerId, turnId, turnPhase, selectedDevCard)),
+    });
+
+    setSelectedDevCard(null);
+  };
+
+  return (
+    <>
+      <div className="dev-panel">
+        {filteredDevCards.map(([devCard, count]) => (
+          <div key={devCard} className="dev-card-item">
+            <button
+                className="dev-card-slot"
+                type="button"
+                onClick={() => setSelectedDevCard(devCard)}
+            >
+                <span className="dev-card-name">{devCard}</span>
+                <span className="dev-card-count">{count}</span>
+            </button>
+
+            {selectedDevCard === devCard && (
+                <div className="dev-card-confirm" role="group" aria-label={`Use ${devCard}`}>
+                  <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
+                    X
+                  </button>
+                  <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
+                    v
+                  </button>
+                </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+
+}

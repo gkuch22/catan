@@ -114,7 +114,7 @@ function Lobby() {
           localStorage.setItem('playerId', currentPlayerIdRef.current ?? '')
           localStorage.setItem('turnId', event.turnId.toString())
           localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
-          window.location.href = '/game'
+          window.location.href = '/game/devcards'
         } else if (event.status === 'error') {
           setStatusMessage('Only the player can start a game')
         }

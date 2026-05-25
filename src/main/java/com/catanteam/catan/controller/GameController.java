@@ -12,6 +12,8 @@ import com.catanteam.catan.service.GameService;
 import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
+import com.catanteam.catan.model.game_models.messages.requests.UseDevCardRequest;
+import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
 
 @RestController
 public class GameController {
@@ -63,4 +65,16 @@ public class GameController {
 
         this.gameService.markPlayerReadyAndStartIfNeeded(request.getPlayerId());
     }
+
+    @MessageMapping("/game.useDevCard")
+    public synchronized void useDevCard(UseDevCardRequest req){
+        DevCardUseResult result = this.gameService.useDevCard(
+            req.getDevCard(),
+            req.getPlayerId(),
+            req.getTurnId(),
+            req.getTurnPhase()
+        );
+        System.out.println("UseDevCard :" + req.toString() + " -> " + result);
+    }
+
 }
