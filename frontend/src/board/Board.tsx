@@ -1,10 +1,22 @@
 import {useState} from 'react';
-import {colorToBigHouseImage, colorToSmallHouseImage, diceNumberToDotCount, resourceToImage} from "./mappings.ts";
 import {
-  buildGeometry, getBoardOutlinePoints,
+  colorToBigHouseImage,
+  colorToSmallHouseImage,
+  diceNumberToDotCount,
+  PORT_CONFIGS,
+  resourceToImage,
+  VERTEX_ROW_COUNTS
+} from "./mappings.ts";
+import {
+  buildGeometry,
+  getBoardOutlinePoints,
   getEdgePixelMidpoint,
   getEdgeRenderAngle,
-  getHexPixelCenter, getVertexPixelX, getVertexPixelY, useViewportR
+  getHexPixelCenter,
+  getPopupOffset,
+  getVertexPixelX,
+  getVertexPixelY,
+  useViewportR
 } from "./geometry.ts";
 import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from "../hooks.ts";
 
@@ -12,15 +24,9 @@ import houseSmallRed from "../assets/house/small/house-small-red.png";
 import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
 
-function getPopupOffset(angle: number, R: number): { dx: number; dy: number } {
-  if (angle === 90) {
-    return { dx: -R * 0.32, dy: 0 };
-  }
-  if (angle === -30) {
-    return { dx: -R * 0.12, dy: -R * 0.28 };
-  }
-  return { dx: R * 0.12, dy: -R * 0.28 };
-}
+import bridgeImg from '../assets/port/bridge.png';
+import shipImg from '../assets/port/ship.png';
+
 
 
 interface BoardProps {
@@ -29,7 +35,7 @@ interface BoardProps {
 
 export default function Board({ client }: BoardProps) {
   const board = useBoard(client);
-  const R = useViewportR();
+  const R = useViewportR() * 0.95;
   const [pendingVertex, setPendingVertex] = useState<{ row: number; col: number } | null>(null);
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
 
@@ -63,21 +69,21 @@ export default function Board({ client }: BoardProps) {
                 points={outlinePoints}
                 fill="#346599"
                 stroke="#346599"
-                strokeWidth={R * 0.54}
+                strokeWidth={R * 0.68}
                 filter="url(#waves)"
             />
             <polygon
                 points={outlinePoints}
                 fill="#a8d8ea"
                 stroke="#a8d8ea"
-                strokeWidth={R * 0.30}
+                strokeWidth={R * 0.40}
                 filter="url(#waves)"
             />
             <polygon
                 points={outlinePoints}
                 fill="#f5d793"
                 stroke="#f5d793"
-                strokeWidth={R * 0.08}
+                strokeWidth={R * 0.16}
                 filter="url(#island)"
             />
 
@@ -149,6 +155,61 @@ export default function Board({ client }: BoardProps) {
                 })
             )}
 
+
+            {PORT_CONFIGS.map((port, i) => {
+              const [r1, c1] = port.v1;
+              const [r2, c2] = port.v2;
+
+              const x1 = getVertexPixelX(HEX_DX, VERTEX_ROW_COUNTS[r1], c1);
+              const y1 = getVertexPixelY(R, HEX_DY, r1);
+              const x2 = getVertexPixelX(HEX_DX, VERTEX_ROW_COUNTS[r2], c2);
+              const y2 = getVertexPixelY(R, HEX_DY, r2);
+
+              const shipX = x1 + port.shipDx * R;
+              const shipY = y1 + port.shipDy * R;
+              const shipSize = R * 0.75;
+
+              const bridgeW = R * 0.24;
+              const bridgeH = R * 0.4;
+              const bx1 = x1 + port.bridgeDx1 * R;
+              const by1 = y1 + port.bridgeDy1 * R;
+              const bx2 = x2 + port.bridgeDx2 * R;
+              const by2 = y2 + port.bridgeDy2 * R;
+
+
+              return (
+                  <g key={`port-${i}`}>
+                    <image
+                        href={bridgeImg}
+                        x={bx1}
+                        y={by1}
+                        width={bridgeW}
+                        height={bridgeH}
+                        transform={`rotate(${port.angle1}, ${bx1}, ${by1})`}
+                        style={{ pointerEvents: 'none', userSelect: 'none' }}
+                    />
+                    <image
+                        href={bridgeImg}
+                        x={bx2}
+                        y={by2}
+                        width={bridgeW}
+                        height={bridgeH}
+                        transform={`rotate(${port.angle2}, ${bx2}, ${by2})`}
+                        style={{ pointerEvents: 'none', userSelect: 'none' }}
+                    />
+
+                    <image
+                        href={shipImg}
+                        x={shipX}
+                        y={shipY}
+                        width={shipSize}
+                        height={shipSize}
+                        style={{ pointerEvents: 'none', userSelect: 'none' }}
+                    />
+                  </g>
+              );
+            })}
+
             {edgeMatrix.flatMap((edgeRow, row) =>
                 edgeRow.map((edge, col) => {
                   const { mx, my } = getEdgePixelMidpoint(R, HEX_DX, HEX_DY, edgeRow.length, row, col);
@@ -174,7 +235,7 @@ export default function Board({ client }: BoardProps) {
                             rx={halfThick}
                             fill="#fd6758"
                             stroke="#2b2a2d"
-                            strokeWidth={Math.max(1, R * 0.025)}
+                            strokeWidth={Math.max(1, R * 0.020)}
                             transform={`rotate(${angle}, ${mx}, ${my})`}
                             style={{ pointerEvents: 'none' }}
                         />

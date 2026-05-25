@@ -39,3 +39,17 @@ export interface Board {
   edgeMatrix: Edge[][];
   hexMatrix: Hex[][];
 }
+
+export type PortConfig = {
+  v1: [number, number];
+  v2: [number, number];
+  shipDx: number;
+  shipDy: number;
+  bridgeDx1: number;
+  bridgeDy1: number;
+  angle1: number;
+  bridgeDx2: number;
+  bridgeDy2: number;
+  angle2: number;
+};
+

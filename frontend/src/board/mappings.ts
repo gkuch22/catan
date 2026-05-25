@@ -1,4 +1,4 @@
-import type {Resource} from "./types.ts";
+import type {PortConfig, Resource} from "./types.ts";
 
 import woodHex from "../assets/hexes/tree-hex.png";
 import stoneHex from "../assets/hexes/stone-hex.png";
@@ -53,4 +53,19 @@ export const diceNumberToDotCount = new Map<number, number>([
   [11, 2],
   [12, 1]
 ]);
+
+export const VERTEX_ROW_COUNTS = [3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3];
+
+export const PORT_CONFIGS: PortConfig[] = [
+  { v1: [0,0], v2: [1,0], shipDx: -1.1, shipDy: -0.7, bridgeDx1: -0.5, bridgeDy1: 0.0, angle1: -60, bridgeDx2: -0.0, bridgeDy2: -0.45, angle2: 0 },
+  { v1: [0,1], v2: [1,2], shipDx: 0.40, shipDy: -0.7, bridgeDx1: 0.40, bridgeDy1: -0.2, angle1: 60, bridgeDx2: -0.3, bridgeDy2: -0.45, angle2: -15 },
+  { v1: [2,3], v2: [3,4], shipDx: 0.45, shipDy: -0.7, bridgeDx1: 0.40, bridgeDy1: -0.25, angle1: 60, bridgeDx2: -0.2, bridgeDy2: -0.45, angle2: 0 },
+  { v1: [5,5], v2: [6,5], shipDx: 0.3, shipDy: -0.1, bridgeDx1: 0.35, bridgeDy1: 0.2, angle1: 120, bridgeDx2: 0.25, bridgeDy2: -0.45, angle2: 60 },
+  { v1: [8,4], v2: [9,3], shipDx: -0.4, shipDy: 0.4, bridgeDx1: 0.0, bridgeDy1: 0.4, angle1: 180, bridgeDx2: 0.5, bridgeDy2: -0.1, angle2: 105 },
+  { v1: [10,2], v2: [11,1], shipDx: -0.50, shipDy: 0.45, bridgeDx1: 0.0, bridgeDy1: 0.5, angle1: 180, bridgeDx2: 0.55, bridgeDy2: 0.0, angle2: 120 },
+  { v1: [10,0], v2: [11,0], shipDx: -0.3, shipDy: 0.4, bridgeDx1: 0.25, bridgeDy1: 0.45, angle1: 180, bridgeDx2: -0.35, bridgeDy2: 0.3, angle2: 225 },
+  { v1: [7,0], v2: [8,0], shipDx: -1.0, shipDy: 0.1, bridgeDx1: -0.3, bridgeDy1: 0.4, angle1: -120, bridgeDx2: -0.4, bridgeDy2: -0.25, angle2: -60 },
+  { v1: [3,0], v2: [4,0], shipDx: -1.0, shipDy: 0.1, bridgeDx1: -0.25, bridgeDy1: 0.45, angle1: -120, bridgeDx2: -0.4, bridgeDy2: -0.25, angle2: -60 },
+];
+
 

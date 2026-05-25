@@ -1,5 +1,7 @@
 import {useEffect, useState} from "react";
 
+import {VERTEX_ROW_COUNTS} from "./mappings.ts";
+
 
 export const PNG_ASPECT = 219 / 262;
 export const X_SPAN = 5 * Math.sqrt(3);
@@ -37,8 +39,6 @@ export function buildGeometry(R: number) {
 }
 
 export function getBoardOutlinePoints(HEX_DX: number, HEX_DY: number, R: number): string {
-  const VERTEX_ROW_COUNTS = [3, 4, 4, 5, 5, 6, 6, 5, 5, 4, 4, 3];
-
   const vx = (row: number, col: number) => getVertexPixelX(HEX_DX, VERTEX_ROW_COUNTS[row], col);
   const vy = (row: number) => getVertexPixelY(R, HEX_DY, row);
   const pt = (row: number, col: number) => ({ x: vx(row, col), y: vy(row) });
@@ -97,5 +97,15 @@ export function getHexPixelCenter(HEX_DX: number, HEX_DY: number, count: number,
     cx: -(count - 1) / 2 * HEX_DX + col * HEX_DX,
     cy: row * HEX_DY,
   };
+}
+
+export function getPopupOffset(angle: number, R: number): { dx: number; dy: number } {
+  if (angle === 90) {
+    return {dx: -R * 0.32, dy: 0};
+  }
+  if (angle === -30) {
+    return {dx: -R * 0.12, dy: -R * 0.28};
+  }
+  return {dx: R * 0.12, dy: -R * 0.28};
 }
 

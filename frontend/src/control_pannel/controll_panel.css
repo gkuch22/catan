@@ -13,6 +13,7 @@
   /*  radial-gradient(circle at top center, rgba(255, 209, 126, 0.18), transparent 40%);*/
   /*backdrop-filter: blur(10px);*/
   z-index: 20;
+  pointer-events: none;
 }
 
 .control-panel-cluster {
@@ -166,6 +167,12 @@
   filter: brightness(1.02);
   transform: translateY(-2px);
   box-shadow: 0 14px 24px rgba(44, 29, 13, 0.24);
+}
+
+.timer-card,
+.dice-panel,
+.control-panel-button {
+    pointer-events: auto;
 }
 
 @keyframes dice-bob {
