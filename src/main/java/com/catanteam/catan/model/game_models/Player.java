@@ -1,8 +1,6 @@
 package com.catanteam.catan.model.game_models;
 import com.catanteam.catan.model.board_models.Resource;
 import lombok.Data;
-import lombok.AllArgsConstructor;
-import lombok.RequiredArgsConstructor;
 
 import java.util.HashMap;
 import java.util.Map;

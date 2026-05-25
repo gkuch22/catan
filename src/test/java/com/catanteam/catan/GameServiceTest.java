@@ -3,9 +3,6 @@ package com.catanteam.catan;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import com.catanteam.catan.service.GameService;
-import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
-
 @SpringBootTest
 class GameServiceTest {
 

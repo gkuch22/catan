@@ -1,7 +1,6 @@
-import { AbstractResponse } from "./messages/responses/abstract_response"
 import type { GameEvent } from "./socket"
 
-type EventHandler = (event: AbstractResponse) => void
+type EventHandler = (event:any) => void
 type EventHandlersByType = Partial<Record<string, EventHandler>>
 
 export class EventOrganizer {

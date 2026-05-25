@@ -19,8 +19,9 @@ import lombok.AllArgsConstructor;
 public class GameState {
     private Map<String, Player> players;
     private List<String> playerOrder;
+    private int playerOrderDir = 1;
     private AtomicInteger currentPlayerIndex = new AtomicInteger(0);
-    private AtomicInteger turnId = new AtomicInteger(1);
+    private AtomicInteger turnId = new AtomicInteger(-1);
     private TurnState currentTurn;
     private String[] Colors = {"RED","GREEN","BLUE","YELLOW"};
 
@@ -53,5 +54,21 @@ public class GameState {
 
     public String getCurrentColor(){
         return this.Colors[this.currentPlayerIndex.get()];
+    }
+
+    public int getPlayerCount(){
+        return this.playerOrder.size();
+    }
+
+    public int getCycle(){
+        return this.turnId.get()/getPlayerCount();
+    }
+
+    public int getTurnId(){
+        return this.turnId.get();
+    }
+
+    public int incTurnId(){
+        return this.turnId.incrementAndGet();
     }
 }
