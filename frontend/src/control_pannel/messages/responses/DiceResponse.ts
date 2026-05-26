@@ -4,4 +4,5 @@ export class DiceResponse extends AbstractResponse {
   firstDie!: number
   secondDie!: number
   total!: number
+  playerColor!: string
 }

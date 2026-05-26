@@ -31,6 +31,29 @@ public class BoardService {
     messagingTemplate.convertAndSend("/topic/board", this.board);
   }
 
+  private Player getCurrentTurnPlayer(String playerId) {
+    if(playerId == null || !gameState.getPlayers().containsKey(playerId)){
+      log.error("player with id {} does not exist", playerId);
+      return null;
+    }
+
+    List<String> playerOrder = gameState.getPlayerOrder();
+    int currentPlayerIndex = gameState.getCurrentPlayerIndex();
+    if(playerOrder == null || playerOrder.isEmpty()
+        || currentPlayerIndex < 0 || currentPlayerIndex >= playerOrder.size()){
+      log.error("no active turn while player {} tried to move", playerId);
+      return null;
+    }
+
+    String currentPlayerId = playerOrder.get(currentPlayerIndex);
+    if(!playerId.equals(currentPlayerId)){
+      log.error("its not turn for player {}", playerId);
+      return null;
+    }
+
+    return gameState.getPlayers().get(playerId);
+  }
+
   public void distributeResources(int diceNumber){
     log.info("distributeResources: dice received {}",  diceNumber);
     Map<String, Player> players = gameState.getPlayers();
@@ -136,9 +159,8 @@ public class BoardService {
   }
 
   public void distributeResourcesAroundHouse(int row, int col, String playerId) {
-    Player player = gameState.getPlayers().get(playerId);
+    Player player = getCurrentTurnPlayer(playerId);
     if(player == null){
-      log.error("player [{}] not found while distributing house resources", playerId);
       return;
     }
     if(resourceBank == null){
@@ -180,17 +202,10 @@ public class BoardService {
   }
 
   public void buildHouse(int row, int col, String playerId) {
-    if(!gameState.getPlayers().containsKey(playerId)){
-      log.error("player with id {} does not exist", playerId);
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
       return;
     }
-    Player player = gameState.getPlayers().get(playerId);
-
-//    Player currentPlayer = gameState.getPlayers().get(gameState.getCurrentPlayerId());
-//    if(!player.getId().equals(currentPlayer.getId())){
-//      log.error("its not turn for player {}", playerId);
-//      return;
-//    }
 
     Vertex vertex = this.board.getVertexAt(row, col);
 
@@ -231,6 +246,11 @@ public class BoardService {
   }
 
   public HouseAction.RandomHouseData buildHouseAtRandomLocation(String playerId) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return new HouseAction.RandomHouseData(this.board, -1, -1);
+    }
+
     List<Vertex> possibleVertices = new ArrayList<>();
     Vertex[][] vertices = this.board.getVertexMatrix();
 
@@ -249,7 +269,6 @@ public class BoardService {
     }
 
     Vertex randomVertex = possibleVertices.get(new Random().nextInt(possibleVertices.size()));
-    Player player = gameState.getPlayers().get(playerId);
     House newHouse = new House(randomVertex.getRow(), randomVertex.getCol(), player, House.HouseType.SMALL);
     randomVertex.setHouse(newHouse);
 
@@ -283,9 +302,14 @@ public class BoardService {
 
 
   public void upgradeHouse(int row, int col, String playerId) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return;
+    }
+
     Vertex vertex = this.board.getVertexAt(row, col);
     if(vertex.getHouse() != null
-        && playerId.equals(vertex.getHouse().getOwner().getId())
+        && player.getId().equals(vertex.getHouse().getOwner().getId())
         && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
       House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
       vertex.setHouse(newHouse);
@@ -295,11 +319,10 @@ public class BoardService {
 
 
   public void buildRoad(int row, int col, String playerId) {
-    if(!gameState.getPlayers().containsKey(playerId)){
-      log.error("player with id {} does not exist", playerId);
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
       return;
     }
-    Player player = gameState.getPlayers().get(playerId);
 
     Edge edge = this.board.getEdgeAt(row, col);
     if(edge.getRoad() != null){
@@ -329,6 +352,11 @@ public class BoardService {
   }
 
   public Board buildRoadAtRandomLocationNearVertex(int vertexRow, int vertexCol, String playerId) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return this.board;
+    }
+
     List<Edge> possibleEdges = new ArrayList<>();
     List<Edge> vertexEdges = getVertexEdges(vertexRow, vertexCol);
 
@@ -344,7 +372,6 @@ public class BoardService {
     }
 
     Edge randomEdge = possibleEdges.get(new Random().nextInt(possibleEdges.size()));
-    Player player = gameState.getPlayers().get(playerId);
     Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), player);
     randomEdge.setRoad(newRoad);
 

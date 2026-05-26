@@ -11,6 +11,7 @@ public class DiceResponse extends GeneralResponse {
     private int firstDie;
     private int secondDie;
     private int total;
+    private String playerColor;
 
     public DiceResponse(
         String status,
@@ -18,11 +19,13 @@ public class DiceResponse extends GeneralResponse {
         int currentTurnId,
         EventType eventType,
         int firstDie,
-        int secondDie
+        int secondDie,
+        String playerColor
     ) {
         super(status, eventType.name(), currentPlayerId, currentTurnId,TurnPhase.DICE_ACTION);
         this.firstDie = firstDie;
         this.secondDie = secondDie;
         this.total = firstDie + secondDie;
+        this.playerColor = playerColor;
     }
 }

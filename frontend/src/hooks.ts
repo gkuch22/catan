@@ -58,7 +58,13 @@ export function useBoard(client: Client | null): Board | null {
       setBoard(JSON.parse(msg.body) as Board);
     });
 
-    client.publish({ destination: '/app/init-board' });
+    client.publish({
+      destination: '/app/init-board',
+      body: JSON.stringify({
+        playerId: localStorage.getItem('playerId') ?? '',
+        ...getTurnRequestMetadata(),
+      }),
+    });
 
     return () => {
       boardSubscription.unsubscribe();
@@ -68,34 +74,56 @@ export function useBoard(client: Client | null): Board | null {
   return board;
 }
 
+function getLocalPlayerForCurrentTurn(): string | null {
+  const playerId = localStorage.getItem('playerId');
+  const currentPlayerId = localStorage.getItem('currentPlayer');
 
+  if (!playerId || playerId !== currentPlayerId) {
+    return null;
+  }
 
+  return playerId;
+}
 
-const currentPlayerId = localStorage.getItem("currentPlayer");
+function getTurnRequestMetadata() {
+  return {
+    turnId: Number(localStorage.getItem('turnId') ?? '-1'),
+    turnPhase: localStorage.getItem('turnPhase'),
+  };
+}
 
 export function requestBuildHouse(client: Client | null, row: number, col: number) {
   if (!client) return;
 
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
   client.publish({
     destination: '/app/build-house',
-    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
+    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
   });
 }
 
 export function requestUpgradeHouse(client: Client | null, row: number, col: number) {
   if (!client) return;
 
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
   client.publish({
     destination: '/app/upgrade-house',
-    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
+    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
   });
 }
 
 export function requestBuildRoad(client: Client | null, row: number, col: number) {
   if (!client) return;
 
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
   client.publish({
     destination: '/app/build-road',
-    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
+    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
   });
 }
