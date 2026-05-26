@@ -81,19 +81,14 @@ export default function ControlPanel() {
       const durationMs = Math.max(0, Number(event.duration ?? 0))
       const nowMs = Date.now()
 
-      // Keep countdown stable across clients with unsynced system clocks.
-      const elapsedByServerClockMs = nowMs - serverStartPointMs
-      const elapsedMs = elapsedByServerClockMs > 0 ? Math.min(elapsedByServerClockMs, durationMs) : 0
-      const remainingMs = Math.max(0, durationMs - elapsedMs)
-
-      // Anchor interval math to local wall clock to avoid drift from server timestamps.
-      const localStartPointMs = nowMs - elapsedMs
+      const remainingMs = durationMs
+      const localStartPointMs = nowMs
 
       setTimerStartPointMs(localStartPointMs)
       setTimerDurationMs(durationMs)
       setTimeLeftMs(remainingMs)
       setIsTimerActive(remainingMs > 0)
-      latestTimerStartPointRef.current = localStartPointMs
+      latestTimerStartPointRef.current = serverStartPointMs
     }
 
 
@@ -184,9 +179,8 @@ export default function ControlPanel() {
         const remaining = Math.max(0, timerStartPointMs + timerDurationMs - Date.now())
         setTimeLeftMs(remaining)
 
-        if (remaining <= 0) {
-          setIsTimerActive(false)
-        }
+        // The server owns event completion. Keep showing 00:00 until TIMER_FINISHED
+        // arrives, otherwise client/server clock skew can briefly hide the timer.
       }, 100)
 
       return () => {

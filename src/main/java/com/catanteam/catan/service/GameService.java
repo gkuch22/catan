@@ -492,7 +492,16 @@ public class GameService {
         publishDevCards(player);
     }
 
-    public synchronized void publishPlayerDevCards(String playerId) {
+    public void publishPlayerDevCards(String playerId) {
+        GameCommand command = () -> publishPlayerDevCardsInternal(playerId);
+        if (!gameLoopOn() || Thread.currentThread() == gameLoopThread) {
+            executeCommand(command);
+        } else {
+            commandQueue.offer(command);
+        }
+    }
+
+    private void publishPlayerDevCardsInternal(String playerId) {
         Player player = this.gameState.getPlayers().get(playerId);
         if (player == null) {
             return;

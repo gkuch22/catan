@@ -8,6 +8,7 @@ import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventCompletionReason;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 import com.catanteam.catan.model.game_models.messages.responses.MonopolyActionResponse;
@@ -83,4 +84,17 @@ public class MonopolyAction extends EventAction {
         }
         ctx.getMessagingTemplate().convertAndSend("/topic/player/" + currentPlayer.getId() + "/resources", currentPlayer.getResources());
     }
+
+    @Override
+    public boolean validateAction(GameContext ctx, GameStep step){
+        StepMetaData data = step.getMetaData();
+        
+        if (!(data instanceof MonopolyMetaData monopolyData) || monopolyData.getResource() == null) {
+            return false;
+        }
+
+        System.out.println("OPAAAAAAAAAAAAAAAAA" + this.turnPhase + " " + step.getTurnPhase());
+        return this.turnPhase == step.getTurnPhase();
+    }
+
 }

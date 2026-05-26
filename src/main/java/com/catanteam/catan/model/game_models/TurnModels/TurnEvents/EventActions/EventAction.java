@@ -12,7 +12,7 @@ import lombok.Data;
 @Data
 @AllArgsConstructor
 public abstract class EventAction {
-    private TurnPhase turnPhase;
+    protected TurnPhase turnPhase;
 
     public void onStart(GameContext ctx){}
 
