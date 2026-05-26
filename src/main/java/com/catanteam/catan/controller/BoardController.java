@@ -3,6 +3,7 @@ package com.catanteam.catan.controller;
 import com.catanteam.catan.model.board_models.message.BuildHouseRequest;
 import com.catanteam.catan.model.board_models.message.BuildRoadRequest;
 import com.catanteam.catan.model.board_models.message.UpgradeHouseRequest;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
 import com.catanteam.catan.service.BoardService;
 import com.catanteam.catan.service.GameService;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +20,7 @@ public class BoardController {
   private final GameService gameService;
 
   @MessageMapping("/init-board")
-  public void initBoard(){
+  public void initBoard(GeneralMessage request){
     log.info("init board in BoardController");
     boardService.initBoard();
   }

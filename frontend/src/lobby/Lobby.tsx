@@ -194,7 +194,11 @@ function Lobby() {
         </p>
 
         {!currentPlayer ? (
-          <form className="join-form">
+          <form className="join-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleJoin();
+          }}>
             <label htmlFor="name">Player name</label>
             <input
               id="name"
@@ -204,7 +208,7 @@ function Lobby() {
               autoComplete="off"
               maxLength={24}
             />
-            <button type="button" onClick={handleJoin}> 
+            <button type="submit">
               Join lobby
             </button>
           </form>

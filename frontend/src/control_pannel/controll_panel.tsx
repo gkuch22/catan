@@ -22,6 +22,23 @@ export const FinishTurnResponseType = {
 export type FinishTurnResponseType =
   (typeof FinishTurnResponseType)[keyof typeof FinishTurnResponseType]
 
+function getLocalPlayerForCurrentTurn(): string | null {
+  const playerId = localStorage.getItem('playerId') ?? ''
+  const currentPlayerId = localStorage.getItem('currentPlayer') ?? ''
+
+  if (!playerId || playerId !== currentPlayerId) {
+    return null
+  }
+
+  return playerId
+}
+
+function isLocalPlayerTurn(currentPlayerId: string | null | undefined): boolean {
+  const playerId = localStorage.getItem('playerId') ?? ''
+
+  return Boolean(playerId && currentPlayerId && playerId === currentPlayerId)
+}
+
 const DIE_PIP_LAYOUTS: Record<number, number[]> = {
   1: [4],
   2: [0, 8],
@@ -29,6 +46,13 @@ const DIE_PIP_LAYOUTS: Record<number, number[]> = {
   4: [0, 2, 6, 8],
   5: [0, 2, 4, 6, 8],
   6: [0, 2, 3, 5, 6, 8],
+}
+
+const PLAYER_DICE_CLASSES: Record<string, string> = {
+  RED: 'dice-panel--player-red',
+  GREEN: 'dice-panel--player-green',
+  BLUE: 'dice-panel--player-blue',
+  YELLOW: 'dice-panel--player-yellow',
 }
 
 
@@ -39,6 +63,7 @@ export default function ControlPanel() {
     const [isTimerActive, setIsTimerActive] = useState(false)
     const [isDicePromptActive, setIsDicePromptActive] = useState(false)
     const [diceResult, setDiceResult] = useState<{ firstDie: number; secondDie: number; total: number } | null>(null)
+    const [dicePlayerColor, setDicePlayerColor] = useState<string | null>(localStorage.getItem('playerColor'))
     const latestTimerStartPointRef = useRef(0)
 
     const publish = (destination: string, body: AbstractRequest) => {
@@ -82,6 +107,7 @@ export default function ControlPanel() {
                 localStorage.setItem('turnId', event.currentTurnId.toString())
                 localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
                 localStorage.setItem('playerColor', event.playerColor.toString())
+                setDicePlayerColor(event.playerColor)
                 
                 
                 if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase() || 
@@ -113,6 +139,7 @@ export default function ControlPanel() {
             },
             [EventType.DICE_ROLLED]: (rawEvent) => {
               const event = rawEvent as DiceResponse
+              setDicePlayerColor(event.playerColor)
               setIsDicePromptActive(false)
               setDiceResult({
                 firstDie: Number(event.firstDie ?? 0),
@@ -123,8 +150,9 @@ export default function ControlPanel() {
             },
             [EventType.DICE_TOBE_ROLLED]: (rawEvent) => {
               const event = rawEvent as DiceResponse
+              setDicePlayerColor(event.playerColor)
               setDiceResult(null)
-              setIsDicePromptActive(true)
+              setIsDicePromptActive(isLocalPlayerTurn(event.currentPlayerId))
               console.log('Dice event received:', event)
             },
         })
@@ -174,19 +202,28 @@ export default function ControlPanel() {
     }
 
     const timerDisplay = isTimerActive ? formatTime(timeLeftMs) : '--:--'
+    const dicePlayerClass = dicePlayerColor ? PLAYER_DICE_CLASSES[dicePlayerColor] ?? '' : ''
 
     const handleDiceClick = () => {
         if (!isDicePromptActive) {
           return
         }
 
-        const playerId = localStorage.getItem('playerId') ?? '';
+        const playerId = getLocalPlayerForCurrentTurn()
+        if (!playerId) {
+          return
+        }
+
         const turnId = Number(localStorage.getItem('turnId') ?? '0');
         publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, localStorage.getItem('turnPhase') as TurnPhase));
     }
 
     const handleNextMove = () => {
-        const playerId = localStorage.getItem('playerId') ?? '';
+        const playerId = getLocalPlayerForCurrentTurn()
+        if (!playerId) {
+          return
+        }
+
         const turnId = Number(localStorage.getItem('turnId') ?? '0');
         console.log('Finish turn clicked, playerId:', playerId, 'turnId:', turnId);
         publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, localStorage.getItem('turnPhase') as TurnPhase));
@@ -218,7 +255,7 @@ export default function ControlPanel() {
         </div>
 
         <button
-          className={`dice-panel${isDicePromptActive ? ' dice-panel--prompt' : ''}${diceResult ? ' dice-panel--rolled' : ''}`}
+          className={`dice-panel ${dicePlayerClass}${isDicePromptActive ? ' dice-panel--prompt' : ''}${diceResult ? ' dice-panel--rolled' : ''}`}
           type="button"
           onClick={handleDiceClick}
           disabled={!isDicePromptActive}

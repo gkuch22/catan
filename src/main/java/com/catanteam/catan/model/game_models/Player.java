@@ -1,4 +1,5 @@
 package com.catanteam.catan.model.game_models;
+import com.catanteam.catan.model.board_models.Color;
 import com.catanteam.catan.model.board_models.Resource;
 import com.catanteam.catan.model.game_models.devcards.DevCard;
 import com.catanteam.catan.model.game_models.devcards.OwnedDevCard;
@@ -18,10 +19,16 @@ public class Player {
   private final String name;
   private final String id;
   private final AtomicInteger points;
+  private final Color color;
 
   public Player(String name, String id){
+    this(name, id, null);
+  }
+
+  public Player(String name, String id, Color color){
     this.name = name;
     this.id = id;
+    this.color = color;
     this.points = new AtomicInteger(0);
     initializeDevCards();
   }

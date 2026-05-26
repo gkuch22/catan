@@ -30,4 +30,30 @@ public class BoardConstants {
           Resource.BRICK, 19
   );
 
+  public static final int[][] PORT_VERTICES = {
+          {0,0, 1,0},
+          {0,1, 1,2},
+          {2,3, 3,4},
+          {5,5, 6,5},
+          {8,4, 9,3},
+          {10,2, 11,1},
+          {10,0, 11,0},
+          {7,0, 8,0},
+          {3,0, 4,0}
+  };
+
+  public static final Port.PortType[] PORTS = {
+          Port.PortType.WOOD,
+          Port.PortType.BRICK,
+          Port.PortType.STONE,
+          Port.PortType.SHEEP,
+          Port.PortType.WHEAT,
+          Port.PortType.THREE,
+          Port.PortType.THREE,
+          Port.PortType.THREE,
+          Port.PortType.THREE
+  };
+
+  public static final Color[] PLAYER_COLORS = new Color[]{Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW};
+
 }

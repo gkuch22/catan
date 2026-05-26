@@ -24,7 +24,8 @@ public class DiceAction extends EventAction{
             state.getTurnId(),
             EventType.DICE_TOBE_ROLLED,
             0,
-            0
+            0,
+            state.getCurrentColor()
         );
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
     }
@@ -40,7 +41,8 @@ public class DiceAction extends EventAction{
             state.getTurnId(),
             EventType.DICE_ROLLED,
             firstDie,
-            secondDie
+            secondDie,
+            state.getCurrentColor()
         );
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
 
