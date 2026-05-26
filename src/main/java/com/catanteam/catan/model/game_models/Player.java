@@ -23,6 +23,7 @@ public class Player {
     this.name = name;
     this.id = id;
     this.points = new AtomicInteger(0);
+    initializeDevCards();
   }
 
   private Map<Resource, Integer> resources = new HashMap<>(Map.of(
@@ -34,6 +35,12 @@ public class Player {
   ));
 
   private final Map<DevCard, List<OwnedDevCard>> devCardInventory = emptyDevCardInventory();
+
+  private void initializeDevCards() {
+    for (DevCard devCard : DevCard.values()) {
+      giveDevCard(devCard, 1);
+    }
+  }
 
   public void giveResource(Resource resource, int count){
     resources.put(resource, resources.get(resource) + count);

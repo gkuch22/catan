@@ -19,6 +19,7 @@ public abstract class EventAction {
     public void onComplete(GameContext ctx, EventCompletionReason reason,StepMetaData metaData){}
 
     public boolean validateAction(GameContext ctx, GameStep step){
+        System.out.println("OPAAAAAAAAAAAAAAAAA" + this.turnPhase + " " + step.getTurnPhase());
         return this.turnPhase == step.getTurnPhase();
     }
 }

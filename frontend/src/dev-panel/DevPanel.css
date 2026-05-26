@@ -1,3 +1,11 @@
+.dev-panel-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
 .dev-panel {
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92));
@@ -106,4 +114,44 @@
 
 .dev-card-confirm-button--reject {
     background: #9b3d2f;
+}
+
+.monopoly-resource-picker {
+    width: 188px;
+    padding: 6px;
+    border: 1px solid rgba(95, 50, 28, 0.2);
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.98), rgba(238, 226, 202, 0.98));
+    box-shadow: 0 12px 28px rgba(16, 24, 32, 0.24);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+}
+
+.monopoly-resource-button {
+    width: 32px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid rgba(167, 74, 20, 0.2);
+    border-radius: 5px;
+    background: rgba(255, 251, 241, 0.76);
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.monopoly-resource-button:hover {
+    border-color: rgba(46, 125, 104, 0.58);
+    background: rgba(255, 245, 222, 0.96);
+}
+
+.monopoly-resource-button:focus-visible {
+    outline: 2px solid #2e7d68;
+    outline-offset: 2px;
+}
+
+.monopoly-resource-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }

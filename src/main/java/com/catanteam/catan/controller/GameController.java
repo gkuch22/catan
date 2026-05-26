@@ -12,8 +12,9 @@ import com.catanteam.catan.service.GameService;
 import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.MonopolyAction;
+import com.catanteam.catan.model.game_models.messages.requests.MonopolyResourceRequest;
 import com.catanteam.catan.model.game_models.messages.requests.UseDevCardRequest;
-import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
 
 @RestController
 public class GameController {
@@ -36,21 +37,25 @@ public class GameController {
 
     @MessageMapping("/game.nextEvent")
     public synchronized void nextEvent(NextEventRequest request, SimpMessageHeaderAccessor headerAccessor) {
-        System.out.println("Force-ending current event, requested by: " + request.getPlayerId());
-    
         
-        AdvanceTurnResponseType res = this.gameService.endCurrentEvent(request.getPlayerId(), request.getTurnId(),request.getTurnPhase());
-        if(res != AdvanceTurnResponseType.OK) {
-            AdvanceTurnResponse response = new AdvanceTurnResponse(
-                res.getValue(),
-                this.gameService.getCurrentPlayerId(),
-                this.gameService.getTurnId(),
-                this.gameService.getCurrentColor(),
-                null
-            );
-            String user = headerAccessor.getSessionId();
-            this.sendPrivateMessage(user, response);
-        }
+        
+        System.out.println("Force-ending current event, requested by: " + request.getPlayerId());
+
+        String user = headerAccessor.getSessionId();
+        this.gameService
+            .submitEndCurrentEvent(request.getPlayerId(), request.getTurnId(),request.getTurnPhase())
+            .thenAccept(res -> {
+                if(res != AdvanceTurnResponseType.OK) {
+                    AdvanceTurnResponse response = new AdvanceTurnResponse(
+                        res.getValue(),
+                        this.gameService.getCurrentPlayerId(),
+                        this.gameService.getTurnId(),
+                        this.gameService.getCurrentColor(),
+                        null
+                    );
+                    this.sendPrivateMessage(user, response);
+                }
+            });
     }
 
     @MessageMapping("/game.ready")
@@ -68,13 +73,30 @@ public class GameController {
 
     @MessageMapping("/game.useDevCard")
     public synchronized void useDevCard(UseDevCardRequest req){
-        DevCardUseResult result = this.gameService.useDevCard(
-            req.getDevCard(),
-            req.getPlayerId(),
-            req.getTurnId(),
-            req.getTurnPhase()
-        );
-        System.out.println("UseDevCard :" + req.toString() + " -> " + result);
+        this.gameService
+            .submitUseDevCard(req.getDevCard(), req.getPlayerId(), req.getTurnId(), req.getTurnPhase())
+            .thenAccept(result -> System.out.println("UseDevCard :" + req.toString() + " -> " + result));
+    }
+
+    @MessageMapping("/game.devcard.monopoly")
+    public synchronized void monopolyResource(MonopolyResourceRequest req){
+        this.gameService
+            .submitEndCurrentEvent(
+                req.getPlayerId(),
+                req.getTurnId(),
+                req.getTurnPhase(),
+                new MonopolyAction.MonopolyMetaData(req.getResource())
+            )
+            .thenAccept(result -> System.out.println("MonopolyResource :" + req.toString() + " -> " + result));
+    }
+
+    @MessageMapping("/game.devcards")
+    public synchronized void devCards(GameReadyRequest req){
+        if (req == null) {
+            return;
+        }
+        System.out.println("DevCards get all");
+        this.gameService.publishPlayerDevCards(req.getPlayerId());
     }
 
 }

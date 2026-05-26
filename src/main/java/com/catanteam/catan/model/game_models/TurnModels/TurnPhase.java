@@ -8,5 +8,6 @@ public enum TurnPhase {
     PLAYER_ACTION,
     DICE_ACTION,
     ROAD_ACTION,
-    HOUSE_ACTION;
+    HOUSE_ACTION,
+    MONOPOLY_ACTION;
 }

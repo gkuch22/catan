@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Component;
 
+import com.catanteam.catan.model.game_models.devcards.handlers.MonopolyHandler;
 import com.catanteam.catan.model.game_models.devcards.handlers.VictoryPointHandler;
 
 @Component
@@ -14,7 +15,8 @@ public class DevCardOrginizer {
     public DevCardOrginizer(){
         handlerMapping = new ConcurrentHashMap<>(
                             Map.of(
-                                DevCard.VICTORY_POINT, new VictoryPointHandler()
+                                DevCard.VICTORY_POINT, new VictoryPointHandler(),
+                                DevCard.MONOPOLY, new MonopolyHandler()
                             ));
     }
 

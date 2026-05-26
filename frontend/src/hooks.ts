@@ -2,8 +2,8 @@ import {Client} from "@stomp/stompjs";
 import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
 import type {Board} from "./board/types.ts";
-import {DevCard} from "./GeneralTypes.ts";
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
+import {GAME_DEV_CARDS} from "./control_pannel/GameConfig.ts";
 
 
 export function useStompClient(): Client | null {
@@ -53,13 +53,7 @@ export function useResources(client: Client | null): Resources {
 type DevCards = Partial<Record<DevCardType, number>>;
 
 export function useDevCards(client: Client | null): DevCards {
-  const [devCards, setDevCards] = useState<DevCards>({
-    [DevCard.KNIGHT]: 1,
-    [DevCard.VICTORY_POINT]: 1,
-    [DevCard.ROAD_BUILDING]: 1,
-    [DevCard.MONOPOLY]: 1,
-    [DevCard.YEAR_OF_PLENTY]: 1,
-  });
+  const [devCards, setDevCards] = useState<DevCards>({});
 
   useEffect(() => {
     if (!client) return;
@@ -72,6 +66,11 @@ export function useDevCards(client: Client | null): DevCards {
         `/topic/player/${playerId}/devcards`,
         (msg) => { setDevCards(JSON.parse(msg.body) as DevCards); }
     );
+
+    client.publish({
+      destination: GAME_DEV_CARDS,
+      body: JSON.stringify({ playerId }),
+    });
 
     return () => {
       resourcesSubscription.unsubscribe();

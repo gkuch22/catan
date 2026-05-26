@@ -1,11 +1,15 @@
 import type {Client} from "@stomp/stompjs";
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import "./DevPanel.css";
 import {useDevCards} from "../hooks.ts";
 import type {DevCard as DevCardType, TurnPhase} from "../GeneralTypes.ts";
 import {UseDevCardRequest} from "./messages/requests/UseDevCardRequest.ts";
-import {GAME_USE_DEV_CARD} from "../control_pannel/GameConfig.ts";
+import {GAME_MONOPOLY_RESOURCE, GAME_USE_DEV_CARD, MONOPOLY_DEV_CARD_TOPIC_URL} from "../control_pannel/GameConfig.ts";
+import type {Resource} from "../board/types.ts";
+import {resourceToResourceCardImage} from "../resource-panel/mappings.ts";
+import {MonopolyResourceRequest} from "./messages/requests/MonopolyResourceRequest.ts";
 
+const MONOPOLY_RESOURCES: Resource[] = ["WOOD", "STONE", "WHEAT", "BRICK", "SHEEP"];
 
 interface DevPanelProps {
   client: Client | null;
@@ -14,6 +18,7 @@ interface DevPanelProps {
 export default function DevPanel({ client }: DevPanelProps) {
   const devCards = useDevCards(client);
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType | null>(null);
+  const [monopolyPromptOpen, setMonopolyPromptOpen] = useState(false);
 
   const filteredDevCards: [DevCardType, number][] = [];
 
@@ -21,7 +26,33 @@ export default function DevPanel({ client }: DevPanelProps) {
     if (count > 0) filteredDevCards.push([devCard as DevCardType, count]);
   }
 
-  if (filteredDevCards.length === 0) return null;
+  useEffect(() => {
+    if (!client) return;
+
+    const subscription = client.subscribe(MONOPOLY_DEV_CARD_TOPIC_URL, (msg) => {
+      const event = JSON.parse(msg.body) as { currentPlayerId?: string; currentTurnId?: number; turnPhase?: TurnPhase };
+      console.log(event);
+      const playerId = localStorage.getItem("playerId") ?? "";
+
+      if (event.currentPlayerId !== playerId) {
+        return;
+      }
+
+      if (event.currentTurnId != null) {
+        localStorage.setItem("turnId", event.currentTurnId.toString());
+      }
+
+      if (event.turnPhase != null) {
+        localStorage.setItem("turnPhase", event.turnPhase);
+      }
+
+      setMonopolyPromptOpen(true);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [client]);
 
   const rejectDevCardUse = () => {
     setSelectedDevCard(null);
@@ -42,32 +73,74 @@ export default function DevPanel({ client }: DevPanelProps) {
     setSelectedDevCard(null);
   };
 
+  const selectMonopolyResource = (resource: Resource) => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    const turnId = Number(localStorage.getItem("turnId") ?? "0");
+    const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+
+    client.publish({
+      destination: GAME_MONOPOLY_RESOURCE,
+      body: JSON.stringify(new MonopolyResourceRequest(playerId, turnId, turnPhase, resource)),
+    });
+
+    setMonopolyPromptOpen(false);
+  };
+
+  if (filteredDevCards.length === 0 && !monopolyPromptOpen) return null;
+
   return (
     <>
-      <div className="dev-panel">
-        {filteredDevCards.map(([devCard, count]) => (
-          <div key={devCard} className="dev-card-item">
-            <button
-                className="dev-card-slot"
+      <div className="dev-panel-shell">
+        {monopolyPromptOpen && (
+          <div className="monopoly-resource-picker" role="dialog" aria-label="Choose Monopoly resource">
+            {MONOPOLY_RESOURCES.map((resource) => (
+              <button
+                key={resource}
+                className="monopoly-resource-button"
                 type="button"
-                onClick={() => setSelectedDevCard(devCard)}
-            >
-                <span className="dev-card-name">{devCard}</span>
-                <span className="dev-card-count">{count}</span>
-            </button>
-
-            {selectedDevCard === devCard && (
-                <div className="dev-card-confirm" role="group" aria-label={`Use ${devCard}`}>
-                  <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
-                    X
-                  </button>
-                  <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
-                    v
-                  </button>
-                </div>
-            )}
+                onClick={() => selectMonopolyResource(resource)}
+                aria-label={resource}
+                title={resource}
+              >
+                <img
+                  className="monopoly-resource-image"
+                  src={resourceToResourceCardImage.get(resource)}
+                  alt=""
+                />
+              </button>
+            ))}
           </div>
-        ))}
+        )}
+
+        {filteredDevCards.length > 0 && (
+          <div className="dev-panel">
+            {filteredDevCards.map(([devCard, count]) => (
+              <div key={devCard} className="dev-card-item">
+                <button
+                    className="dev-card-slot"
+                    type="button"
+                    onClick={() => setSelectedDevCard(devCard)}
+                >
+                    <span className="dev-card-name">{devCard}</span>
+                    <span className="dev-card-count">{count}</span>
+                </button>
+
+                {selectedDevCard === devCard && (
+                    <div className="dev-card-confirm" role="group" aria-label={`Use ${devCard}`}>
+                      <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
+                        X
+                      </button>
+                      <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
+                        v
+                      </button>
+                    </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </>
   );

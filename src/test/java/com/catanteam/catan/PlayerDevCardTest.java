@@ -14,8 +14,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PlayerDevCardTest {
 
   @Test
+  void initializesWithOneOfEachDevCard() {
+    Player player = new Player("Player 1", "p1");
+
+    for (DevCard devCard : DevCard.values()) {
+      assertEquals(1, player.getDevCards().get(devCard));
+    }
+  }
+
+  @Test
   void remembersTurnCardWasBoughtAndBlocksSameTurnPlay() {
     Player player = new Player("Player 1", "p1");
+    removeInitialCard(player, DevCard.KNIGHT);
 
     player.giveDevCard(DevCard.KNIGHT, 1, 3);
 
@@ -28,6 +38,7 @@ class PlayerDevCardTest {
   @Test
   void removesOnlyThePlayedOwnedCard() {
     Player player = new Player("Player 1", "p1");
+    removeInitialCard(player, DevCard.MONOPOLY);
     player.giveDevCard(DevCard.MONOPOLY, 1, 2);
     player.giveDevCard(DevCard.MONOPOLY, 1, 4);
 
@@ -38,5 +49,12 @@ class PlayerDevCardTest {
     assertEquals(1, player.getDevCards().get(DevCard.MONOPOLY));
     assertTrue(player.hasDevCardBoughtThisTurn(DevCard.MONOPOLY, 4));
     assertFalse(player.hasPlayableDevCard(DevCard.MONOPOLY, 4));
+  }
+
+  private void removeInitialCard(Player player, DevCard devCard) {
+    Optional<OwnedDevCard> initialCard = player.getPlayableDevCard(devCard, 0);
+
+    assertTrue(initialCard.isPresent());
+    assertTrue(player.removeDevCard(initialCard.get()));
   }
 }
