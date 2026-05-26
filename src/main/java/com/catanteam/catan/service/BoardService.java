@@ -324,18 +324,11 @@ public class BoardService {
       return;
     }
 
-    Edge edge = this.board.getEdgeAt(row, col);
-    if(edge.getRoad() != null){
-      log.error("road already exists on edge[{}][{}]", row, col);
-      return;
-    }
-    if(!edgeOwnsHouseNear(row, col, playerId) && !edgeOwnsRoadNear(row, col, playerId)){
-      log.error("does not own house or road around edge[{}][{}]", row, col);
+    if(!canBuildRoad(row, col, playerId)){
       return;
     }
 
-    int cycle = this.gameState.getCycle();
-    if(cycle < 2){
+    if(this.gameState.getCurrentPhase() == TurnPhase.ROAD_ACTION){
       System.out.println("House action to End");
       boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
         new GameStep(TurnPhase.ROAD_ACTION, new RoadAction.RoadMetaData(row, col)));
@@ -346,9 +339,33 @@ public class BoardService {
     }
 
     log.error("road built on edge[{}][{}]", row, col);
+    Edge edge = this.board.getEdgeAt(row, col);
     Road newRoad = new Road(row, col, player);
     edge.setRoad(newRoad);
     publishBoard();
+  }
+
+  public boolean canBuildRoad(int row, int col, String playerId) {
+    return canBuildRoad(row, col, playerId, true);
+  }
+
+  private boolean canBuildRoad(int row, int col, String playerId, boolean logErrors) {
+    if(!edgeInBounds(row, col)){
+      if(logErrors) log.error("edge[{}][{}] is out of bounds", row, col);
+      return false;
+    }
+
+    Edge edge = this.board.getEdgeAt(row, col);
+    if(edge.getRoad() != null){
+      if(logErrors) log.error("road already exists on edge[{}][{}]", row, col);
+      return false;
+    }
+    if(!edgeOwnsHouseNear(row, col, playerId) && !edgeOwnsRoadNear(row, col, playerId)){
+      if(logErrors) log.error("does not own house or road around edge[{}][{}]", row, col);
+      return false;
+    }
+
+    return true;
   }
 
   public Board buildRoadAtRandomLocationNearVertex(int vertexRow, int vertexCol, String playerId) {
@@ -368,6 +385,35 @@ public class BoardService {
 
     if(possibleEdges.isEmpty()){
       log.error("no available random road location near vertex[{}][{}]", vertexRow, vertexCol);
+      return this.board;
+    }
+
+    Edge randomEdge = possibleEdges.get(new Random().nextInt(possibleEdges.size()));
+    Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), player);
+    randomEdge.setRoad(newRoad);
+
+    return this.board;
+  }
+
+  public Board buildRoadAtRandomContinuation(String playerId) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return this.board;
+    }
+
+    List<Edge> possibleEdges = new ArrayList<>();
+    Edge[][] edges = this.board.getEdgeMatrix();
+
+    for(int row = 0; row < edges.length; row++){
+      for(int col = 0; col < edges[row].length; col++){
+        if(canBuildRoad(row, col, playerId, false)){
+          possibleEdges.add(edges[row][col]);
+        }
+      }
+    }
+
+    if(possibleEdges.isEmpty()){
+      log.error("no available random road continuation for player {}", playerId);
       return this.board;
     }
 

@@ -134,15 +134,35 @@ public class TurnEvent {
             return;
         }
 
+        insertActions(List.of(action), duration);
+    }
+
+    public synchronized void insertActions(List<EventAction> actions, long duration){
+        if (completed.get() || actions == null || actions.isEmpty()) {
+            return;
+        }
+
+        List<EventAction> validActions = actions.stream()
+            .filter(action -> action != null)
+            .toList();
+        if (validActions.isEmpty()) {
+            return;
+        }
+
         long now = System.currentTimeMillis();
         long elapsed = this.startTime == 0L ? 0L : Math.max(0L, now - this.startTime);
         long remaining = Math.max(0L, this.duration - elapsed);
 
-        this.events.push(action);
+        for (EventAction action : validActions) {
+            this.events.push(action);
+        }
 
         this.duration = remaining + Math.max(0L, duration);
         this.startTime = now;
-        action.onStart(ctx);
+        EventAction currentAction = this.events.peek();
+        if (currentAction != null) {
+            currentAction.onStart(ctx);
+        }
         scheduleCompletion(runId.incrementAndGet(), ctx.getGameState().getTurnId(), ctx.getGameState().getCurrentTurn().getCurrentEventIndex());
         this.sendTimerStartMessage(EventType.TIMER_STARTED);
     }
