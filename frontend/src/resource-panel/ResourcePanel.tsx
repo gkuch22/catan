@@ -1,8 +1,8 @@
 import type {Client} from "@stomp/stompjs";
-import {resourceToResourceCardImage} from "./mappings.ts";
 import type {Resource} from "../board/types.ts";
 import "./ResourcePanel.css";
 import {useResources} from "../hooks.ts";
+import {resourceToResourceCardImage} from "../board/mappings.ts";
 
 
 interface ResourcePanelProps {
