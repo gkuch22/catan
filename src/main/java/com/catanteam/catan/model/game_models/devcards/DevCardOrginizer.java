@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import com.catanteam.catan.model.game_models.devcards.handlers.MonopolyHandler;
 import com.catanteam.catan.model.game_models.devcards.handlers.RoadBuildingHandler;
 import com.catanteam.catan.model.game_models.devcards.handlers.VictoryPointHandler;
+import com.catanteam.catan.model.game_models.devcards.handlers.YearOfPlentyHandler;
 
 @Component
 public class DevCardOrginizer {
@@ -18,7 +19,8 @@ public class DevCardOrginizer {
                             Map.of(
                                 DevCard.VICTORY_POINT, new VictoryPointHandler(),
                                 DevCard.MONOPOLY, new MonopolyHandler(),
-                                DevCard.ROAD_BUILDING, new RoadBuildingHandler()
+                                DevCard.ROAD_BUILDING, new RoadBuildingHandler(),
+                                DevCard.YEAR_OF_PLENTY, new YearOfPlentyHandler()
                             ));
     }
 

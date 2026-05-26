@@ -31,6 +31,10 @@ public class BoardService {
     messagingTemplate.convertAndSend("/topic/board", this.board);
   }
 
+  private void publishResources(Player player){
+    messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/resources", player.getResources());
+  }
+
   private Player getCurrentTurnPlayer(String playerId) {
     if(playerId == null || !gameState.getPlayers().containsKey(playerId)){
       log.error("player with id {} does not exist", playerId);
@@ -81,7 +85,7 @@ public class BoardService {
     }
 
     for(Player player : players.values()){
-      messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/resources", player.getResources());
+      publishResources(player);
     }
   }
 
@@ -198,7 +202,74 @@ public class BoardService {
       player.giveResource(resource, count);
     }
 
-    messagingTemplate.convertAndSend("/topic/player/" + playerId + "/resources", player.getResources());
+    publishResources(player);
+  }
+
+  public boolean canTakeResourcesFromBank(List<Resource> resources) {
+    if(resourceBank == null || resources == null || resources.size() != 2){
+      return false;
+    }
+
+    Map<Resource, Integer> requestedResources = new HashMap<>();
+    for(Resource resource : resources){
+      if(resource == null || resource == Resource.DESERT){
+        return false;
+      }
+      requestedResources.put(resource, requestedResources.getOrDefault(resource, 0) + 1);
+    }
+
+    for(Map.Entry<Resource, Integer> entry : requestedResources.entrySet()){
+      if(!resourceBank.hasEnough(entry.getKey(), entry.getValue())){
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  public void takeResourcesFromBankForPlayer(String playerId, List<Resource> resources) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null || !canTakeResourcesFromBank(resources)){
+      return;
+    }
+
+    for(Resource resource : resources){
+      resourceBank.takeResource(resource, 1);
+      player.giveResource(resource, 1);
+    }
+
+    publishResources(player);
+  }
+
+  public void takeRandomResourcesFromBankForPlayer(String playerId, int count) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null || resourceBank == null || count <= 0){
+      return;
+    }
+
+    List<Resource> selectedResources = new ArrayList<>();
+    Random random = new Random();
+    for(int i = 0; i < count; i++){
+      List<Resource> availableResources = new ArrayList<>();
+      for(Resource resource : List.of(Resource.WOOD, Resource.STONE, Resource.WHEAT, Resource.BRICK, Resource.SHEEP)){
+        if(resourceBank.get(resource) > 0){
+          availableResources.add(resource);
+        }
+      }
+
+      if(availableResources.isEmpty()){
+        break;
+      }
+
+      Resource resource = availableResources.get(random.nextInt(availableResources.size()));
+      resourceBank.takeResource(resource, 1);
+      player.giveResource(resource, 1);
+      selectedResources.add(resource);
+    }
+
+    if(!selectedResources.isEmpty()){
+      publishResources(player);
+    }
   }
 
   public void buildHouse(int row, int col, String playerId) {

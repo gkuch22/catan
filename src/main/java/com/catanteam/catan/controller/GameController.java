@@ -13,8 +13,10 @@ import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.MonopolyAction;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.YearOfPlentyAction;
 import com.catanteam.catan.model.game_models.messages.requests.MonopolyResourceRequest;
 import com.catanteam.catan.model.game_models.messages.requests.UseDevCardRequest;
+import com.catanteam.catan.model.game_models.messages.requests.YearOfPlentyResourceRequest;
 
 @RestController
 public class GameController {
@@ -88,6 +90,18 @@ public class GameController {
                 new MonopolyAction.MonopolyMetaData(req.getResource())
             )
             .thenAccept(result -> System.out.println("MonopolyResource :" + req.toString() + " -> " + result));
+    }
+
+    @MessageMapping("/game.devcard.yearofplenty")
+    public synchronized void yearOfPlentyResources(YearOfPlentyResourceRequest req){
+        this.gameService
+            .submitEndCurrentEvent(
+                req.getPlayerId(),
+                req.getTurnId(),
+                req.getTurnPhase(),
+                new YearOfPlentyAction.YearOfPlentyMetaData(req.getResources())
+            )
+            .thenAccept(result -> System.out.println("YearOfPlentyResources :" + req.toString() + " -> " + result));
     }
 
     @MessageMapping("/game.devcards")

@@ -9,5 +9,6 @@ public enum TurnPhase {
     DICE_ACTION,
     ROAD_ACTION,
     HOUSE_ACTION,
-    MONOPOLY_ACTION;
+    MONOPOLY_ACTION,
+    YEAR_OF_PLENTY_ACTION;
 }
