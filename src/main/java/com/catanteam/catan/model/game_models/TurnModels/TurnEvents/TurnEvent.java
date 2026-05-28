@@ -55,7 +55,7 @@ public class TurnEvent {
         this.ctx.setTurnEvent(this);
     }
 
-    public synchronized void startEvent(){
+    public synchronized void startEvent(int turnId, int eventIndex){
         if (completed.get()) {
             return;
         }
@@ -68,8 +68,12 @@ public class TurnEvent {
 
         this.startTime = System.currentTimeMillis();
         this.sendTimerStartMessage(EventType.TIMER_STARTED);
-        scheduleCompletion(runId.incrementAndGet());
+        scheduleCompletion(runId.incrementAndGet(), turnId, eventIndex);
         currentAction.onStart(ctx);
+    }
+
+    public synchronized void startEvent(){
+        startEvent(ctx.getGameState().getTurnId(), ctx.getGameState().getCurrentTurn().getCurrentEventIndex());
     }
 
     private void sendTimerStartMessage(EventType type){
@@ -121,7 +125,7 @@ public class TurnEvent {
         }
         long elapsed = System.currentTimeMillis() - this.startTime;
         if (elapsed >= this.duration) {
-            completeOnTimeout(this.runId.get());
+            ctx.signalEventTimeout(ctx.getGameState().getTurnId(), ctx.getGameState().getCurrentTurn().getCurrentEventIndex());
         }
     }
 
@@ -130,16 +134,36 @@ public class TurnEvent {
             return;
         }
 
+        insertActions(List.of(action), duration);
+    }
+
+    public synchronized void insertActions(List<EventAction> actions, long duration){
+        if (completed.get() || actions == null || actions.isEmpty()) {
+            return;
+        }
+
+        List<EventAction> validActions = actions.stream()
+            .filter(action -> action != null)
+            .toList();
+        if (validActions.isEmpty()) {
+            return;
+        }
+
         long now = System.currentTimeMillis();
         long elapsed = this.startTime == 0L ? 0L : Math.max(0L, now - this.startTime);
         long remaining = Math.max(0L, this.duration - elapsed);
 
-        this.events.push(action);
+        for (EventAction action : validActions) {
+            this.events.push(action);
+        }
 
         this.duration = remaining + Math.max(0L, duration);
         this.startTime = now;
-        action.onStart(ctx);
-        scheduleCompletion(runId.incrementAndGet());
+        EventAction currentAction = this.events.peek();
+        if (currentAction != null) {
+            currentAction.onStart(ctx);
+        }
+        scheduleCompletion(runId.incrementAndGet(), ctx.getGameState().getTurnId(), ctx.getGameState().getCurrentTurn().getCurrentEventIndex());
         this.sendTimerStartMessage(EventType.TIMER_STARTED);
     }
 
@@ -161,20 +185,28 @@ public class TurnEvent {
             }
         }
         this.sendTimerStartMessage(EventType.TIMER_FINISHED);
-        ctx.signalEventComplete();
+        ctx.signalEventFinished(ctx.getGameState().getTurnId(), ctx.getGameState().getCurrentTurn().getCurrentEventIndex());
     }
 
-    private synchronized void scheduleCompletion(long callbackRunId) {
+    private synchronized void scheduleCompletion(long callbackRunId, int turnId, int eventIndex) {
         cancelScheduledFuture();
         long delay = Math.max(0L, duration);
-        scheduledFuture = SCHEDULER.schedule(() -> completeOnTimeout(callbackRunId), delay, TimeUnit.MILLISECONDS);
+        scheduledFuture = SCHEDULER.schedule(() -> signalTimeout(callbackRunId, turnId, eventIndex), delay, TimeUnit.MILLISECONDS);
     }
 
-    private synchronized void completeOnTimeout(long callbackRunId) {
+    private synchronized void signalTimeout(long callbackRunId, int turnId, int eventIndex) {
         if (completed.get() || callbackRunId != runId.get()) {
             return;
         }
+        ctx.signalEventTimeout(turnId, eventIndex);
+    }
+
+    public synchronized boolean completeOnTimeout() {
+        if (completed.get()) {
+            return false;
+        }
         onComplete();
+        return true;
     }
 
     private void cancelScheduledFuture() {

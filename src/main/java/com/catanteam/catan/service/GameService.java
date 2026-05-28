@@ -2,22 +2,36 @@ package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.board_models.Color;
+import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.DiceAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
+import com.catanteam.catan.model.game_models.devcards.DevCard;
+import com.catanteam.catan.model.game_models.devcards.DevCardOrginizer;
+import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
+import com.catanteam.catan.model.game_models.devcards.DevHandler;
+import com.catanteam.catan.model.game_models.devcards.OwnedDevCard;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
-import java.util.*;
+import java.util.Map;
+import java.util.Optional;
+import java.util.List;
+import java.util.Set;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 
@@ -30,25 +44,33 @@ import static com.catanteam.catan.model.board_models.BoardConstants.PLAYER_COLOR
 @Slf4j
 @Service
 public class GameService {
+    private interface GameCommand {
+        void execute();
+    }
+
     private final BoardService boardService;
     private final GameState gameState;
     private final List<TurnEvent> turnEvents;
     private final SimpMessagingTemplate simpMessagingTemplate;
+    private final DevCardOrginizer devCardOrginizer;
 
-    private final BlockingQueue<Long> eventCompletionQueue = new LinkedBlockingQueue<>();
-    // private final GameContext gameContext;
+    private final BlockingQueue<GameCommand> commandQueue = new LinkedBlockingQueue<>();
     private final Set<String> readyPlayers;
 
     private volatile Thread gameLoopThread;
 
-    public GameService(SimpMessagingTemplate simpMessagingTemplate,GameState state, BoardService boardService) {
+    public GameService(
+        SimpMessagingTemplate simpMessagingTemplate,
+        GameState state, BoardService boardService,
+        DevCardOrginizer orginizer
+    ) {
         this.gameState = state;
         this.boardService = boardService;
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
-        // this.gameContext = new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue);
         this.readyPlayers = new HashSet<>();
         this.gameLoopThread = null;
+        this.devCardOrginizer = orginizer;
 
         // this for testing purposes, will be removed later
         // this.copyPlayersToGameState(new PlayerLobbyState[] {
@@ -62,7 +84,17 @@ public class GameService {
     }
 
     private GameContext getGameContext(){
-        return new GameContext(this.gameState, simpMessagingTemplate, this.eventCompletionQueue,this.boardService);
+        return new GameContext(this.gameState, simpMessagingTemplate, this.boardService, new GameCommandSink() {
+            @Override
+            public void submitEventTimeout(int turnId, int eventIndex) {
+                GameService.this.submitEventTimeout(turnId, eventIndex);
+            }
+
+            @Override
+            public void submitEventFinished(int turnId, int eventIndex) {
+                GameService.this.submitEventFinished(turnId, eventIndex);
+            }
+        });
     }
 
     private void initializeInitTurnEvents(boolean distResources) {
@@ -158,12 +190,14 @@ public class GameService {
         if (gameLoopThread != null && gameLoopThread.isAlive()) {
             gameLoopThread.interrupt();
         }
-        eventCompletionQueue.clear();
-        advanceTurn();
+        commandQueue.clear();
         gameLoopThread = new Thread(() -> {
             System.out.println("Game loop started");
             try {
+                advanceTurn();
                 while (!Thread.currentThread().isInterrupted()) {
+                    processPendingCommands();
+
                     TurnState turn = gameState.getCurrentTurn();
                     if (turn == null) break;
 
@@ -177,24 +211,16 @@ public class GameService {
                         continue;
                     }
 
-                    long expectedTurnId = gameState.getTurnId();
+                    int expectedTurnId = gameState.getTurnId();
 
                     // System.out.println("Starting event " + idx + ": " + events.get(idx).getEventPhase());
-                    events.get(idx).startEvent();
-
+                    events.get(idx).startEvent(expectedTurnId, idx);
                     try {
-                        while (!Thread.currentThread().isInterrupted()) {
-                            Long completionTurnId = eventCompletionQueue.take();
-                            if (completionTurnId != null && completionTurnId == expectedTurnId) {
-                                break;
-                            }
-                        }
+                        waitForEventToFinish(expectedTurnId, idx);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                         break;
                     }
-
-                    turn.setCurrentEventIndex(idx + 1);
                 }
             } finally {
                 synchronized (this) {
@@ -208,6 +234,52 @@ public class GameService {
         gameLoopThread.setDaemon(true);
         gameLoopThread.setName("game-loop");
         gameLoopThread.start();
+    }
+
+    private void processPendingCommands() {
+        GameCommand command;
+        while ((command = commandQueue.poll()) != null) {
+            executeCommand(command);
+        }
+    }
+
+    private void waitForEventToFinish(int expectedTurnId, int expectedEventIndex) throws InterruptedException {
+        while (!Thread.currentThread().isInterrupted()) {
+            if (hasMovedPastEvent(expectedTurnId, expectedEventIndex)) {
+                return;
+            }
+
+            GameCommand command = commandQueue.take();
+            executeCommand(command);
+        }
+    }
+
+    private void executeCommand(GameCommand command) {
+        synchronized (this) {
+            command.execute();
+        }
+    }
+
+    private boolean hasMovedPastEvent(int expectedTurnId, int expectedEventIndex) {
+        if (gameState.getTurnId() != expectedTurnId) {
+            return true;
+        }
+
+        TurnState turn = gameState.getCurrentTurn();
+        return turn == null || turn.getCurrentEventIndex() != expectedEventIndex;
+    }
+
+    private void finishEventIfStillCurrent(int expectedTurnId, int expectedEventIndex) {
+        if (gameState.getTurnId() != expectedTurnId) {
+            return;
+        }
+
+        TurnState turn = gameState.getCurrentTurn();
+        if (turn == null || turn.getCurrentEventIndex() != expectedEventIndex) {
+            return;
+        }
+
+        turn.setCurrentEventIndex(expectedEventIndex + 1);
     }
 
     public synchronized void resetGameStartReadiness() {
@@ -265,7 +337,21 @@ public class GameService {
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }
 
-    public synchronized AdvanceTurnResponseType endCurrentEvent(String playerId, int turnId,TurnPhase eventPhase) {
+    public CompletableFuture<AdvanceTurnResponseType> submitEndCurrentEvent(String playerId, int turnId, TurnPhase eventPhase) {
+        return submitEndCurrentEvent(playerId, turnId, eventPhase, null);
+    }
+
+    public CompletableFuture<AdvanceTurnResponseType> submitEndCurrentEvent(String playerId, int turnId, TurnPhase eventPhase, StepMetaData metaData) {
+        if (!gameLoopOn()) {
+            return CompletableFuture.completedFuture(AdvanceTurnResponseType.PHASE_MISMATCH);
+        }
+
+        CompletableFuture<AdvanceTurnResponseType> result = new CompletableFuture<>();
+        commandQueue.offer(() -> result.complete(endCurrentEventInternal(playerId, turnId, eventPhase, metaData)));
+        return result;
+    }
+
+    private AdvanceTurnResponseType endCurrentEventInternal(String playerId, int turnId,TurnPhase eventPhase, StepMetaData metaData) {
         if (turnId != gameState.getTurnId()) {
             return AdvanceTurnResponseType.TURN_ID_MISMATCH;
         }
@@ -280,7 +366,7 @@ public class GameService {
             System.out.println("Event pahse: " + currentEventPhase + "   "+ eventPhase);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
-        turn.endCurrentEvent(new GameStep(eventPhase, null));
+        turn.endCurrentEvent(new GameStep(eventPhase, metaData));
         return AdvanceTurnResponseType.OK;
     }
 
@@ -291,6 +377,44 @@ public class GameService {
         }
 
         currentTurn.insertTurnEvent(index, turnEvent);
+    }
+
+    public void submitEventTimeout(int turnId, int eventIndex) {
+        commandQueue.offer(() -> completeCurrentEventOnTimeout(turnId, eventIndex));
+    }
+
+    public void submitEventFinished(int turnId, int eventIndex) {
+        commandQueue.offer(() -> finishEventIfStillCurrent(turnId, eventIndex));
+    }
+
+    private void completeCurrentEventOnTimeout(int turnId, int eventIndex) {
+        if (gameState.getTurnId() != turnId) {
+            return;
+        }
+
+        TurnState turn = gameState.getCurrentTurn();
+        if (turn == null || turn.getCurrentEventIndex() != eventIndex) {
+            return;
+        }
+
+        List<TurnEvent> events = turn.getTurnEvents();
+        if (eventIndex < 0 || eventIndex >= events.size()) {
+            return;
+        }
+
+        events.get(eventIndex).completeOnTimeout();
+    }
+
+    public void submitBuildHouse(int row, int col, String playerId) {
+        commandQueue.offer(() -> boardService.buildHouse(row, col, playerId));
+    }
+
+    public void submitUpgradeHouse(int row, int col, String playerId) {
+        commandQueue.offer(() -> boardService.upgradeHouse(row, col, playerId));
+    }
+
+    public void submitBuildRoad(int row, int col, String playerId) {
+        commandQueue.offer(() -> boardService.buildRoad(row, col, playerId));
     }
 
     public synchronized String getCurrentPlayerId() {
@@ -310,4 +434,86 @@ public class GameService {
     //     advanceTurn();
     //     return AdvanceTurnResponseType.OK;
     // }
+
+    public CompletableFuture<DevCardUseResult> submitUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
+        if (!gameLoopOn()) {
+            return CompletableFuture.completedFuture(DevCardUseResult.PHASE_MISMATCH);
+        }
+
+        CompletableFuture<DevCardUseResult> result = new CompletableFuture<>();
+        commandQueue.offer(() -> result.complete(useDevCardInternal(card, playerId, turnId, turnPhase)));
+        return result;
+    }
+
+    private DevCardUseResult useDevCardInternal(DevCard card,String playerId, int turnId,TurnPhase turnPhase){
+        if(!this.getCurrentPlayerId().equals(playerId)){
+            return DevCardUseResult.NOT_YOUR_TURN;
+        }
+        
+        if (turnId != this.gameState.getTurnId()) {
+            return DevCardUseResult.TURN_ID_MISMATCH;
+        }
+        if (turnPhase != this.gameState.getCurrentPhase()) {
+            return DevCardUseResult.PHASE_MISMATCH;
+        }
+
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return DevCardUseResult.CARD_NOT_OWNED;
+        }
+
+        int currentTurnId = this.gameState.getTurnId();
+        Optional<OwnedDevCard> ownedCard = player.getPlayableDevCard(card, currentTurnId);
+        if (ownedCard.isEmpty()) {
+            if (player.hasDevCardBoughtThisTurn(card, currentTurnId)) {
+                return DevCardUseResult.CARD_BOUGHT_THIS_TURN;
+            }
+            return DevCardUseResult.CARD_NOT_OWNED;
+        }
+
+        DevHandler handler = this.devCardOrginizer.getHandler(card);
+        if (handler == null) {
+            return DevCardUseResult.CARD_NOT_SUPPORTED;
+        }
+
+        handler.handleDev(this.getGameContext());
+        player.removeDevCard(ownedCard.get());
+        publishDevCards(player);
+        System.out.println("Dev cards: " + player.getDevCards());
+        return DevCardUseResult.OK;
+    }
+
+    public synchronized void giveDevCardToPlayer(String playerId, DevCard card) {
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return;
+        }
+        player.giveDevCard(card, 1, this.gameState.getTurnId());
+        publishDevCards(player);
+    }
+
+    public void publishPlayerDevCards(String playerId) {
+        GameCommand command = () -> publishPlayerDevCardsInternal(playerId);
+        if (!gameLoopOn() || Thread.currentThread() == gameLoopThread) {
+            executeCommand(command);
+        } else {
+            commandQueue.offer(command);
+        }
+    }
+
+    private void publishPlayerDevCardsInternal(String playerId) {
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return;
+        }
+
+        publishDevCards(player);
+    }
+
+    private void publishDevCards(Player player) {
+        this.simpMessagingTemplate.convertAndSend(
+            "/topic/player/" + player.getId() + "/devcards",
+            player.getDevCards()
+        );
+    }
 }

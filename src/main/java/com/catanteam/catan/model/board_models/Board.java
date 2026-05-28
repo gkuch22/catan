@@ -8,6 +8,7 @@ public class Board {
   private final Vertex[][] vertexMatrix;
   private final Edge[][] edgeMatrix;
   private final Hex[][] hexMatrix;
+  private final Robber robber;
 
   public Vertex getVertexAt(int row, int col) {
     return vertexMatrix[row][col];

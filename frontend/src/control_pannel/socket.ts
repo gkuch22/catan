@@ -69,6 +69,7 @@ export class GameSocket {
         })
 
         const playerId: string = localStorage.getItem('playerId') ?? ''
+
         client.publish({ destination: GameConfig.GAME_READY, body: JSON.stringify(new GameReadyRequest(playerId)) })
       },
       onDisconnect: () => {

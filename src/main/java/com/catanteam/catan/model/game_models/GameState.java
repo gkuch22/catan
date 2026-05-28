@@ -53,6 +53,15 @@ public class GameState {
     }
 
     public String getCurrentColor(){
+        if (this.playerOrder == null || this.playerOrder.isEmpty() || this.players == null) {
+            return null;
+        }
+
+        Player currentPlayer = this.players.get(getCurrentPlayerId());
+        if (currentPlayer != null && currentPlayer.getColor() != null) {
+            return currentPlayer.getColor().name();
+        }
+
         return this.Colors[this.currentPlayerIndex.get()];
     }
 

@@ -7,26 +7,24 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 
 import lombok.Data;
 
-import java.util.concurrent.BlockingQueue;
-
 @Data
 public class GameContext {
     private final GameState gameState;
     private final SimpMessagingTemplate messagingTemplate;
-    private final BlockingQueue<Long> eventCompletionQueue;
     private final BoardService boardService;
+    private final GameCommandSink commandSink;
     private TurnEvent turnEvent;
 
     public GameContext(
             GameState gameState,
             SimpMessagingTemplate messagingTemplate,
-            BlockingQueue<Long> eventCompletionQueue,
-            BoardService boardService
+            BoardService boardService,
+            GameCommandSink commandSink
         ) {
         this.gameState = gameState;
         this.messagingTemplate = messagingTemplate;
-        this.eventCompletionQueue = eventCompletionQueue;
         this.boardService = boardService;
+        this.commandSink = commandSink;
     }
 
     public GameState getGameState() {
@@ -37,7 +35,11 @@ public class GameContext {
         return messagingTemplate;
     }
 
-    public void signalEventComplete() {
-        eventCompletionQueue.offer(Long.valueOf(gameState.getTurnId()));
+    public void signalEventTimeout(int turnId, int eventIndex) {
+        commandSink.submitEventTimeout(turnId, eventIndex);
+    }
+
+    public void signalEventFinished(int turnId, int eventIndex) {
+        commandSink.submitEventFinished(turnId, eventIndex);
     }
 }

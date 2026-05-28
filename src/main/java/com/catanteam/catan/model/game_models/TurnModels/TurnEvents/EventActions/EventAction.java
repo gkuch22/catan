@@ -12,13 +12,14 @@ import lombok.Data;
 @Data
 @AllArgsConstructor
 public abstract class EventAction {
-    private TurnPhase turnPhase;
+    protected TurnPhase turnPhase;
 
     public void onStart(GameContext ctx){}
 
     public void onComplete(GameContext ctx, EventCompletionReason reason,StepMetaData metaData){}
 
     public boolean validateAction(GameContext ctx, GameStep step){
+        System.out.println("OPAAAAAAAAAAAAAAAAA" + this.turnPhase + " " + step.getTurnPhase());
         return this.turnPhase == step.getTurnPhase();
     }
 }

@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {
   colorToBigHouseImage, colorToRoadColor,
   colorToSmallHouseImage,
@@ -19,10 +19,13 @@ import {
   useViewportR
 } from "./geometry.ts";
 import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from "../hooks.ts";
+import {GAME_KNIGHT_MOVE_ROBBER, KNIGHT_MOVE_ROBBER_TOPIC_URL} from "../control_pannel/GameConfig.ts";
+import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMoveRobberRequest.ts";
 
 import houseSmallRed from "../assets/house/small/house-small-red.png";
 import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
+import type {TurnPhase} from "../GeneralTypes.ts";
 
 import bridgeImg from '../assets/port/bridge.png';
 
@@ -37,7 +40,34 @@ export default function Board({ client }: BoardProps) {
   const R = useViewportR() * 0.92;
   const [pendingVertex, setPendingVertex] = useState<{ row: number; col: number } | null>(null);
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
+  const [knightMoveRobberActive, setKnightMoveRobberActive] = useState(false);
 
+  useEffect(() => {
+    if (!client) return;
+
+    const subscription = client.subscribe(KNIGHT_MOVE_ROBBER_TOPIC_URL, (msg) => {
+      const event = JSON.parse(msg.body) as { currentPlayerId?: string; currentTurnId?: number; turnPhase?: string };
+      const playerId = localStorage.getItem("playerId") ?? "";
+
+      if (event.currentPlayerId !== playerId) {
+        return;
+      }
+
+      if (event.currentTurnId != null) {
+        localStorage.setItem("turnId", event.currentTurnId.toString());
+      }
+
+      if (event.turnPhase != null) {
+        localStorage.setItem("turnPhase", event.turnPhase);
+      }
+
+      setKnightMoveRobberActive(true);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [client]);
 
   if (!board) {
     return (
@@ -92,9 +122,27 @@ export default function Board({ client }: BoardProps) {
                   const image = resourceToImage.get(hex.resource);
                   const diceNumber = hex.diceNumber;
                   const dotCount = diceNumberToDotCount.get(diceNumber) ?? 0;
+                  const hasRobber = board.robber.row === row && board.robber.col === col;
 
                   return (
-                      <g key={`hex-${row}-${col}`}>
+                      <g
+                          key={`hex-${row}-${col}`}
+                          style={{ cursor: knightMoveRobberActive && !hasRobber ? 'pointer' : 'default' }}
+                          onClick={(e) => {
+                            if (!knightMoveRobberActive || hasRobber || !client) return;
+
+                            e.stopPropagation();
+                            const playerId = localStorage.getItem("playerId") ?? "";
+                            const turnId = Number(localStorage.getItem("turnId") ?? "0");
+                            const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+
+                            client.publish({
+                              destination: GAME_KNIGHT_MOVE_ROBBER,
+                              body: JSON.stringify(new KnightMoveRobberRequest(playerId, turnId, turnPhase, row, col)),
+                            });
+                            setKnightMoveRobberActive(false);
+                          }}
+                      >
                         <image
                             href={image}
                             x={cx - HEX_W / 2}
@@ -148,6 +196,56 @@ export default function Board({ client }: BoardProps) {
                             )
                         }
 
+                        {hasRobber && (
+                            <text
+                                x={cx}
+                                y={cy + R * 0.36}
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                fill="black"
+                                fontSize={R * 0.14}
+                                fontWeight="bold"
+                                style={{ pointerEvents: 'none', userSelect: 'none' }}
+                            >
+                              robber
+                            </text>
+                        )}
+
+                        {knightMoveRobberActive && !hasRobber && (
+                            <g style={{ pointerEvents: 'none' }}>
+                          <circle
+                                  cx={cx}
+                                  cy={cy}
+                                  r={R * 0.30}
+                                  fill="none"
+                                  opacity={0.85}
+                                  stroke="#1a3a5c"
+                                  strokeWidth={Math.max(2, R * 0.035)}
+                              >
+                                <animate
+                                    attributeName="r"
+                                    values={`${R * 0.27};${R * 0.34};${R * 0.27}`}
+                                    dur="1.1s"
+                                    repeatCount="indefinite"
+                                />
+                                <animate
+                                    attributeName="opacity"
+                                    values="0.85;0.45;0.85"
+                                    dur="1.1s"
+                                    repeatCount="indefinite"
+                                />
+                              </circle>
+                              <circle
+                                  cx={cx}
+                                  cy={cy}
+                                  r={R * 0.38}
+                                  fill="none"
+                                  stroke="#ffffff"
+                                  strokeWidth={Math.max(1, R * 0.018)}
+                                  opacity={0.7}
+                              />
+                            </g>
+                        )}
 
                       </g>
                   );

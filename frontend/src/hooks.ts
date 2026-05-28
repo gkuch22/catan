@@ -2,6 +2,8 @@ import {Client} from "@stomp/stompjs";
 import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
 import type {Board} from "./board/types.ts";
+import type {DevCard as DevCardType} from "./GeneralTypes.ts";
+import {GAME_DEV_CARDS} from "./control_pannel/GameConfig.ts";
 
 
 export function useStompClient(): Client | null {
@@ -48,6 +50,39 @@ export function useResources(client: Client | null): Resources {
   return resources;
 }
 
+type DevCards = Partial<Record<DevCardType, number>>;
+
+export function useDevCards(client: Client | null): DevCards {
+  const [devCards, setDevCards] = useState<DevCards>({});
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem('playerId');
+
+    if (!playerId) return;
+
+    const resourcesSubscription = client.subscribe(
+        `/topic/player/${playerId}/devcards`,
+        (msg) => { setDevCards(JSON.parse(msg.body) as DevCards); }
+    );
+
+    client.publish({
+      destination: GAME_DEV_CARDS,
+      body: JSON.stringify({ playerId }),
+    });
+
+    return () => {
+      resourcesSubscription.unsubscribe();
+    };
+  }, [client]);
+
+
+
+  return devCards;
+}
+
+
 export function useBoard(client: Client | null): Board | null {
   const [board, setBoard] = useState<Board | null>(null);
 
@@ -58,7 +93,13 @@ export function useBoard(client: Client | null): Board | null {
       setBoard(JSON.parse(msg.body) as Board);
     });
 
-    client.publish({ destination: '/app/init-board' });
+    client.publish({
+      destination: '/app/init-board',
+      body: JSON.stringify({
+        playerId: localStorage.getItem('playerId') ?? '',
+        ...getTurnRequestMetadata(),
+      }),
+    });
 
     return () => {
       boardSubscription.unsubscribe();
@@ -68,34 +109,56 @@ export function useBoard(client: Client | null): Board | null {
   return board;
 }
 
+function getLocalPlayerForCurrentTurn(): string | null {
+  const playerId = localStorage.getItem('playerId');
+  const currentPlayerId = localStorage.getItem('currentPlayer');
 
+  if (!playerId || playerId !== currentPlayerId) {
+    return null;
+  }
 
+  return playerId;
+}
 
-const currentPlayerId = localStorage.getItem("currentPlayer");
+function getTurnRequestMetadata() {
+  return {
+    turnId: Number(localStorage.getItem('turnId') ?? '-1'),
+    turnPhase: localStorage.getItem('turnPhase'),
+  };
+}
 
 export function requestBuildHouse(client: Client | null, row: number, col: number) {
   if (!client) return;
 
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
   client.publish({
     destination: '/app/build-house',
-    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
+    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
   });
 }
 
 export function requestUpgradeHouse(client: Client | null, row: number, col: number) {
   if (!client) return;
 
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
   client.publish({
     destination: '/app/upgrade-house',
-    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
+    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
   });
 }
 
 export function requestBuildRoad(client: Client | null, row: number, col: number) {
   if (!client) return;
 
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
   client.publish({
     destination: '/app/build-road',
-    body: JSON.stringify({ row, col, playerId: currentPlayerId }),
+    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
   });
 }
