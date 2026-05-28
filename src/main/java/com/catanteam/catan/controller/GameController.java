@@ -14,6 +14,10 @@ import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnRespo
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.MonopolyAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.YearOfPlentyAction;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.KnightMoveRobberAction;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.KnightTakeResourceAction;
+import com.catanteam.catan.model.game_models.messages.requests.KnightMoveRobberRequest;
+import com.catanteam.catan.model.game_models.messages.requests.KnightTakeResourceRequest;
 import com.catanteam.catan.model.game_models.messages.requests.MonopolyResourceRequest;
 import com.catanteam.catan.model.game_models.messages.requests.UseDevCardRequest;
 import com.catanteam.catan.model.game_models.messages.requests.YearOfPlentyResourceRequest;
@@ -102,6 +106,30 @@ public class GameController {
                 new YearOfPlentyAction.YearOfPlentyMetaData(req.getResources())
             )
             .thenAccept(result -> System.out.println("YearOfPlentyResources :" + req.toString() + " -> " + result));
+    }
+
+    @MessageMapping("/game.devcard.knight.moveRobber")
+    public synchronized void knightMoveRobber(KnightMoveRobberRequest req){
+        this.gameService
+            .submitEndCurrentEvent(
+                req.getPlayerId(),
+                req.getTurnId(),
+                req.getTurnPhase(),
+                new KnightMoveRobberAction.KnightMoveRobberMetaData(req.getRow(), req.getCol())
+            )
+            .thenAccept(result -> System.out.println("KnightMoveRobber :" + req.toString() + " -> " + result));
+    }
+
+    @MessageMapping("/game.devcard.knight.takeResource")
+    public synchronized void knightTakeResource(KnightTakeResourceRequest req){
+        this.gameService
+            .submitEndCurrentEvent(
+                req.getPlayerId(),
+                req.getTurnId(),
+                req.getTurnPhase(),
+                new KnightTakeResourceAction.KnightTakeResourceMetaData(req.getTargetPlayerId())
+            )
+            .thenAccept(result -> System.out.println("KnightTakeResource :" + req.toString() + " -> " + result));
     }
 
     @MessageMapping("/game.devcards")

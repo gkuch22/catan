@@ -46,10 +46,16 @@ export interface Player {
   color: Color;
 }
 
+export interface Robber{
+  row: number
+  col: number
+}
+
 export interface Board {
   vertexMatrix: Vertex[][];
   edgeMatrix: Edge[][];
   hexMatrix: Hex[][];
+  robber: Robber
 }
 
 export type PortConfig = {

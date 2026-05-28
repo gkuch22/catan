@@ -35,6 +35,109 @@ public class BoardService {
     messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/resources", player.getResources());
   }
 
+  public Robber getRobber() {
+    return this.board == null ? null : this.board.getRobber();
+  }
+
+  public Hex getHexAt(int row, int col) {
+    if(!hexInBounds(row, col)){
+      return null;
+    }
+    return this.board.getHexAt(row, col);
+  }
+
+  public boolean canMoveRobberTo(int row, int col) {
+    if(!hexInBounds(row, col)){
+      return false;
+    }
+
+    Robber robber = this.board.getRobber();
+    return robber == null || !robber.robberStandsHere(row, col);
+  }
+
+  public boolean moveRobber(int row, int col) {
+    if(!canMoveRobberTo(row, col)){
+      return false;
+    }
+
+    this.board = new Board(
+        this.board.getVertexMatrix(),
+        this.board.getEdgeMatrix(),
+        this.board.getHexMatrix(),
+        new Robber(row, col)
+    );
+    publishBoard();
+    return true;
+  }
+
+  public void moveRobberToDesertOrFirstAvailable() {
+    if(this.board == null){
+      return;
+    }
+
+    Hex desert = getDesertHex();
+    if(desert != null && moveRobber(desert.getRow(), desert.getCol())){
+      return;
+    }
+
+    Hex[][] hexes = this.board.getHexMatrix();
+    for(Hex[] hexRow : hexes){
+      for(Hex hex : hexRow){
+        if(moveRobber(hex.getRow(), hex.getCol())){
+          return;
+        }
+      }
+    }
+  }
+
+  public List<String> getOtherHouseOwnerIdsAroundHex(int row, int col, String currentPlayerId) {
+    Hex hex = getHexAt(row, col);
+    if(hex == null){
+      return List.of();
+    }
+
+    Set<String> ownerIds = new HashSet<>();
+    for(Vertex vertex : getHexVertices(hex)){
+      House house = vertex.getHouse();
+      if(house == null || house.getOwner() == null){
+        continue;
+      }
+
+      String ownerId = house.getOwner().getId();
+      if(ownerId != null && !ownerId.equals(currentPlayerId)){
+        ownerIds.add(ownerId);
+      }
+    }
+
+    return new ArrayList<>(ownerIds);
+  }
+
+  public void stealRandomResourceFromPlayer(String fromPlayerId, String toPlayerId) {
+    Player fromPlayer = this.gameState.getPlayers().get(fromPlayerId);
+    Player toPlayer = this.gameState.getPlayers().get(toPlayerId);
+    if(fromPlayer == null || toPlayer == null || fromPlayer.getId().equals(toPlayer.getId())){
+      return;
+    }
+
+    List<Resource> availableResources = new ArrayList<>();
+    for(Resource resource : List.of(Resource.WOOD, Resource.STONE, Resource.WHEAT, Resource.BRICK, Resource.SHEEP)){
+      int count = fromPlayer.getResources().getOrDefault(resource, 0);
+      for(int i = 0; i < count; i++){
+        availableResources.add(resource);
+      }
+    }
+
+    if(availableResources.isEmpty()){
+      return;
+    }
+
+    Resource resource = availableResources.get(new Random().nextInt(availableResources.size()));
+    fromPlayer.giveResource(resource, -1);
+    toPlayer.giveResource(resource, 1);
+    publishResources(fromPlayer);
+    publishResources(toPlayer);
+  }
+
   private Player getCurrentTurnPlayer(String playerId) {
     if(playerId == null || !gameState.getPlayers().containsKey(playerId)){
       log.error("player with id {} does not exist", playerId);
@@ -93,11 +196,13 @@ public class BoardService {
     Hex[][] hexes = this.board.getHexMatrix();
     Map<Resource, Map<String, Integer>> resourceMap = new HashMap<>();
 
+    Robber robber = this.board.getRobber();
+
     for(Hex[] hexRow : hexes){
       for(Hex hex : hexRow){
         if(Resource.DESERT == hex.getResource()) continue;
         if(diceNumber != hex.getDiceNumber()) continue;
-//        robber TODO
+        if(robber.robberStandsHere(hex.getRow(), hex.getCol())) continue;
 
         Resource resource = hex.getResource();
 
@@ -585,6 +690,46 @@ public class BoardService {
     return row >= 0 && row < vertices.length && col >= 0 && col < vertices[row].length;
   }
 
+  private boolean hexInBounds(int row, int col){
+    if(this.board == null){
+      return false;
+    }
+
+    Hex[][] hexes = this.board.getHexMatrix();
+    return row >= 0 && row < hexes.length && col >= 0 && col < hexes[row].length;
+  }
+
+  private Hex getDesertHex(){
+    if(this.board == null){
+      return null;
+    }
+
+    Hex[][] hexes = this.board.getHexMatrix();
+    for(Hex[] hexRow : hexes){
+      for(Hex hex : hexRow){
+        if(hex.getResource() == Resource.DESERT){
+          return hex;
+        }
+      }
+    }
+    return null;
+  }
+
+  private Robber getRobberWithDessertXY(Hex[][] hexes){
+    Robber robber = null;
+    for(int row = 0; row < hexes.length; row++){
+      for(int col = 0; col < hexes[row].length; col++){
+        if(hexes[row][col].getResource() == Resource.DESERT){
+          robber = new Robber(row, col);
+          break;
+        }
+      }
+      if(robber != null) break;
+    }
+    return robber;
+  }
+
+
   public void initBoard(){
     if(this.board != null){
       publishBoard();
@@ -593,7 +738,10 @@ public class BoardService {
     Vertex[][] vertices = buildVertexMatrix();
     Edge[][] edges = buildEdgeMatrix();
     Hex[][] hexes = buildHexMatrix();
-    this.board = new Board(vertices, edges, hexes);
+
+    
+    Robber robber = getRobberWithDessertXY(hexes);
+    this.board = new Board(vertices, edges, hexes,robber);
     publishBoard();
     this.resourceBank = new ResourceBank(BoardConstants.INITIAL_RESOURCE_BANK);
   }

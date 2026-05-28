@@ -6,8 +6,10 @@ import type {DevCard as DevCardType, TurnPhase} from "../GeneralTypes.ts";
 import {UseDevCardRequest} from "./messages/requests/UseDevCardRequest.ts";
 import {
   GAME_MONOPOLY_RESOURCE,
+  GAME_KNIGHT_TAKE_RESOURCE,
   GAME_USE_DEV_CARD,
   GAME_YEAR_OF_PLENTY_RESOURCES,
+  KNIGHT_TAKE_RESOURCE_TOPIC_SUFFIX,
   MONOPOLY_DEV_CARD_TOPIC_URL,
   YEAR_OF_PLENTY_DEV_CARD_TOPIC_SUFFIX,
 } from "../control_pannel/GameConfig.ts";
@@ -15,6 +17,7 @@ import type {Resource} from "../board/types.ts";
 import {resourceToResourceCardImage} from "../resource-panel/mappings.ts";
 import {MonopolyResourceRequest} from "./messages/requests/MonopolyResourceRequest.ts";
 import {YearOfPlentyResourceRequest} from "./messages/requests/YearOfPlentyResourceRequest.ts";
+import {KnightTakeResourceRequest} from "./messages/requests/KnightTakeResourceRequest.ts";
 
 const MONOPOLY_RESOURCES: Resource[] = ["WOOD", "STONE", "WHEAT", "BRICK", "SHEEP"];
 
@@ -28,6 +31,7 @@ export default function DevPanel({ client }: DevPanelProps) {
   const [monopolyPromptOpen, setMonopolyPromptOpen] = useState(false);
   const [yearOfPlentyPromptOpen, setYearOfPlentyPromptOpen] = useState(false);
   const [yearOfPlentyResources, setYearOfPlentyResources] = useState<Resource[]>([]);
+  const [knightTargetPlayerIds, setKnightTargetPlayerIds] = useState<string[]>([]);
 
   const filteredDevCards: [DevCardType, number][] = [];
 
@@ -56,6 +60,40 @@ export default function DevPanel({ client }: DevPanelProps) {
       }
 
       setMonopolyPromptOpen(true);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    if (!playerId) return;
+
+    const subscription = client.subscribe(`/topic/player/${playerId}${KNIGHT_TAKE_RESOURCE_TOPIC_SUFFIX}`, (msg) => {
+      const event = JSON.parse(msg.body) as {
+        currentPlayerId?: string;
+        currentTurnId?: number;
+        turnPhase?: TurnPhase;
+        targetPlayerIds?: string[];
+      };
+
+      if (event.currentPlayerId !== playerId) {
+        return;
+      }
+
+      if (event.currentTurnId != null) {
+        localStorage.setItem("turnId", event.currentTurnId.toString());
+      }
+
+      if (event.turnPhase != null) {
+        localStorage.setItem("turnPhase", event.turnPhase);
+      }
+
+      setKnightTargetPlayerIds(event.targetPlayerIds ?? []);
     });
 
     return () => {
@@ -168,7 +206,22 @@ export default function DevPanel({ client }: DevPanelProps) {
     setYearOfPlentyResources([]);
   };
 
-  if (filteredDevCards.length === 0 && !monopolyPromptOpen && !yearOfPlentyPromptOpen) return null;
+  const selectKnightTarget = (targetPlayerId: string) => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    const turnId = Number(localStorage.getItem("turnId") ?? "0");
+    const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+
+    client.publish({
+      destination: GAME_KNIGHT_TAKE_RESOURCE,
+      body: JSON.stringify(new KnightTakeResourceRequest(playerId, turnId, turnPhase, targetPlayerId)),
+    });
+
+    setKnightTargetPlayerIds([]);
+  };
+
+  if (filteredDevCards.length === 0 && !monopolyPromptOpen && !yearOfPlentyPromptOpen && knightTargetPlayerIds.length === 0) return null;
 
   return (
     <>
@@ -231,6 +284,24 @@ export default function DevPanel({ client }: DevPanelProps) {
             >
               Submit
             </button>
+          </div>
+        )}
+
+        {knightTargetPlayerIds.length > 0 && (
+          <div className="year-of-plenty-picker" role="dialog" aria-label="Choose Knight target">
+            <div className="year-of-plenty-resource-grid">
+              {knightTargetPlayerIds.map((targetPlayerId) => (
+                <button
+                  key={targetPlayerId}
+                  className="dev-card-slot"
+                  type="button"
+                  onClick={() => selectKnightTarget(targetPlayerId)}
+                  title={targetPlayerId}
+                >
+                  <span className="dev-card-name">{targetPlayerId}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
