@@ -122,7 +122,7 @@ export default function Board({ client }: BoardProps) {
                   const image = resourceToImage.get(hex.resource);
                   const diceNumber = hex.diceNumber;
                   const dotCount = diceNumberToDotCount.get(diceNumber) ?? 0;
-                  const hasRobber = board.robber.row === row && board.robber.col === col;
+                  const hasRobber = hex.robber != null;
 
                   return (
                       <g

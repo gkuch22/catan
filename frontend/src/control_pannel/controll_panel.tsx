@@ -63,7 +63,7 @@ export default function ControlPanel() {
     const [isTimerActive, setIsTimerActive] = useState(false)
     const [isDicePromptActive, setIsDicePromptActive] = useState(false)
     const [diceResult, setDiceResult] = useState<{ firstDie: number; secondDie: number; total: number } | null>(null)
-    const [dicePlayerColor, setDicePlayerColor] = useState<string | null>(localStorage.getItem('playerColor'))
+    const [dicePlayerColor, setDicePlayerColor] = useState<string | null>(null)
     const latestTimerStartPointRef = useRef(0)
 
     const publish = (destination: string, body: AbstractRequest) => {
@@ -101,8 +101,7 @@ export default function ControlPanel() {
                 // You can add additional logic here to update the UI or state based on the event        
                 localStorage.setItem('turnId', event.currentTurnId.toString())
                 localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
-                localStorage.setItem('playerColor', event.playerColor.toString())
-                setDicePlayerColor(event.playerColor)
+                setDicePlayerColor(event.playerColor ?? null)
                 
                 
                 if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase() || 
@@ -134,7 +133,7 @@ export default function ControlPanel() {
             },
             [EventType.DICE_ROLLED]: (rawEvent) => {
               const event = rawEvent as DiceResponse
-              setDicePlayerColor(event.playerColor)
+              setDicePlayerColor(event.playerColor ?? null)
               setIsDicePromptActive(false)
               setDiceResult({
                 firstDie: Number(event.firstDie ?? 0),
@@ -145,7 +144,7 @@ export default function ControlPanel() {
             },
             [EventType.DICE_TOBE_ROLLED]: (rawEvent) => {
               const event = rawEvent as DiceResponse
-              setDicePlayerColor(event.playerColor)
+              setDicePlayerColor(event.playerColor ?? null)
               setDiceResult(null)
               setIsDicePromptActive(isLocalPlayerTurn(event.currentPlayerId))
               console.log('Dice event received:', event)
