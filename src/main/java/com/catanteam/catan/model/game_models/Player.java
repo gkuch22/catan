@@ -21,10 +21,6 @@ public class Player {
   private final AtomicInteger points;
   private final Color color;
 
-  public Player(String name, String id){
-    this(name, id, null);
-  }
-
   public Player(String name, String id, Color color){
     this.name = name;
     this.id = id;

@@ -11,6 +11,7 @@ import com.catanteam.catan.model.game_models.messages.responses.DiceResponse;
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 
 public class DiceAction extends EventAction{
+
     public DiceAction(){
         super(TurnPhase.DICE_ACTION);
     }
@@ -47,6 +48,7 @@ public class DiceAction extends EventAction{
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
 
         int total = firstDie + secondDie;
+
         ctx.getBoardService().distributeResources(total);
     }
 }

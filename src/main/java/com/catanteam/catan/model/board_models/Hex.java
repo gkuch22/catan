@@ -9,5 +9,6 @@ public class Hex {
   private final int col;
   private final Resource resource;
   private int diceNumber;
+  private Robber robber;
 
 }

@@ -36,7 +36,18 @@ public class BoardService {
   }
 
   public Robber getRobber() {
-    return this.board == null ? null : this.board.getRobber();
+    if(this.board == null){
+      return null;
+    }
+
+    for(Hex[] hexRow : this.board.getHexMatrix()){
+      for(Hex hex : hexRow){
+        if(hex.getRobber() != null){
+          return hex.getRobber();
+        }
+      }
+    }
+    return null;
   }
 
   public Hex getHexAt(int row, int col) {
@@ -51,8 +62,7 @@ public class BoardService {
       return false;
     }
 
-    Robber robber = this.board.getRobber();
-    return robber == null || !robber.robberStandsHere(row, col);
+    return this.board.getHexAt(row, col).getRobber() == null;
   }
 
   public boolean moveRobber(int row, int col) {
@@ -60,12 +70,12 @@ public class BoardService {
       return false;
     }
 
-    this.board = new Board(
-        this.board.getVertexMatrix(),
-        this.board.getEdgeMatrix(),
-        this.board.getHexMatrix(),
-        new Robber(row, col)
-    );
+    Robber currentRobber = getRobber();
+    if(currentRobber != null && hexInBounds(currentRobber.getRow(), currentRobber.getCol())){
+      this.board.getHexAt(currentRobber.getRow(), currentRobber.getCol()).setRobber(null);
+    }
+
+    this.board.getHexAt(row, col).setRobber(new Robber(row, col));
     publishBoard();
     return true;
   }
@@ -196,13 +206,11 @@ public class BoardService {
     Hex[][] hexes = this.board.getHexMatrix();
     Map<Resource, Map<String, Integer>> resourceMap = new HashMap<>();
 
-    Robber robber = this.board.getRobber();
-
     for(Hex[] hexRow : hexes){
       for(Hex hex : hexRow){
         if(Resource.DESERT == hex.getResource()) continue;
         if(diceNumber != hex.getDiceNumber()) continue;
-        if(robber.robberStandsHere(hex.getRow(), hex.getCol())) continue;
+        if(hex.getRobber() != null) continue;
 
         Resource resource = hex.getResource();
 
@@ -715,18 +723,15 @@ public class BoardService {
     return null;
   }
 
-  private Robber getRobberWithDessertXY(Hex[][] hexes){
-    Robber robber = null;
+  private void placeRobberOnDesert(Hex[][] hexes){
     for(int row = 0; row < hexes.length; row++){
       for(int col = 0; col < hexes[row].length; col++){
         if(hexes[row][col].getResource() == Resource.DESERT){
-          robber = new Robber(row, col);
-          break;
+          hexes[row][col].setRobber(new Robber(row, col));
+          return;
         }
       }
-      if(robber != null) break;
     }
-    return robber;
   }
 
 
@@ -740,8 +745,8 @@ public class BoardService {
     Hex[][] hexes = buildHexMatrix();
 
     
-    Robber robber = getRobberWithDessertXY(hexes);
-    this.board = new Board(vertices, edges, hexes,robber);
+    placeRobberOnDesert(hexes);
+    this.board = new Board(vertices, edges, hexes);
     publishBoard();
     this.resourceBank = new ResourceBank(BoardConstants.INITIAL_RESOURCE_BANK);
   }

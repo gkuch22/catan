@@ -1,5 +1,6 @@
 package com.catanteam.catan;
 
+import com.catanteam.catan.model.board_models.Color;
 import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.devcards.DevCard;
 import com.catanteam.catan.model.game_models.devcards.OwnedDevCard;
@@ -15,7 +16,7 @@ class PlayerDevCardTest {
 
   @Test
   void initializesWithOneOfEachDevCard() {
-    Player player = new Player("Player 1", "p1");
+    Player player = new Player("Player 1", "p1", Color.RED);
 
     for (DevCard devCard : DevCard.values()) {
       assertEquals(1, player.getDevCards().get(devCard));
@@ -24,7 +25,7 @@ class PlayerDevCardTest {
 
   @Test
   void remembersTurnCardWasBoughtAndBlocksSameTurnPlay() {
-    Player player = new Player("Player 1", "p1");
+    Player player = new Player("Player 1", "p1", Color.RED);
     removeInitialCard(player, DevCard.KNIGHT);
 
     player.giveDevCard(DevCard.KNIGHT, 1, 3);
@@ -37,7 +38,7 @@ class PlayerDevCardTest {
 
   @Test
   void removesOnlyThePlayedOwnedCard() {
-    Player player = new Player("Player 1", "p1");
+    Player player = new Player("Player 1", "p1", Color.RED);
     removeInitialCard(player, DevCard.MONOPOLY);
     player.giveDevCard(DevCard.MONOPOLY, 1, 2);
     player.giveDevCard(DevCard.MONOPOLY, 1, 4);

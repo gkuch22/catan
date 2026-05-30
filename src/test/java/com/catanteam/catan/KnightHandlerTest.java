@@ -1,5 +1,6 @@
 package com.catanteam.catan;
 
+import com.catanteam.catan.model.board_models.Color;
 import com.catanteam.catan.model.board_models.Hex;
 import com.catanteam.catan.model.board_models.Resource;
 import com.catanteam.catan.model.board_models.Robber;
@@ -33,7 +34,7 @@ class KnightHandlerTest {
 
   @Test
   void insertsMoveRobberThenTakeResourceActionsIntoCurrentEvent() {
-    Player player = new Player("Player 1", "p1");
+    Player player = new Player("Player 1", "p1", Color.RED);
     GameState gameState = new GameState(Map.of("p1", player), List.of("p1"));
     gameState.setCurrentPlayerIndex(0);
 

@@ -1,5 +1,6 @@
 package com.catanteam.catan;
 
+import com.catanteam.catan.model.board_models.Color;
 import com.catanteam.catan.model.board_models.Resource;
 import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
@@ -31,7 +32,7 @@ class YearOfPlentyHandlerTest {
 
   @Test
   void insertsYearOfPlentyActionIntoCurrentEvent() {
-    Player player = new Player("Player 1", "p1");
+    Player player = new Player("Player 1", "p1", Color.RED);
     GameState gameState = new GameState(Map.of("p1", player), List.of("p1"));
     gameState.setCurrentPlayerIndex(0);
 
@@ -50,7 +51,7 @@ class YearOfPlentyHandlerTest {
 
   @Test
   void selectedResourcesAreTakenFromBankForCurrentPlayer() {
-    Player player = new Player("Player 1", "p1");
+    Player player = new Player("Player 1", "p1", Color.RED);
     GameState gameState = new GameState(Map.of("p1", player), List.of("p1"));
     gameState.setCurrentPlayerIndex(0);
 
@@ -70,7 +71,7 @@ class YearOfPlentyHandlerTest {
 
   @Test
   void naturalEndRandomlyTakesTwoResourcesFromBank() {
-    Player player = new Player("Player 1", "p1");
+    Player player = new Player("Player 1", "p1", Color.RED);
     GameState gameState = new GameState(Map.of("p1", player), List.of("p1"));
     gameState.setCurrentPlayerIndex(0);
 
