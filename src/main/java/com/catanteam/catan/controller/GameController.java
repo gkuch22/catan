@@ -89,7 +89,7 @@ public class GameController {
     @MessageMapping("/game.devcard.monopoly")
     public synchronized void monopolyResource(MonopolyResourceRequest req){
         this.gameService
-            .submitEndCurrentEvent(
+            .submitCurrentAction(
                 req.getPlayerId(),
                 req.getTurnId(),
                 req.getTurnPhase(),
@@ -101,7 +101,7 @@ public class GameController {
     @MessageMapping("/game.devcard.yearofplenty")
     public synchronized void yearOfPlentyResources(YearOfPlentyResourceRequest req){
         this.gameService
-            .submitEndCurrentEvent(
+            .submitCurrentAction(
                 req.getPlayerId(),
                 req.getTurnId(),
                 req.getTurnPhase(),
@@ -125,7 +125,7 @@ public class GameController {
     @MessageMapping("/game.devcard.knight.moveRobber")
     public synchronized void knightMoveRobber(KnightMoveRobberRequest req){
         this.gameService
-            .submitEndCurrentEvent(
+            .submitCurrentAction(
                 req.getPlayerId(),
                 req.getTurnId(),
                 req.getTurnPhase(),
@@ -137,7 +137,7 @@ public class GameController {
     @MessageMapping("/game.devcard.knight.takeResource")
     public synchronized void knightTakeResource(KnightTakeResourceRequest req){
         this.gameService
-            .submitEndCurrentEvent(
+            .submitCurrentAction(
                 req.getPlayerId(),
                 req.getTurnId(),
                 req.getTurnPhase(),

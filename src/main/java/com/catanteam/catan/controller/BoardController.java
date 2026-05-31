@@ -28,19 +28,19 @@ public class BoardController {
   @MessageMapping("/build-house")
   public void buildHouse(BuildHouseRequest request){
     log.info("build house on vertex[{}][{}] by player: {}", request.getRow(), request.getCol(), request.getPlayerId());
-    gameService.submitBuildHouse(request.getRow(), request.getCol(), request.getPlayerId());
+    gameService.submitBuildHouse(request.getRow(), request.getCol(), request.getPlayerId(), request.getTurnId(),request.getTurnPhase());
   }
 
   @MessageMapping("/upgrade-house")
   public void upgradeHouse(UpgradeHouseRequest request){
     log.info("upgrade house on vertex[{}][{}] by player: {}", request.getRow(), request.getCol(), request.getPlayerId());
-    gameService.submitUpgradeHouse(request.getRow(), request.getCol(), request.getPlayerId());
+    gameService.submitUpgradeHouse(request.getRow(), request.getCol(), request.getPlayerId(),request.getTurnId(),request.getTurnPhase());
   }
 
   @MessageMapping("/build-road")
   public void buildRoad(BuildRoadRequest request){
     log.info("build road on edge[{}][{}] by player: {}", request.getRow(), request.getCol(), request.getPlayerId());
-    gameService.submitBuildRoad(request.getRow(), request.getCol(), request.getPlayerId());
+    gameService.submitBuildRoad(request.getRow(), request.getCol(), request.getPlayerId(),request.getTurnId(),request.getTurnPhase());
   }
 
 }

@@ -514,17 +514,11 @@ public class BoardService {
       return;
     }
 
+    if(!canBuildHouse(row, col, playerId)){
+      return;
+    }
+
     Vertex vertex = this.board.getVertexAt(row, col);
-
-    if(vertex.getHouse() != null){
-      log.error("house already exists on vertex[{}][{}]", row, col);
-      return;
-    }
-    if(vertexHasHousesNear(row, col)){
-      log.error("house already exists near vertex[{}][{}]", row, col);
-      return;
-    }
-
     int cycles = this.gameState.getCycle();
 
     if(cycles<2){
@@ -540,16 +534,43 @@ public class BoardService {
       publishBoard();
       return;
     }
-    
-    if(!vertexOwnsRoadNear(row, col, playerId)){
-      log.error("does not own road around vertex[{}][{}]", row, col);
-      return;
-    }
 
     log.error("house built on vertex[{}][{}]", row, col);
     House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
     publishBoard();
+  }
+
+  public boolean canBuildHouse(int row, int col, String playerId) {
+    return canBuildHouse(row, col, playerId, true);
+  }
+
+  private boolean canBuildHouse(int row, int col, String playerId, boolean logErrors) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return false;
+    }
+    if(this.board == null || !vertexInBounds(row, col)){
+      if(logErrors) log.error("vertex[{}][{}] is out of bounds", row, col);
+      return false;
+    }
+
+    Vertex vertex = this.board.getVertexAt(row, col);
+    if(vertex.getHouse() != null){
+      if(logErrors) log.error("house already exists on vertex[{}][{}]", row, col);
+      return false;
+    }
+    if(vertexHasHousesNear(row, col)){
+      if(logErrors) log.error("house already exists near vertex[{}][{}]", row, col);
+      return false;
+    }
+
+    if(this.gameState.getCycle() >= 2 && !vertexOwnsRoadNear(row, col, playerId)){
+      if(logErrors) log.error("does not own road around vertex[{}][{}]", row, col);
+      return false;
+    }
+
+    return true;
   }
 
   public HouseAction.RandomHouseData buildHouseAtRandomLocation(String playerId) {
@@ -614,14 +635,30 @@ public class BoardService {
       return;
     }
 
-    Vertex vertex = this.board.getVertexAt(row, col);
-    if(vertex.getHouse() != null
-        && player.getId().equals(vertex.getHouse().getOwner().getId())
-        && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
-      House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
-      vertex.setHouse(newHouse);
-      publishBoard();
+    if(!canUpgradeHouse(row, col, playerId)){
+      return;
     }
+
+    Vertex vertex = this.board.getVertexAt(row, col);
+    House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
+    vertex.setHouse(newHouse);
+    publishBoard();
+  }
+
+  public boolean canUpgradeHouse(int row, int col, String playerId) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return false;
+    }
+    if(this.board == null || !vertexInBounds(row, col)){
+      log.error("vertex[{}][{}] is out of bounds", row, col);
+      return false;
+    }
+
+    Vertex vertex = this.board.getVertexAt(row, col);
+    return vertex.getHouse() != null
+        && player.getId().equals(vertex.getHouse().getOwner().getId())
+        && vertex.getHouse().getHouseType() == House.HouseType.SMALL;
   }
 
 
@@ -657,7 +694,7 @@ public class BoardService {
   }
 
   private boolean canBuildRoad(int row, int col, String playerId, boolean logErrors) {
-    if(!edgeInBounds(row, col)){
+    if(this.board == null || !edgeInBounds(row, col)){
       if(logErrors) log.error("edge[{}][{}] is out of bounds", row, col);
       return false;
     }

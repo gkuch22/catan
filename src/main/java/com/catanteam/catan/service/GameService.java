@@ -35,6 +35,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.function.Supplier;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -72,12 +73,6 @@ public class GameService {
         this.readyPlayers = new HashSet<>();
         this.gameLoopThread = null;
         this.devCardOrginizer = orginizer;
-
-        // this for testing purposes, will be removed later
-        // this.copyPlayersToGameState(new PlayerLobbyState[] {
-        //     new PlayerLobbyState("1", "Player 1"),
-        //     new PlayerLobbyState("2", "Player 2"),
-        // });
 
         // turnId is initialised to 1 in the AtomicInteger field declaration
         this.gameState.setCurrentPlayerIndex(-1);
@@ -261,6 +256,16 @@ public class GameService {
         }
     }
 
+    private <T> CompletableFuture<T> submitCommand(Supplier<T> command, T gameNotRunningResult) {
+        if (!gameLoopOn()) {
+            return CompletableFuture.completedFuture(gameNotRunningResult);
+        }
+
+        CompletableFuture<T> result = new CompletableFuture<>();
+        commandQueue.offer(() -> result.complete(command.get()));
+        return result;
+    }
+
     private boolean hasMovedPastEvent(int expectedTurnId, int expectedEventIndex) {
         if (gameState.getTurnId() != expectedTurnId) {
             return true;
@@ -268,6 +273,58 @@ public class GameService {
 
         TurnState turn = gameState.getCurrentTurn();
         return turn == null || turn.getCurrentEventIndex() != expectedEventIndex;
+    }
+
+    private boolean isCurrentEvent(int expectedTurnId, int expectedEventIndex) {
+        if (gameState.getTurnId() != expectedTurnId) {
+            return false;
+        }
+
+        TurnState turn = gameState.getCurrentTurn();
+        return turn != null && turn.getCurrentEventIndex() == expectedEventIndex;
+    }
+
+    private AdvanceTurnResponseType validateCurrentTurnAndPhase(int turnId, TurnPhase eventPhase) {
+        if (!gameLoopOn()) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        if (turnId != gameState.getTurnId()) {
+            return AdvanceTurnResponseType.TURN_ID_MISMATCH;
+        }
+
+        TurnPhase currentPhase = gameState.getCurrentPhase();
+        if (currentPhase == null || currentPhase != eventPhase) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        return AdvanceTurnResponseType.OK;
+    }
+
+    private AdvanceTurnResponseType validateCurrentPlayerTurnAndPhase(String playerId, int turnId, TurnPhase eventPhase) {
+        AdvanceTurnResponseType turnValidation = validateCurrentTurnAndPhase(turnId, eventPhase);
+        if (turnValidation != AdvanceTurnResponseType.OK) {
+            return turnValidation;
+        }
+
+        if (playerId == null || !playerId.equals(gameState.getCurrentPlayerId())) {
+            return AdvanceTurnResponseType.NOT_YOUR_TURN;
+        }
+
+        return AdvanceTurnResponseType.OK;
+    }
+
+    private boolean phaseIsOneOf(TurnPhase phase, TurnPhase... allowedPhases) {
+        if (phase == null) {
+            return false;
+        }
+
+        for (TurnPhase allowedPhase : allowedPhases) {
+            if (phase == allowedPhase) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void finishEventIfStillCurrent(int expectedTurnId, int expectedEventIndex) {
@@ -338,18 +395,52 @@ public class GameService {
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }
 
-    public CompletableFuture<AdvanceTurnResponseType> submitEndCurrentEvent(String playerId, int turnId, TurnPhase eventPhase) {
-        return submitEndCurrentEvent(playerId, turnId, eventPhase, null);
-    }
-
-    public CompletableFuture<AdvanceTurnResponseType> submitEndCurrentEvent(String playerId, int turnId, TurnPhase eventPhase, StepMetaData metaData) {
-        if (!gameLoopOn()) {
-            return CompletableFuture.completedFuture(AdvanceTurnResponseType.PHASE_MISMATCH);
+    public synchronized CompletableFuture<AdvanceTurnResponseType> submitEndCurrentEvent(String playerId, int turnId, TurnPhase eventPhase) {
+        AdvanceTurnResponseType preflight = validateCurrentPlayerTurnAndPhase(playerId, turnId, eventPhase);
+        if (preflight != AdvanceTurnResponseType.OK) {
+            return CompletableFuture.completedFuture(preflight);
+        }
+        if (!phaseIsOneOf(eventPhase, TurnPhase.DICE_ACTION, TurnPhase.PLAYER_ACTION)) {
+            return CompletableFuture.completedFuture(AdvanceTurnResponseType.OK);
         }
 
-        CompletableFuture<AdvanceTurnResponseType> result = new CompletableFuture<>();
-        commandQueue.offer(() -> result.complete(endCurrentEventInternal(playerId, turnId, eventPhase, metaData)));
-        return result;
+        return submitCommand(
+            () -> endCurrentEventIfAllowed(playerId, turnId, eventPhase),
+            AdvanceTurnResponseType.PHASE_MISMATCH
+        );
+    }
+
+    private AdvanceTurnResponseType endCurrentEventIfAllowed(String playerId, int turnId, TurnPhase eventPhase) {
+        AdvanceTurnResponseType validation = validateCurrentPlayerTurnAndPhase(playerId, turnId, eventPhase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+        if (!phaseIsOneOf(eventPhase, TurnPhase.DICE_ACTION, TurnPhase.PLAYER_ACTION)) {
+            return AdvanceTurnResponseType.OK;
+        }
+
+        return endCurrentEventInternal(playerId, turnId, eventPhase, null);
+    }
+
+    public synchronized CompletableFuture<AdvanceTurnResponseType> submitCurrentAction(String playerId, int turnId, TurnPhase eventPhase, StepMetaData metaData) {
+        AdvanceTurnResponseType preflight = validateCurrentPlayerTurnAndPhase(playerId, turnId, eventPhase);
+        if (preflight != AdvanceTurnResponseType.OK) {
+            return CompletableFuture.completedFuture(preflight);
+        }
+
+        return submitCommand(
+            () -> submitCurrentActionInternal(playerId, turnId, eventPhase, metaData),
+            AdvanceTurnResponseType.PHASE_MISMATCH
+        );
+    }
+
+    private AdvanceTurnResponseType submitCurrentActionInternal(String playerId, int turnId, TurnPhase eventPhase, StepMetaData metaData) {
+        AdvanceTurnResponseType validation = validateCurrentPlayerTurnAndPhase(playerId, turnId, eventPhase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+
+        return endCurrentEventInternal(playerId, turnId, eventPhase, metaData);
     }
 
     private AdvanceTurnResponseType endCurrentEventInternal(String playerId, int turnId,TurnPhase eventPhase, StepMetaData metaData) {
@@ -371,17 +462,28 @@ public class GameService {
         return AdvanceTurnResponseType.OK;
     }
 
-    public CompletableFuture<AdvanceTurnResponseType> submitDropCards(String playerId, int turnId, TurnPhase eventPhase, DropCardsAction.DropCardsMetaData metaData) {
-        if (!gameLoopOn()) {
-            return CompletableFuture.completedFuture(AdvanceTurnResponseType.PHASE_MISMATCH);
+    public synchronized CompletableFuture<AdvanceTurnResponseType> submitDropCards(String playerId, int turnId, TurnPhase eventPhase, DropCardsAction.DropCardsMetaData metaData) {
+        AdvanceTurnResponseType preflight = validateDropCardsRequest(playerId, turnId, eventPhase);
+        if (preflight != AdvanceTurnResponseType.OK) {
+            return CompletableFuture.completedFuture(preflight);
         }
 
-        CompletableFuture<AdvanceTurnResponseType> result = new CompletableFuture<>();
-        commandQueue.offer(() -> result.complete(dropCardsInternal(playerId, turnId, eventPhase, metaData)));
-        return result;
+        return submitCommand(
+            () -> dropCardsInternal(playerId, turnId, eventPhase, metaData),
+            AdvanceTurnResponseType.PHASE_MISMATCH
+        );
     }
 
-    private AdvanceTurnResponseType dropCardsInternal(String playerId, int turnId, TurnPhase eventPhase, DropCardsAction.DropCardsMetaData metaData) {
+    private AdvanceTurnResponseType validateDropCardsRequest(String playerId, int turnId, TurnPhase eventPhase) {
+        if (playerId == null || !gameState.getPlayers().containsKey(playerId)) {
+            return AdvanceTurnResponseType.NOT_YOUR_TURN;
+        }
+
+        AdvanceTurnResponseType validation = validateCurrentTurnAndPhase(turnId, eventPhase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+
         if (turnId != gameState.getTurnId()) {
             return AdvanceTurnResponseType.TURN_ID_MISMATCH;
         }
@@ -407,6 +509,19 @@ public class GameService {
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
+        return AdvanceTurnResponseType.OK;
+    }
+
+    private AdvanceTurnResponseType dropCardsInternal(String playerId, int turnId, TurnPhase eventPhase, DropCardsAction.DropCardsMetaData metaData) {
+        AdvanceTurnResponseType validation = validateDropCardsRequest(playerId, turnId, eventPhase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+
+        TurnState turn = gameState.getCurrentTurn();
+        if (turn == null) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
         turn.endCurrentEvent(new GameStep(TurnPhase.DROP_CARDS_ACTION, metaData));
 
         return AdvanceTurnResponseType.OK;
@@ -421,11 +536,17 @@ public class GameService {
         currentTurn.insertTurnEvent(index, turnEvent);
     }
 
-    public void submitEventTimeout(int turnId, int eventIndex) {
+    public synchronized void submitEventTimeout(int turnId, int eventIndex) {
+        if (!gameLoopOn() || !isCurrentEvent(turnId, eventIndex)) {
+            return;
+        }
         commandQueue.offer(() -> completeCurrentEventOnTimeout(turnId, eventIndex));
     }
 
-    public void submitEventFinished(int turnId, int eventIndex) {
+    public synchronized void submitEventFinished(int turnId, int eventIndex) {
+        if (!gameLoopOn() || !isCurrentEvent(turnId, eventIndex)) {
+            return;
+        }
         commandQueue.offer(() -> finishEventIfStillCurrent(turnId, eventIndex));
     }
 
@@ -447,16 +568,100 @@ public class GameService {
         events.get(eventIndex).completeOnTimeout();
     }
 
-    public void submitBuildHouse(int row, int col, String playerId) {
-        commandQueue.offer(() -> boardService.buildHouse(row, col, playerId));
+    public synchronized AdvanceTurnResponseType submitBuildHouse(int row, int col, String playerId, int turnId,TurnPhase phase) {
+        AdvanceTurnResponseType preflight = validateBuildHouseRequest(row, col, playerId, turnId, phase);
+        if (preflight != AdvanceTurnResponseType.OK) {
+            return preflight;
+        }
+        commandQueue.offer(() -> buildHouseIfValid(row, col, playerId, turnId, phase));
+        return AdvanceTurnResponseType.OK;
     }
 
-    public void submitUpgradeHouse(int row, int col, String playerId) {
-        commandQueue.offer(() -> boardService.upgradeHouse(row, col, playerId));
+    public synchronized AdvanceTurnResponseType submitUpgradeHouse(int row, int col, String playerId, int turnId,TurnPhase phase) {
+        AdvanceTurnResponseType preflight = validateUpgradeHouseRequest(row, col, playerId, turnId, phase);
+        if (preflight != AdvanceTurnResponseType.OK) {
+            return preflight;
+        }
+        commandQueue.offer(() -> upgradeHouseIfValid(row, col, playerId, turnId, phase));
+        return AdvanceTurnResponseType.OK;
     }
 
-    public void submitBuildRoad(int row, int col, String playerId) {
-        commandQueue.offer(() -> boardService.buildRoad(row, col, playerId));
+    public synchronized AdvanceTurnResponseType submitBuildRoad(int row, int col, String playerId, int turnId,TurnPhase phase) {
+        AdvanceTurnResponseType preflight = validateBuildRoadRequest(row, col, playerId, turnId, phase);
+        if (preflight != AdvanceTurnResponseType.OK) {
+            return preflight;
+        }
+        commandQueue.offer(() -> buildRoadIfValid(row, col, playerId, turnId, phase));
+        return AdvanceTurnResponseType.OK;
+    }
+
+    private AdvanceTurnResponseType validateBuildHouseRequest(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        AdvanceTurnResponseType validation = validateCurrentPlayerTurnAndPhase(playerId, turnId, phase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+        if (!phaseIsOneOf(phase, TurnPhase.HOUSE_ACTION, TurnPhase.PLAYER_ACTION)) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+        if (!boardService.canBuildHouse(row, col, playerId)) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        return AdvanceTurnResponseType.OK;
+    }
+
+    private AdvanceTurnResponseType validateUpgradeHouseRequest(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        AdvanceTurnResponseType validation = validateCurrentPlayerTurnAndPhase(playerId, turnId, phase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+        if (phase != TurnPhase.PLAYER_ACTION) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+        if (!boardService.canUpgradeHouse(row, col, playerId)) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        return AdvanceTurnResponseType.OK;
+    }
+
+    private AdvanceTurnResponseType validateBuildRoadRequest(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        AdvanceTurnResponseType validation = validateCurrentPlayerTurnAndPhase(playerId, turnId, phase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+        if (!phaseIsOneOf(phase, TurnPhase.ROAD_ACTION, TurnPhase.PLAYER_ACTION)) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+        if (!boardService.canBuildRoad(row, col, playerId)) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        return AdvanceTurnResponseType.OK;
+    }
+
+    private void buildHouseIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        if (validateBuildHouseRequest(row, col, playerId, turnId, phase) != AdvanceTurnResponseType.OK) {
+            return;
+        }
+
+        boardService.buildHouse(row, col, playerId);
+    }
+
+    private void upgradeHouseIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        if (validateUpgradeHouseRequest(row, col, playerId, turnId, phase) != AdvanceTurnResponseType.OK) {
+            return;
+        }
+
+        boardService.upgradeHouse(row, col, playerId);
+    }
+
+    private void buildRoadIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        if (validateBuildRoadRequest(row, col, playerId, turnId, phase) != AdvanceTurnResponseType.OK) {
+            return;
+        }
+
+        boardService.buildRoad(row, col, playerId);
     }
 
     public synchronized String getCurrentPlayerId() {
@@ -477,21 +682,70 @@ public class GameService {
     //     return AdvanceTurnResponseType.OK;
     // }
 
-    public CompletableFuture<DevCardUseResult> submitUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
-        if (!gameLoopOn()) {
-            return CompletableFuture.completedFuture(DevCardUseResult.PHASE_MISMATCH);
+    public synchronized CompletableFuture<DevCardUseResult> submitUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
+        DevCardUseResult preflight = validateDevCardUse(card, playerId, turnId, turnPhase);
+        if (preflight != DevCardUseResult.OK) {
+            return CompletableFuture.completedFuture(preflight);
         }
 
-        CompletableFuture<DevCardUseResult> result = new CompletableFuture<>();
-        commandQueue.offer(() -> result.complete(useDevCardInternal(card, playerId, turnId, turnPhase)));
-        return result;
+        return submitCommand(
+            () -> validateAndUseDevCard(card, playerId, turnId, turnPhase),
+            DevCardUseResult.PHASE_MISMATCH
+        );
+    }
+
+    private DevCardUseResult validateDevCardUse(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
+        AdvanceTurnResponseType validation = validateCurrentPlayerTurnAndPhase(playerId, turnId, turnPhase);
+        if (validation == AdvanceTurnResponseType.NOT_YOUR_TURN) {
+            return DevCardUseResult.NOT_YOUR_TURN;
+        }
+        if (validation == AdvanceTurnResponseType.TURN_ID_MISMATCH) {
+            return DevCardUseResult.TURN_ID_MISMATCH;
+        }
+        if (validation == AdvanceTurnResponseType.PHASE_MISMATCH) {
+            return DevCardUseResult.PHASE_MISMATCH;
+        }
+
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return DevCardUseResult.CARD_NOT_OWNED;
+        }
+
+        int currentTurnId = this.gameState.getTurnId();
+        if (player.hasUsedDevCardOnTurn(currentTurnId)) {
+            return DevCardUseResult.CARD_ALREADY_USED_THIS_TURN;
+        }
+
+        Optional<OwnedDevCard> ownedCard = player.getPlayableDevCard(card, currentTurnId);
+        if (ownedCard.isEmpty()) {
+            if (player.hasDevCardBoughtThisTurn(card, currentTurnId)) {
+                return DevCardUseResult.CARD_BOUGHT_THIS_TURN;
+            }
+            return DevCardUseResult.CARD_NOT_OWNED;
+        }
+
+        DevHandler handler = this.devCardOrginizer.getHandler(card);
+        if (handler == null) {
+            return DevCardUseResult.CARD_NOT_SUPPORTED;
+        }
+
+        return DevCardUseResult.OK;
+    }
+
+    private DevCardUseResult validateAndUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
+        DevCardUseResult validation = validateDevCardUse(card, playerId, turnId, turnPhase);
+        if (validation != DevCardUseResult.OK) {
+            return validation;
+        }
+
+        return useDevCardInternal(card, playerId, turnId, turnPhase);
     }
 
     private DevCardUseResult useDevCardInternal(DevCard card,String playerId, int turnId,TurnPhase turnPhase){
         if(!this.getCurrentPlayerId().equals(playerId)){
             return DevCardUseResult.NOT_YOUR_TURN;
         }
-        
+
         if (turnId != this.gameState.getTurnId()) {
             return DevCardUseResult.TURN_ID_MISMATCH;
         }
