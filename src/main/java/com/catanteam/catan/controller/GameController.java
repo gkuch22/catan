@@ -12,10 +12,12 @@ import com.catanteam.catan.service.GameService;
 import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.DropCardsAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.MonopolyAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.YearOfPlentyAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.KnightMoveRobberAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.KnightTakeResourceAction;
+import com.catanteam.catan.model.game_models.messages.requests.DropCardsRequest;
 import com.catanteam.catan.model.game_models.messages.requests.KnightMoveRobberRequest;
 import com.catanteam.catan.model.game_models.messages.requests.KnightTakeResourceRequest;
 import com.catanteam.catan.model.game_models.messages.requests.MonopolyResourceRequest;
@@ -106,6 +108,18 @@ public class GameController {
                 new YearOfPlentyAction.YearOfPlentyMetaData(req.getResources())
             )
             .thenAccept(result -> System.out.println("YearOfPlentyResources :" + req.toString() + " -> " + result));
+    }
+
+    @MessageMapping("/game.dropCards")
+    public synchronized void dropCards(DropCardsRequest req){
+        this.gameService
+            .submitDropCards(
+                req.getPlayerId(),
+                req.getTurnId(),
+                req.getTurnPhase(),
+                new DropCardsAction.DropCardsMetaData(req.getPlayerId(),req.getResources())
+            )
+            .thenAccept(result -> System.out.println("DropCards :" + req.toString() + " -> " + result));
     }
 
     @MessageMapping("/game.devcard.knight.moveRobber")

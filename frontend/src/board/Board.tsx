@@ -19,13 +19,19 @@ import {
   useViewportR
 } from "./geometry.ts";
 import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from "../hooks.ts";
-import {GAME_KNIGHT_MOVE_ROBBER, KNIGHT_MOVE_ROBBER_TOPIC_URL} from "../control_pannel/GameConfig.ts";
+import {
+  EVENT_TOPIC_URL,
+  GAME_KNIGHT_MOVE_ROBBER,
+  GAME_TOPIC_URL,
+  KNIGHT_MOVE_ROBBER_TOPIC_URL
+} from "../control_pannel/GameConfig.ts";
 import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMoveRobberRequest.ts";
 
 import houseSmallRed from "../assets/house/small/house-small-red.png";
 import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
 import type {TurnPhase} from "../GeneralTypes.ts";
+import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 
 import bridgeImg from '../assets/port/bridge.png';
 
@@ -66,6 +72,31 @@ export default function Board({ client }: BoardProps) {
 
     return () => {
       subscription.unsubscribe();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const handleLifecycleMessage = (msg: { body: string }) => {
+      const event = JSON.parse(msg.body) as { type?: string; turnPhase?: TurnPhase };
+
+      if (event.type === EventType.TIMER_FINISHED || event.type === EventType.TURN_ADVANCED) {
+        setKnightMoveRobberActive(false);
+        return;
+      }
+
+      if (event.type === EventType.TIMER_STARTED && event.turnPhase !== "KNIGHT_MOVE_ROBBER_ACTION") {
+        setKnightMoveRobberActive(false);
+      }
+    };
+
+    const eventSubscription = client.subscribe(EVENT_TOPIC_URL, handleLifecycleMessage);
+    const gameSubscription = client.subscribe(GAME_TOPIC_URL, handleLifecycleMessage);
+
+    return () => {
+      eventSubscription.unsubscribe();
+      gameSubscription.unsubscribe();
     };
   }, [client]);
 

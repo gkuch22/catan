@@ -52,6 +52,18 @@ class PlayerDevCardTest {
     assertFalse(player.hasPlayableDevCard(DevCard.MONOPOLY, 4));
   }
 
+  @Test
+  void remembersTurnDevCardWasUsed() {
+    Player player = new Player("Player 1", "p1", Color.RED);
+
+    assertFalse(player.hasUsedDevCardOnTurn(5));
+
+    player.markDevCardUsedOnTurn(5);
+
+    assertTrue(player.hasUsedDevCardOnTurn(5));
+    assertFalse(player.hasUsedDevCardOnTurn(6));
+  }
+
   private void removeInitialCard(Player player, DevCard devCard) {
     Optional<OwnedDevCard> initialCard = player.getPlayableDevCard(devCard, 0);
 

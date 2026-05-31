@@ -19,6 +19,13 @@ import java.util.*;
 @Slf4j
 @RequiredArgsConstructor
 public class BoardService {
+  private static final List<Resource> RESOURCE_CARDS = List.of(
+      Resource.WOOD,
+      Resource.STONE,
+      Resource.WHEAT,
+      Resource.BRICK,
+      Resource.SHEEP
+  );
 
   private final SimpMessagingTemplate messagingTemplate;
   private final GameState gameState;
@@ -146,6 +153,122 @@ public class BoardService {
     toPlayer.giveResource(resource, 1);
     publishResources(fromPlayer);
     publishResources(toPlayer);
+  }
+
+  public List<String> getPlayerIdsWithAtLeastResourceCards(int minCards) {
+    if(gameState.getPlayers() == null){
+      return List.of();
+    }
+
+    List<String> playerIds = new ArrayList<>();
+    for(Player player : gameState.getPlayers().values()){
+      if(getResourceCardCount(player) >= minCards){
+        playerIds.add(player.getId());
+      }
+    }
+    return playerIds;
+  }
+
+  public boolean canDropHalfFromPlayer(String playerId, List<Resource> resources) {
+    Player player = gameState.getPlayers().get(playerId);
+    if(player == null || resources == null){
+      return false;
+    }
+
+    int totalCards = getResourceCardCount(player);
+    if(totalCards < 8 || resources.size() != totalCards / 2){
+      return false;
+    }
+
+    Map<Resource, Integer> selectedResources = new HashMap<>();
+    for(Resource resource : resources){
+      if(resource == null || resource == Resource.DESERT){
+        return false;
+      }
+      selectedResources.put(resource, selectedResources.getOrDefault(resource, 0) + 1);
+    }
+
+    for(Map.Entry<Resource, Integer> entry : selectedResources.entrySet()){
+      if(player.getResources().getOrDefault(entry.getKey(), 0) < entry.getValue()){
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  public void dropHalfOfLargeHands(Map<String, List<Resource>> selectedResourcesByPlayer) {
+    if(gameState.getPlayers() == null){
+      return;
+    }
+
+    for(Player player : gameState.getPlayers().values()){
+      if(selectedResourcesByPlayer != null && selectedResourcesByPlayer.containsKey(player.getId())){
+        continue;
+      }
+
+      int totalCards = getResourceCardCount(player);
+      if(totalCards < 8){
+        continue;
+      }
+
+      int dropCount = totalCards / 2;
+      List<Resource> selectedResources = selectedResourcesByPlayer == null ? null : selectedResourcesByPlayer.get(player.getId());
+      if(canDropHalfFromPlayer(player.getId(), selectedResources)){
+        dropResourcesFromPlayer(player, selectedResources);
+      }else{
+        dropRandomResourcesFromPlayer(player, dropCount);
+      }
+    }
+  }
+
+  public boolean dropSelectedResourcesFromPlayer(String playerId, List<Resource> resources) {
+    if(!canDropHalfFromPlayer(playerId, resources)){
+      return false;
+    }
+
+    Player player = gameState.getPlayers().get(playerId);
+    dropResourcesFromPlayer(player, resources);
+    return true;
+  }
+
+  private int getResourceCardCount(Player player) {
+    if(player == null || player.getResources() == null){
+      return 0;
+    }
+
+    int total = 0;
+    for(Resource resource : RESOURCE_CARDS){
+      total += player.getResources().getOrDefault(resource, 0);
+    }
+    return total;
+  }
+
+  private void dropRandomResourcesFromPlayer(Player player, int count) {
+    List<Resource> availableResources = new ArrayList<>();
+    for(Resource resource : RESOURCE_CARDS){
+      int resourceCount = player.getResources().getOrDefault(resource, 0);
+      for(int i = 0; i < resourceCount; i++){
+        availableResources.add(resource);
+      }
+    }
+
+    Collections.shuffle(availableResources);
+    dropResourcesFromPlayer(player, availableResources.subList(0, Math.min(count, availableResources.size())));
+  }
+
+  private void dropResourcesFromPlayer(Player player, List<Resource> resources) {
+    if(player == null || resources == null || resources.isEmpty()){
+      return;
+    }
+
+    for(Resource resource : resources){
+      player.giveResource(resource, -1);
+      if(resourceBank != null){
+        resourceBank.giveResource(resource, 1);
+      }
+    }
+    publishResources(player);
   }
 
   private Player getCurrentTurnPlayer(String playerId) {

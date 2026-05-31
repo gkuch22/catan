@@ -20,6 +20,7 @@ public class Player {
   private final String id;
   private final AtomicInteger points;
   private final Color color;
+  private int lastDevCardUseTurnId = -1;
 
   public Player(String name, String id, Color color){
     this.name = name;
@@ -85,6 +86,14 @@ public class Player {
 
   public boolean removeDevCard(OwnedDevCard devCard) {
     return this.devCardInventory.get(devCard.getType()).remove(devCard);
+  }
+
+  public boolean hasUsedDevCardOnTurn(int turnId) {
+    return this.lastDevCardUseTurnId == turnId;
+  }
+
+  public void markDevCardUsedOnTurn(int turnId) {
+    this.lastDevCardUseTurnId = turnId;
   }
 
   private Map<DevCard, Integer> emptyDevCardCounts() {

@@ -10,6 +10,7 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.DiceAction;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.DropCardsAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
@@ -370,6 +371,47 @@ public class GameService {
         return AdvanceTurnResponseType.OK;
     }
 
+    public CompletableFuture<AdvanceTurnResponseType> submitDropCards(String playerId, int turnId, TurnPhase eventPhase, DropCardsAction.DropCardsMetaData metaData) {
+        if (!gameLoopOn()) {
+            return CompletableFuture.completedFuture(AdvanceTurnResponseType.PHASE_MISMATCH);
+        }
+
+        CompletableFuture<AdvanceTurnResponseType> result = new CompletableFuture<>();
+        commandQueue.offer(() -> result.complete(dropCardsInternal(playerId, turnId, eventPhase, metaData)));
+        return result;
+    }
+
+    private AdvanceTurnResponseType dropCardsInternal(String playerId, int turnId, TurnPhase eventPhase, DropCardsAction.DropCardsMetaData metaData) {
+        if (turnId != gameState.getTurnId()) {
+            return AdvanceTurnResponseType.TURN_ID_MISMATCH;
+        }
+
+        if (eventPhase != TurnPhase.DROP_CARDS_ACTION) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        TurnPhase currentPhase = gameState.getCurrentPhase();
+        TurnState turn = gameState.getCurrentTurn();
+        if (currentPhase == null || currentPhase != TurnPhase.DROP_CARDS_ACTION) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        List<TurnEvent> events = turn.getTurnEvents();
+        int currentEventIndex = turn.getCurrentEventIndex();
+        if (events == null || currentEventIndex < 0 || currentEventIndex >= events.size()) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        EventAction currentAction = events.get(currentEventIndex).getCurrAction();
+        if (!(currentAction instanceof DropCardsAction)) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
+        turn.endCurrentEvent(new GameStep(TurnPhase.DROP_CARDS_ACTION, metaData));
+
+        return AdvanceTurnResponseType.OK;
+    }
+
     public synchronized void insertTurnEvent(int index, TurnEvent turnEvent) {
         TurnState currentTurn = gameState.getCurrentTurn();
         if (currentTurn == null || turnEvent == null) {
@@ -463,6 +505,10 @@ public class GameService {
         }
 
         int currentTurnId = this.gameState.getTurnId();
+        if (player.hasUsedDevCardOnTurn(currentTurnId)) {
+            return DevCardUseResult.CARD_ALREADY_USED_THIS_TURN;
+        }
+
         Optional<OwnedDevCard> ownedCard = player.getPlayableDevCard(card, currentTurnId);
         if (ownedCard.isEmpty()) {
             if (player.hasDevCardBoughtThisTurn(card, currentTurnId)) {
@@ -478,6 +524,7 @@ public class GameService {
 
         handler.handleDev(this.getGameContext());
         player.removeDevCard(ownedCard.get());
+        player.markDevCardUsedOnTurn(currentTurnId);
         publishDevCards(player);
         System.out.println("Dev cards: " + player.getDevCards());
         return DevCardUseResult.OK;

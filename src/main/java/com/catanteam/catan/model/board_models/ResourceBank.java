@@ -31,6 +31,10 @@ public class ResourceBank {
     resources.put(resource, resources.get(resource) - count);
   }
 
+  public void giveResource(Resource resource, int count){
+    resources.put(resource, resources.getOrDefault(resource, 0) + count);
+  }
+
   @Override
   public String toString() {
     return resources.toString();
