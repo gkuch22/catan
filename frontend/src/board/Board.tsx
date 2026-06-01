@@ -32,6 +32,7 @@ import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
 import type {TurnPhase} from "../GeneralTypes.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
+import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
 
 import bridgeImg from '../assets/port/bridge.png';
 
@@ -59,13 +60,7 @@ export default function Board({ client }: BoardProps) {
         return;
       }
 
-      if (event.currentTurnId != null) {
-        localStorage.setItem("turnId", event.currentTurnId.toString());
-      }
-
-      if (event.turnPhase != null) {
-        localStorage.setItem("turnPhase", event.turnPhase);
-      }
+      applyTurnSnapshot(event);
 
       setKnightMoveRobberActive(true);
     });
@@ -164,12 +159,12 @@ export default function Board({ client }: BoardProps) {
 
                             e.stopPropagation();
                             const playerId = localStorage.getItem("playerId") ?? "";
-                            const turnId = Number(localStorage.getItem("turnId") ?? "0");
-                            const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+                            const { turnId, turnPhase } = getTurnRequestMetadata();
+                            if (!turnPhase) return;
 
                             client.publish({
                               destination: GAME_KNIGHT_MOVE_ROBBER,
-                              body: JSON.stringify(new KnightMoveRobberRequest(playerId, turnId, turnPhase, row, col)),
+                              body: JSON.stringify(new KnightMoveRobberRequest(playerId, turnId, turnPhase as TurnPhase, row, col)),
                             });
                             setKnightMoveRobberActive(false);
                           }}

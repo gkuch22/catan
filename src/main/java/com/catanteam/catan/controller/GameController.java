@@ -12,6 +12,7 @@ import com.catanteam.catan.service.GameService;
 import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
+import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.DropCardsAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.MonopolyAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.YearOfPlentyAction;
@@ -43,6 +44,38 @@ public class GameController {
         this.simpMessagingTemplate.convertAndSendToUser(sessionId, "/queue/game", payload, sendHa.getMessageHeaders());
     }
 
+    private AdvanceTurnResponse currentTurnResponse(String status) {
+        return new AdvanceTurnResponse(
+            status,
+            this.gameService.getCurrentPlayerId(),
+            this.gameService.getTurnId(),
+            this.gameService.getCurrentColor(),
+            this.gameService.getCurrentPhase()
+        );
+    }
+
+    private boolean isTurnDelay(AdvanceTurnResponseType result) {
+        return result == AdvanceTurnResponseType.TURN_ID_MISMATCH
+            || result == AdvanceTurnResponseType.PHASE_MISMATCH;
+    }
+
+    private boolean isTurnDelay(DevCardUseResult result) {
+        return result == DevCardUseResult.TURN_ID_MISMATCH
+            || result == DevCardUseResult.PHASE_MISMATCH;
+    }
+
+    private void sendTurnDelayIfNeeded(String sessionId, AdvanceTurnResponseType result) {
+        if (isTurnDelay(result)) {
+            this.sendPrivateMessage(sessionId, currentTurnResponse(result.getValue()));
+        }
+    }
+
+    private void sendTurnDelayIfNeeded(String sessionId, DevCardUseResult result) {
+        if (isTurnDelay(result)) {
+            this.sendPrivateMessage(sessionId, currentTurnResponse(result.name()));
+        }
+    }
+
     @MessageMapping("/game.nextEvent")
     public synchronized void nextEvent(NextEventRequest request, SimpMessageHeaderAccessor headerAccessor) {
         
@@ -53,16 +86,7 @@ public class GameController {
         this.gameService
             .submitEndCurrentEvent(request.getPlayerId(), request.getTurnId(),request.getTurnPhase())
             .thenAccept(res -> {
-                if(res != AdvanceTurnResponseType.OK) {
-                    AdvanceTurnResponse response = new AdvanceTurnResponse(
-                        res.getValue(),
-                        this.gameService.getCurrentPlayerId(),
-                        this.gameService.getTurnId(),
-                        this.gameService.getCurrentColor(),
-                        null
-                    );
-                    this.sendPrivateMessage(user, response);
-                }
+                sendTurnDelayIfNeeded(user, res);
             });
     }
 
@@ -80,14 +104,19 @@ public class GameController {
     }
 
     @MessageMapping("/game.useDevCard")
-    public synchronized void useDevCard(UseDevCardRequest req){
+    public synchronized void useDevCard(UseDevCardRequest req, SimpMessageHeaderAccessor headerAccessor){
+        String user = headerAccessor.getSessionId();
         this.gameService
             .submitUseDevCard(req.getDevCard(), req.getPlayerId(), req.getTurnId(), req.getTurnPhase())
-            .thenAccept(result -> System.out.println("UseDevCard :" + req.toString() + " -> " + result));
+            .thenAccept(result -> {
+                System.out.println("UseDevCard :" + req.toString() + " -> " + result);
+                sendTurnDelayIfNeeded(user, result);
+            });
     }
 
     @MessageMapping("/game.devcard.monopoly")
-    public synchronized void monopolyResource(MonopolyResourceRequest req){
+    public synchronized void monopolyResource(MonopolyResourceRequest req, SimpMessageHeaderAccessor headerAccessor){
+        String user = headerAccessor.getSessionId();
         this.gameService
             .submitCurrentAction(
                 req.getPlayerId(),
@@ -95,11 +124,15 @@ public class GameController {
                 req.getTurnPhase(),
                 new MonopolyAction.MonopolyMetaData(req.getResource())
             )
-            .thenAccept(result -> System.out.println("MonopolyResource :" + req.toString() + " -> " + result));
+            .thenAccept(result -> {
+                System.out.println("MonopolyResource :" + req.toString() + " -> " + result);
+                sendTurnDelayIfNeeded(user, result);
+            });
     }
 
     @MessageMapping("/game.devcard.yearofplenty")
-    public synchronized void yearOfPlentyResources(YearOfPlentyResourceRequest req){
+    public synchronized void yearOfPlentyResources(YearOfPlentyResourceRequest req, SimpMessageHeaderAccessor headerAccessor){
+        String user = headerAccessor.getSessionId();
         this.gameService
             .submitCurrentAction(
                 req.getPlayerId(),
@@ -107,11 +140,15 @@ public class GameController {
                 req.getTurnPhase(),
                 new YearOfPlentyAction.YearOfPlentyMetaData(req.getResources())
             )
-            .thenAccept(result -> System.out.println("YearOfPlentyResources :" + req.toString() + " -> " + result));
+            .thenAccept(result -> {
+                System.out.println("YearOfPlentyResources :" + req.toString() + " -> " + result);
+                sendTurnDelayIfNeeded(user, result);
+            });
     }
 
     @MessageMapping("/game.dropCards")
-    public synchronized void dropCards(DropCardsRequest req){
+    public synchronized void dropCards(DropCardsRequest req, SimpMessageHeaderAccessor headerAccessor){
+        String user = headerAccessor.getSessionId();
         this.gameService
             .submitDropCards(
                 req.getPlayerId(),
@@ -119,11 +156,15 @@ public class GameController {
                 req.getTurnPhase(),
                 new DropCardsAction.DropCardsMetaData(req.getPlayerId(),req.getResources())
             )
-            .thenAccept(result -> System.out.println("DropCards :" + req.toString() + " -> " + result));
+            .thenAccept(result -> {
+                System.out.println("DropCards :" + req.toString() + " -> " + result);
+                sendTurnDelayIfNeeded(user, result);
+            });
     }
 
     @MessageMapping("/game.devcard.knight.moveRobber")
-    public synchronized void knightMoveRobber(KnightMoveRobberRequest req){
+    public synchronized void knightMoveRobber(KnightMoveRobberRequest req, SimpMessageHeaderAccessor headerAccessor){
+        String user = headerAccessor.getSessionId();
         this.gameService
             .submitCurrentAction(
                 req.getPlayerId(),
@@ -131,11 +172,15 @@ public class GameController {
                 req.getTurnPhase(),
                 new KnightMoveRobberAction.KnightMoveRobberMetaData(req.getRow(), req.getCol())
             )
-            .thenAccept(result -> System.out.println("KnightMoveRobber :" + req.toString() + " -> " + result));
+            .thenAccept(result -> {
+                System.out.println("KnightMoveRobber :" + req.toString() + " -> " + result);
+                sendTurnDelayIfNeeded(user, result);
+            });
     }
 
     @MessageMapping("/game.devcard.knight.takeResource")
-    public synchronized void knightTakeResource(KnightTakeResourceRequest req){
+    public synchronized void knightTakeResource(KnightTakeResourceRequest req, SimpMessageHeaderAccessor headerAccessor){
+        String user = headerAccessor.getSessionId();
         this.gameService
             .submitCurrentAction(
                 req.getPlayerId(),
@@ -143,7 +188,10 @@ public class GameController {
                 req.getTurnPhase(),
                 new KnightTakeResourceAction.KnightTakeResourceMetaData(req.getTargetPlayerId())
             )
-            .thenAccept(result -> System.out.println("KnightTakeResource :" + req.toString() + " -> " + result));
+            .thenAccept(result -> {
+                System.out.println("KnightTakeResource :" + req.toString() + " -> " + result);
+                sendTurnDelayIfNeeded(user, result);
+            });
     }
 
     @MessageMapping("/game.devcards")

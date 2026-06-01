@@ -24,6 +24,7 @@ import {YearOfPlentyResourceRequest} from "./messages/requests/YearOfPlentyResou
 import {KnightTakeResourceRequest} from "./messages/requests/KnightTakeResourceRequest.ts";
 import {DropCardsRequest} from "./messages/requests/DropCardsRequest.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
+import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
 
 const MONOPOLY_RESOURCES: Resource[] = ["WOOD", "STONE", "WHEAT", "BRICK", "SHEEP"];
 const ACTION_PHASES = new Set<TurnPhase>([
@@ -110,13 +111,7 @@ export default function DevPanel({ client }: DevPanelProps) {
 
       closePromptsExcept("MONOPOLY_ACTION");
 
-      if (event.currentTurnId != null) {
-        localStorage.setItem("turnId", event.currentTurnId.toString());
-      }
-
-      if (event.turnPhase != null) {
-        localStorage.setItem("turnPhase", event.turnPhase);
-      }
+      applyTurnSnapshot(event);
 
       setMonopolyPromptOpen(true);
     });
@@ -178,13 +173,7 @@ export default function DevPanel({ client }: DevPanelProps) {
 
       closePromptsExcept("DROP_CARDS_ACTION");
 
-      if (event.currentTurnId != null) {
-        localStorage.setItem("turnId", event.currentTurnId.toString());
-      }
-
-      if (event.turnPhase != null) {
-        localStorage.setItem("turnPhase", event.turnPhase);
-      }
+      applyTurnSnapshot(event);
 
       setDropCardsResources([]);
       setDropCardsPromptOpen(true);
@@ -215,13 +204,7 @@ export default function DevPanel({ client }: DevPanelProps) {
 
       closePromptsExcept("KNIGHT_TAKE_RESOURCE_ACTION");
 
-      if (event.currentTurnId != null) {
-        localStorage.setItem("turnId", event.currentTurnId.toString());
-      }
-
-      if (event.turnPhase != null) {
-        localStorage.setItem("turnPhase", event.turnPhase);
-      }
+      applyTurnSnapshot(event);
 
       setKnightTargetPlayerIds(event.targetPlayerIds ?? []);
     });
@@ -246,13 +229,7 @@ export default function DevPanel({ client }: DevPanelProps) {
 
       closePromptsExcept("YEAR_OF_PLENTY_ACTION");
 
-      if (event.currentTurnId != null) {
-        localStorage.setItem("turnId", event.currentTurnId.toString());
-      }
-
-      if (event.turnPhase != null) {
-        localStorage.setItem("turnPhase", event.turnPhase);
-      }
+      applyTurnSnapshot(event);
 
       setYearOfPlentyResources([]);
       setYearOfPlentyPromptOpen(true);
@@ -271,12 +248,12 @@ export default function DevPanel({ client }: DevPanelProps) {
     if (!client || !selectedDevCard) return;
 
     const playerId = localStorage.getItem("playerId") ?? "";
-    const turnId = Number(localStorage.getItem("turnId") ?? "0");
-    const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+    const { turnId, turnPhase } = getTurnRequestMetadata();
+    if (!turnPhase) return;
 
     client.publish({
       destination: GAME_USE_DEV_CARD,
-      body: JSON.stringify(new UseDevCardRequest(playerId, turnId, turnPhase, selectedDevCard)),
+      body: JSON.stringify(new UseDevCardRequest(playerId, turnId, turnPhase as TurnPhase, selectedDevCard)),
     });
 
     setSelectedDevCard(null);
@@ -286,12 +263,12 @@ export default function DevPanel({ client }: DevPanelProps) {
     if (!client) return;
 
     const playerId = localStorage.getItem("playerId") ?? "";
-    const turnId = Number(localStorage.getItem("turnId") ?? "0");
-    const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+    const { turnId, turnPhase } = getTurnRequestMetadata();
+    if (!turnPhase) return;
 
     client.publish({
       destination: GAME_MONOPOLY_RESOURCE,
-      body: JSON.stringify(new MonopolyResourceRequest(playerId, turnId, turnPhase, resource)),
+      body: JSON.stringify(new MonopolyResourceRequest(playerId, turnId, turnPhase as TurnPhase, resource)),
     });
 
     setMonopolyPromptOpen(false);
@@ -318,12 +295,12 @@ export default function DevPanel({ client }: DevPanelProps) {
     if (!client || yearOfPlentyResources.length !== 2) return;
 
     const playerId = localStorage.getItem("playerId") ?? "";
-    const turnId = Number(localStorage.getItem("turnId") ?? "0");
-    const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+    const { turnId, turnPhase } = getTurnRequestMetadata();
+    if (!turnPhase) return;
 
     client.publish({
       destination: GAME_YEAR_OF_PLENTY_RESOURCES,
-      body: JSON.stringify(new YearOfPlentyResourceRequest(playerId, turnId, turnPhase, yearOfPlentyResources)),
+      body: JSON.stringify(new YearOfPlentyResourceRequest(playerId, turnId, turnPhase as TurnPhase, yearOfPlentyResources)),
     });
 
     setYearOfPlentyPromptOpen(false);
@@ -355,12 +332,12 @@ export default function DevPanel({ client }: DevPanelProps) {
     if (!client || dropCardsResources.length !== dropCardsTargetCount || totalResourceCards < 8) return;
 
     const playerId = localStorage.getItem("playerId") ?? "";
-    const turnId = Number(localStorage.getItem("turnId") ?? "0");
-    const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+    const { turnId, turnPhase } = getTurnRequestMetadata();
+    if (!turnPhase) return;
 
     client.publish({
       destination: GAME_DROP_CARDS,
-      body: JSON.stringify(new DropCardsRequest(playerId, turnId, turnPhase, dropCardsResources)),
+      body: JSON.stringify(new DropCardsRequest(playerId, turnId, turnPhase as TurnPhase, dropCardsResources)),
     });
 
     setDropCardsPromptOpen(false);
@@ -371,12 +348,12 @@ export default function DevPanel({ client }: DevPanelProps) {
     if (!client) return;
 
     const playerId = localStorage.getItem("playerId") ?? "";
-    const turnId = Number(localStorage.getItem("turnId") ?? "0");
-    const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+    const { turnId, turnPhase } = getTurnRequestMetadata();
+    if (!turnPhase) return;
 
     client.publish({
       destination: GAME_KNIGHT_TAKE_RESOURCE,
-      body: JSON.stringify(new KnightTakeResourceRequest(playerId, turnId, turnPhase, targetPlayerId)),
+      body: JSON.stringify(new KnightTakeResourceRequest(playerId, turnId, turnPhase as TurnPhase, targetPlayerId)),
     });
 
     setKnightTargetPlayerIds([]);

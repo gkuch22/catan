@@ -10,6 +10,7 @@ import type { PageOpenResponse } from './LobbyMessages/Responses/PageOpenRespons
 import type { LeaveResponse } from './LobbyMessages/Responses/LeaveResponse.ts'
 import type { ReadyResponse } from './LobbyMessages/Responses/ReadyResponse.ts'
 import type { GameStartedResponse } from './LobbyMessages/Responses/GameStarteResponse.ts'
+import { applyTurnSnapshot } from '../turnSnapshot.ts'
 
 
 function Lobby() {
@@ -112,8 +113,7 @@ function Lobby() {
         if (event.status === 'ok' && event.playerIds.includes(currentPlayerIdRef.current ?? '')) {
           localStorage.clear()
           localStorage.setItem('playerId', currentPlayerIdRef.current ?? '')
-          localStorage.setItem('turnId', event.turnId.toString())
-          localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
+          applyTurnSnapshot(event)
           window.location.href = '/game'
         } else if (event.status === 'error') {
           setStatusMessage('Only the player can start a game')

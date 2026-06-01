@@ -390,7 +390,7 @@ public class GameService {
             this.getCurrentPlayerId(),
             this.getTurnId(),
             this.gameState.getCurrentColor(),
-            null
+            this.getCurrentPhase()
         );
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }

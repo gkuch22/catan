@@ -10,6 +10,7 @@ import { StartTimerResponse } from './messages/responses/StartTimerResponse.ts';
 import { EventType } from './messages/responses/EventType.ts';
 import type { DiceResponse } from './messages/responses/DiceResponse.ts';
 import { AbstractRequest } from './messages/requests/AbstractRequests.ts';
+import { applyTurnSnapshot, getTurnRequestMetadata } from '../turnSnapshot.ts';
 
 // create enum based on this java code
 export const FinishTurnResponseType = {
@@ -99,22 +100,21 @@ export default function ControlPanel() {
                 setIsDicePromptActive(false)
                 setDiceResult(null)
                 // You can add additional logic here to update the UI or state based on the event        
-                localStorage.setItem('turnId', event.currentTurnId.toString())
-                localStorage.setItem('currentPlayer', event.currentPlayerId.toString())
-                setDicePlayerColor(event.playerColor ?? null)
-                
-                
                 if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase() || 
                   event.status.toLocaleLowerCase() === FinishTurnResponseType.PHASE_MISMATCH.toLocaleLowerCase()
                 ) {
                   // reload a page to get the latest game state from the server
                   console.log('Version mismatch, reloading page to get latest game state')
                   window.location.reload()
+                  return
                 }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.NOT_YOUR_TURN.toLocaleLowerCase()) {
                 
                 }else if (event.status.toLocaleLowerCase() === FinishTurnResponseType.OK.toLocaleLowerCase()) {
                   console.log('Turn finished successfully, updated version and current player')
                 }
+
+                applyTurnSnapshot(event)
+                setDicePlayerColor(event.playerColor ?? null)
             },
             [EventType.TIMER_STARTED]: (rawEvent:StartTimerResponse) => {
               const event = rawEvent as StartTimerResponse
@@ -207,8 +207,11 @@ export default function ControlPanel() {
           return
         }
 
-        const turnId = Number(localStorage.getItem('turnId') ?? '0');
-        publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, localStorage.getItem('turnPhase') as TurnPhase));
+        const { turnId, turnPhase } = getTurnRequestMetadata()
+        if (!turnPhase) {
+          return
+        }
+        publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, turnPhase as TurnPhase));
     }
 
     const handleNextMove = () => {
@@ -217,9 +220,12 @@ export default function ControlPanel() {
           return
         }
 
-        const turnId = Number(localStorage.getItem('turnId') ?? '0');
+        const { turnId, turnPhase } = getTurnRequestMetadata()
+        if (!turnPhase) {
+          return
+        }
         console.log('Finish turn clicked, playerId:', playerId, 'turnId:', turnId);
-        publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, localStorage.getItem('turnPhase') as TurnPhase));
+        publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, turnPhase as TurnPhase));
     }
 
     const renderDie = (value: number | null, animated: boolean, label: string) => {
