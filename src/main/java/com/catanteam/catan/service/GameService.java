@@ -425,6 +425,13 @@ public class GameService {
       commandQueue.offer(() -> boardService.exchangeBank(offering, requesting, playerId));
     }
 
+    public void submitExchangePort(
+            Map<Resource, Integer> offering,
+            Map<Resource, Integer> requesting,
+            String playerId) {
+      commandQueue.offer(() -> boardService.exchangePort(offering, requesting, playerId));
+    }
+
     public synchronized String getCurrentPlayerId() {
         return gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
     }

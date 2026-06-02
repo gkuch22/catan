@@ -178,3 +178,19 @@ export function requestExchangeBank(
   });
 }
 
+
+export function requestExchangePort(
+    client: Client | null,
+    offering: Record<string, number>,
+    requesting: Record<string, number>) {
+  if (!client) return;
+
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
+  client.publish({
+    destination: '/app/exchange-port',
+    body: JSON.stringify({ offering, requesting, playerId, ...getTurnRequestMetadata() }),
+  });
+}
+

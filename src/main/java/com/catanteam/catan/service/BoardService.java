@@ -440,6 +440,128 @@ public class BoardService {
     publishResources(player);
   }
 
+  public void exchangePort(Map<Resource, Integer> offering, Map<Resource, Integer> requesting, String playerId){
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return;
+    }
+
+    Set<Port.PortType> playerPortTypes = getPlayerPortTypes(player);
+    if(playerPortTypes.isEmpty()){
+      log.error("player does not have any port");
+      return;
+    }
+
+    Resource offeringResource = null;
+    int offeringCount = 0;
+    for(Map.Entry<Resource, Integer> entry : offering.entrySet()){
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if(count > 0){
+        if(offeringResource != null){
+          log.error("port exchange only allow offering only one kind of resource");
+          return;
+        }
+        offeringResource = resource;
+        offeringCount = count;
+      }
+    }
+
+    if(offeringResource == null){
+      log.error("player did not offer anything to port exchange");
+      return;
+    }
+
+    int ratio = getPortRationForResource(offeringResource, playerPortTypes);
+    if(ratio == -1){
+      log.error("player does not have special port for resource: {}", offeringResource);
+      return;
+    }
+    if(offeringCount % ratio != 0){
+      log.error("player did not offer correct amount for port ratio");
+      return;
+    }
+    if(!player.hasEnough(offeringResource, offeringCount)){
+      log.error("player does not have enough resource {} - {} count", offeringResource, offeringCount);
+      return;
+    }
+
+    int totalRequested = 0;
+    for (Map.Entry<Resource, Integer> entry : requesting.entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if (!resourceBank.hasEnough(resource, count)) {
+        log.error("bank does not have enough resource {} - {} count", resource,  count);
+        return;
+      }
+      totalRequested += count;
+    }
+
+    if(totalRequested == 0){
+      log.error("player did not request for any resource");
+      return;
+    }
+
+    if(offeringCount / ratio != totalRequested){
+      log.error("player did not offer correct amount of port ratio: offered {} / {} ratio != {} requested", offeringCount, ratio, totalRequested);
+      return;
+    }
+
+    if(requesting.get(offeringResource) > 0){
+      log.error("offering and requesting same resource: {} not allowed", offeringResource);
+      return;
+    }
+
+    log.info("exchanging player resources with port");
+    player.takeResource(offeringResource, offeringCount);
+    resourceBank.addResource(offeringResource, offeringCount);
+
+    for (Map.Entry<Resource, Integer> entry : requesting.entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      resourceBank.takeResource(resource, count);
+      player.giveResource(resource, count);
+    }
+
+    publishResources(player);
+  }
+
+  private int getPortRationForResource(Resource resource, Set<Port.PortType> playerPortTypes){
+    Port.PortType portForResource = resourceToPortType(resource);
+    if(portForResource != null && playerPortTypes.contains(portForResource)){
+      return 2;
+    }
+    if(playerPortTypes.contains(Port.PortType.THREE)){
+      return 3;
+    }
+    return -1;
+  }
+
+  private Port.PortType resourceToPortType(Resource resource){
+    return switch (resource){
+      case WOOD -> Port.PortType.WOOD;
+      case STONE -> Port.PortType.STONE;
+      case BRICK -> Port.PortType.BRICK;
+      case SHEEP -> Port.PortType.SHEEP;
+      case WHEAT -> Port.PortType.WHEAT;
+      default -> null;
+    };
+  }
+
+  private Set<Port.PortType> getPlayerPortTypes(Player player) {
+    Set<Port.PortType> result = new HashSet<>();
+    Vertex[][] vertices = this.board.getVertexMatrix();
+    for(Vertex[] vertexRow: vertices){
+      for(Vertex vertex: vertexRow){
+        if(vertex.getPort() == null) continue;
+        if(vertex.getHouse() == null) continue;
+        if(!player.getId().equals(vertex.getHouse().getOwner().getId())) continue;
+        result.add(vertex.getPort().getPortType());
+      }
+    }
+    return result;
+  }
+
   public void buildHouse(int row, int col, String playerId) {
     Player player = getCurrentTurnPlayer(playerId);
     if(player == null){

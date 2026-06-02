@@ -5,7 +5,7 @@ import buttonExchange from '../assets/exchange/button-exchange.png';
 import portExchange from '../assets/exchange/port-exchange.png';
 import bankExchange from '../assets/exchange/bank-exchange.png';
 import playerExchange from '../assets/exchange/player-exchange.png';
-import { requestExchangeBank, useResources } from "../hooks.ts";
+import {requestExchangeBank, requestExchangePort, useResources} from "../hooks.ts";
 import type { Resource } from "../board/types.ts";
 import './ExchangePanel.css';
 
@@ -131,7 +131,7 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
                 <div className="exchange-actions">
                   {[
                     { img: bankExchange, label: 'Bank', fn: () => { requestExchangeBank(client, offering, requesting); handleClose(); } },
-                    { img: portExchange, label: 'Port', fn: () => console.log('port') },
+                    { img: portExchange, label: 'Port', fn: () => { requestExchangePort(client, offering, requesting); handleClose(); } },
                     { img: playerExchange, label: 'Player', fn: () => console.log('player') },
                   ].map(btn => (
                       <img

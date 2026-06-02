@@ -50,4 +50,11 @@ public class BoardController {
     gameService.submitExchangeBank(request.getOffering(), request.getRequesting(), request.getPlayerId());
   }
 
+
+  @MessageMapping("/exchange-port")
+  public void exchangePort(ExchangeRequest request){
+    log.info("exchange with port request: offering: {} requesting: {} by player: {}", request.getOffering(), request.getRequesting(), request.getPlayerId());
+    gameService.submitExchangePort(request.getOffering(), request.getRequesting(), request.getPlayerId());
+  }
+
 }
