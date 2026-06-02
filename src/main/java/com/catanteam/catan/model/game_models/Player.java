@@ -53,6 +53,16 @@ public class Player {
     resources.put(resource, resources.get(resource) + count);
   }
 
+  public void takeResource(Resource resource, int count){
+    if(resources.get(resource) >= count){
+      resources.put(resource, resources.get(resource) - count);
+    }
+  }
+
+  public boolean hasEnough(Resource resource, int count){
+    return resources.get(resource) >= count;
+  }
+
   public Map<DevCard, Integer> getDevCards(){
     Map<DevCard, Integer> counts = emptyDevCardCounts();
     for (Map.Entry<DevCard, List<OwnedDevCard>> entry : this.devCardInventory.entrySet()) {

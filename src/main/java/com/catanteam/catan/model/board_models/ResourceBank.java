@@ -23,6 +23,10 @@ public class ResourceBank {
     return resources.get(resource);
   }
 
+  public void addResource(Resource resource, int count){
+    resources.put(resource, resources.get(resource) + count);
+  }
+
   public void takeResource(Resource resource, int count){
     if(resources.get(resource) < count){
       log.error("tried taking more resource then it is in bank");

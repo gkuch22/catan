@@ -3,6 +3,7 @@ import ControlPanel from "./control_pannel/controll_panel.tsx";
 import {useStompClient} from "./hooks.ts";
 import ResourcePanel from "./resource-panel/ResourcePanel.tsx";
 import DevPanel from "./dev-panel/DevPanel.tsx";
+import ExchangePanel from "./exchange-panel/ExchangePanel.tsx";
 
 export default function Game() {
   const client = useStompClient();
@@ -30,6 +31,10 @@ export default function Game() {
           right: 16,
         }}>
           <DevPanel client={client} />
+        </div>
+
+        <div style={{ position: 'absolute', bottom: 90, right: 16 }}>
+          <ExchangePanel client={client} />
         </div>
 
         <div style={{

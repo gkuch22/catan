@@ -2,6 +2,7 @@ package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.board_models.Color;
+import com.catanteam.catan.model.board_models.Resource;
 import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
@@ -415,6 +416,13 @@ public class GameService {
 
     public void submitBuildRoad(int row, int col, String playerId) {
         commandQueue.offer(() -> boardService.buildRoad(row, col, playerId));
+    }
+
+    public void submitExchangeBank(
+            Map<Resource, Integer> offering,
+            Map<Resource, Integer> requesting,
+            String playerId) {
+      commandQueue.offer(() -> boardService.exchangeBank(offering, requesting, playerId));
     }
 
     public synchronized String getCurrentPlayerId() {

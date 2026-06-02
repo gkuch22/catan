@@ -1,0 +1,129 @@
+
+.exchange-toggle {
+    width: 48px;
+    height: 48px;
+    cursor: pointer;
+    user-select: none;
+    display: block;
+}
+
+.exchange-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    background: rgba(16, 24, 32, 0.45);
+}
+
+.exchange-panel {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.97), rgba(238, 226, 202, 0.95));
+    box-shadow: 0 12px 40px rgba(16, 24, 32, 0.32);
+    border-radius: 18px;
+    padding: 14px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 340px;
+}
+
+.exchange-header {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: -4px;
+}
+
+.exchange-close {
+    background: none;
+    border: none;
+    font-size: 16px;
+    cursor: pointer;
+    color: #a74a14;
+    font-weight: 900;
+    padding: 0;
+    line-height: 1;
+}
+
+.exchange-label {
+    font-size: 9px;
+    font-weight: 700;
+    font-family: 'Monaco', 'Courier New', monospace;
+    color: #a74a14;
+    text-align: center;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.exchange-row {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+}
+
+.exchange-divider {
+    border: none;
+    border-top: 1px solid rgba(167, 74, 20, 0.2);
+    margin: 2px 0;
+}
+
+.exchange-slot {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    cursor: default;
+}
+
+.exchange-slot--hide {
+    opacity: 0.25;
+    border: 1.5px dashed rgba(167, 74, 20, 0.25);
+}
+
+.exchange-slot--clickable {
+    cursor: pointer;
+}
+
+.exchange-slot__img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    border-radius: 8px;
+}
+
+.exchange-slot__count {
+    position: absolute;
+    bottom: 1px;
+    right: 6px;
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.96), rgba(238, 226, 202, 0.94));
+    color: #a74a14;
+    border-radius: 30%;
+    width: 15px;
+    height: 15px;
+    font-size: 9px;
+    font-weight: 900;
+    font-family: 'Monaco', 'Courier New', monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.exchange-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 6px;
+}
+
+.exchange-action-btn {
+    width: 48px;
+    height: 48px;
+    cursor: pointer;
+    user-select: none;
+    display: block;
+    flex-shrink: 0;
+}

@@ -2,6 +2,7 @@ package com.catanteam.catan.controller;
 
 import com.catanteam.catan.model.board_models.message.BuildHouseRequest;
 import com.catanteam.catan.model.board_models.message.BuildRoadRequest;
+import com.catanteam.catan.model.board_models.message.ExchangeRequest;
 import com.catanteam.catan.model.board_models.message.UpgradeHouseRequest;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
 import com.catanteam.catan.service.BoardService;
@@ -41,6 +42,12 @@ public class BoardController {
   public void buildRoad(BuildRoadRequest request){
     log.info("build road on edge[{}][{}] by player: {}", request.getRow(), request.getCol(), request.getPlayerId());
     gameService.submitBuildRoad(request.getRow(), request.getCol(), request.getPlayerId());
+  }
+
+  @MessageMapping("/exchange-bank")
+  public void exchangeBank(ExchangeRequest request){
+    log.info("exchange with bank request: offering: {} requesting: {} by player: {}", request.getOffering(), request.getRequesting(), request.getPlayerId());
+    gameService.submitExchangeBank(request.getOffering(), request.getRequesting(), request.getPlayerId());
   }
 
 }

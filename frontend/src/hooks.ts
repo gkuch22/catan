@@ -162,3 +162,19 @@ export function requestBuildRoad(client: Client | null, row: number, col: number
     body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
   });
 }
+
+export function requestExchangeBank(
+    client: Client | null,
+    offering: Record<string, number>,
+    requesting: Record<string, number>) {
+  if (!client) return;
+
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
+  client.publish({
+    destination: '/app/exchange-bank',
+    body: JSON.stringify({ offering, requesting, playerId, ...getTurnRequestMetadata() }),
+  });
+}
+

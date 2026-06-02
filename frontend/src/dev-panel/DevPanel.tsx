@@ -14,7 +14,7 @@ import {
   YEAR_OF_PLENTY_DEV_CARD_TOPIC_SUFFIX,
 } from "../control_pannel/GameConfig.ts";
 import type {Resource} from "../board/types.ts";
-import {resourceToResourceCardImage} from "../resource-panel/mappings.ts";
+import {resourceToResourceCardImage} from "../board/mappings.ts";
 import {MonopolyResourceRequest} from "./messages/requests/MonopolyResourceRequest.ts";
 import {YearOfPlentyResourceRequest} from "./messages/requests/YearOfPlentyResourceRequest.ts";
 import {KnightTakeResourceRequest} from "./messages/requests/KnightTakeResourceRequest.ts";

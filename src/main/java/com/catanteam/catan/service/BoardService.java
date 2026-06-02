@@ -377,6 +377,69 @@ public class BoardService {
     }
   }
 
+  public void exchangeBank(Map<Resource, Integer> offering, Map<Resource, Integer> requesting, String playerId){
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return;
+    }
+
+    int totalOffered = 0;
+    for (Map.Entry<Resource, Integer> entry : offering.entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if(count % 4 != 0){
+        log.error("invalid bank exchange ratio: resource {} - {} count", resource, count);
+        return;
+      }
+      if(!player.hasEnough(resource, count)){
+        log.error("player does not have enough resource {} - {} count", resource, count);
+        return;
+      }
+      totalOffered += count;
+    }
+
+    int totalRequested = 0;
+    for (Map.Entry<Resource, Integer> entry : requesting.entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if (!resourceBank.hasEnough(resource, count)) {
+        log.error("bank does not have enough resource {} - {} count", resource,  count);
+        return;
+      }
+      totalRequested += count;
+    }
+
+    if(totalOffered / 4 !=  totalRequested){
+      log.error("incorrect exchange ratio of offered {} - {} requested", totalOffered, totalRequested);
+      return;
+    }
+
+    for(Map.Entry<Resource, Integer> entry : offering.entrySet()){
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if(count > 0 && requesting.get(resource) > 0){
+        log.error("offering and requesting same resource: {}", resource);
+        return;
+      }
+    }
+
+    log.info("exchanging player resources with bank");
+    for (Map.Entry<Resource, Integer> entry : offering.entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      player.takeResource(resource, count);
+      resourceBank.addResource(resource, count);
+    }
+    for (Map.Entry<Resource, Integer> entry : requesting.entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      resourceBank.takeResource(resource, count);
+      player.giveResource(resource, count);
+    }
+
+    publishResources(player);
+  }
+
   public void buildHouse(int row, int col, String playerId) {
     Player player = getCurrentTurnPlayer(playerId);
     if(player == null){
@@ -415,7 +478,7 @@ public class BoardService {
       return;
     }
 
-    log.error("house built on vertex[{}][{}]", row, col);
+    log.info("house built on vertex[{}][{}]", row, col);
     House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
     publishBoard();
