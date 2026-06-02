@@ -198,7 +198,7 @@ export default function DevPanel({ client }: DevPanelProps) {
         turnPhase?: TurnPhase;
       };
 
-      if (event.type === EventType.TIMER_FINISHED || event.type === EventType.TURN_ADVANCED) {
+      if (event.type === EventType.TURN_ADVANCED) {
         closeActionPrompts();
         return;
       }

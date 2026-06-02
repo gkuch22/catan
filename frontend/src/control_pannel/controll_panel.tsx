@@ -181,17 +181,6 @@ export default function ControlPanel() {
               const event = rawEvent as StartTimerResponse
                 applyTimerPayload(event)
             },
-            [EventType.TIMER_FINISHED]: (rawEvent:StartTimerResponse) => {
-                const event = rawEvent as StartTimerResponse
-                const finishedStartPointMs = Number(event.startPoint ?? 0)
-
-                if (finishedStartPointMs > 0 && finishedStartPointMs < latestTimerStartPointRef.current) {
-                  return
-                }
-
-                setTimeLeftMs(0)
-                setIsTimerActive(false)
-            },
             [EventType.DICE_ROLLED]: (rawEvent) => {
               const event = rawEvent as DiceResponse
               setDicePlayerColor(event.playerColor ?? null)
@@ -244,8 +233,8 @@ export default function ControlPanel() {
         const remaining = Math.max(0, timerStartPointMs + timerDurationMs - Date.now())
         setTimeLeftMs(remaining)
 
-        // The server owns event completion. Keep showing 00:00 until TIMER_FINISHED
-        // arrives, otherwise client/server clock skew can briefly hide the timer.
+        // The server owns event completion. Keep showing 00:00 until the next
+        // timer/sync event arrives.
       }, 100)
 
       return () => {

@@ -26,8 +26,6 @@ type GameSocketOptions = {
 
 const STALE_SNAPSHOT_EVENT_TYPES_TO_DROP = new Set<GameEventType>([
   EventType.TURN_ADVANCED,
-  EventType.TIMER_STARTED,
-  EventType.TIMER_FINISHED,
   EventType.DICE_TOBE_ROLLED,
   EventType.HOUSE_TOBE_SETUP,
   EventType.ROAD_TOBE_SETUP,

@@ -214,7 +214,6 @@ public class TurnEvent {
                 action.onComplete(ctx, EventCompletionReason.NATURAL_END,null);
             }
         }
-        this.sendTimerStartMessage(EventType.TIMER_FINISHED);
         ctx.signalEventFinished(ctx.getGameState().getTurnId(), ctx.getGameState().getCurrentTurn().getCurrentEventIndex());
     }
 

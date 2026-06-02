@@ -104,7 +104,7 @@ export default function Board({ client }: BoardProps) {
     const handleLifecycleMessage = (msg: { body: string }) => {
       const event = JSON.parse(msg.body) as { type?: string; turnPhase?: TurnPhase };
 
-      if (event.type === EventType.TIMER_FINISHED || event.type === EventType.TURN_ADVANCED) {
+      if (event.type === EventType.TURN_ADVANCED) {
         setKnightMoveRobberActive(false);
         return;
       }
