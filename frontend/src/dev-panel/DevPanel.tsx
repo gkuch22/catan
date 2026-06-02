@@ -8,6 +8,7 @@ import {
   DROP_CARDS_TOPIC_URL,
   EVENT_TOPIC_URL,
   GAME_DROP_CARDS,
+  GAME_SYNC,
   GAME_TOPIC_URL,
   GAME_MONOPOLY_RESOURCE,
   GAME_KNIGHT_TAKE_RESOURCE,
@@ -15,6 +16,7 @@ import {
   GAME_YEAR_OF_PLENTY_RESOURCES,
   KNIGHT_TAKE_RESOURCE_TOPIC_SUFFIX,
   MONOPOLY_DEV_CARD_TOPIC_URL,
+  PLAYER_SYNC_TOPIC_SUFFIX,
   YEAR_OF_PLENTY_DEV_CARD_TOPIC_SUFFIX,
 } from "../control_pannel/GameConfig.ts";
 import type {Resource} from "../board/types.ts";
@@ -25,6 +27,7 @@ import {KnightTakeResourceRequest} from "./messages/requests/KnightTakeResourceR
 import {DropCardsRequest} from "./messages/requests/DropCardsRequest.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
+import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
 
 const MONOPOLY_RESOURCES: Resource[] = ["WOOD", "STONE", "WHEAT", "BRICK", "SHEEP"];
 const ACTION_PHASES = new Set<TurnPhase>([
@@ -97,6 +100,50 @@ export default function DevPanel({ client }: DevPanelProps) {
     }
   };
 
+  const applySyncPromptState = (event: GameSyncResponse) => {
+    const playerId = localStorage.getItem("playerId") ?? "";
+    if (!playerId) return;
+
+    if (!applyTurnSnapshot(event)) return;
+
+    const actionData = event.syncData?.actionData;
+    const currentPlayerOwnsAction = event.currentPlayerId === playerId;
+
+    if (event.turnPhase === "MONOPOLY_ACTION") {
+      closePromptsExcept("MONOPOLY_ACTION");
+      setMonopolyPromptOpen(currentPlayerOwnsAction);
+      return;
+    }
+
+    if (event.turnPhase === "YEAR_OF_PLENTY_ACTION") {
+      closePromptsExcept("YEAR_OF_PLENTY_ACTION");
+      setYearOfPlentyResources([]);
+      setYearOfPlentyPromptOpen(currentPlayerOwnsAction);
+      return;
+    }
+
+    if (event.turnPhase === "DROP_CARDS_ACTION") {
+      const eligiblePlayerIds = actionData?.eligiblePlayerIds ?? [];
+      const submittedPlayerIds = actionData?.submittedPlayerIds ?? [];
+      const shouldDropCards = eligiblePlayerIds.includes(playerId) && !submittedPlayerIds.includes(playerId);
+
+      closePromptsExcept("DROP_CARDS_ACTION");
+      setDropCardsResources([]);
+      setDropCardsPromptOpen(shouldDropCards);
+      return;
+    }
+
+    if (event.turnPhase === "KNIGHT_TAKE_RESOURCE_ACTION") {
+      const targetPlayerIds = actionData?.targetPlayerIds ?? [];
+
+      closePromptsExcept("KNIGHT_TAKE_RESOURCE_ACTION");
+      setKnightTargetPlayerIds(currentPlayerOwnsAction ? targetPlayerIds : []);
+      return;
+    }
+
+    closePromptsExcept(event.turnPhase);
+  };
+
   useEffect(() => {
     if (!client) return;
 
@@ -114,6 +161,27 @@ export default function DevPanel({ client }: DevPanelProps) {
       applyTurnSnapshot(event);
 
       setMonopolyPromptOpen(true);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    if (!playerId) return;
+
+    const subscription = client.subscribe(`/topic/player/${playerId}${PLAYER_SYNC_TOPIC_SUFFIX}`, (msg) => {
+      const event = JSON.parse(msg.body) as GameSyncResponse;
+      applySyncPromptState(event);
+    });
+
+    client.publish({
+      destination: GAME_SYNC,
+      body: JSON.stringify({ playerId }),
     });
 
     return () => {

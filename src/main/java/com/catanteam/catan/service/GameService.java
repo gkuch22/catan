@@ -21,6 +21,8 @@ import com.catanteam.catan.model.game_models.devcards.DevHandler;
 import com.catanteam.catan.model.game_models.devcards.OwnedDevCard;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
+import com.catanteam.catan.model.game_models.messages.responses.EventType;
+import com.catanteam.catan.model.game_models.messages.responses.GameSyncResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
@@ -750,11 +752,55 @@ public class GameService {
         return this.gameState.getCurrentColor();
     }
 
-    // public synchronized AdvanceTurnResponseType finishTurn(String playerId, int version) {
-        
-    //     advanceTurn();
-    //     return AdvanceTurnResponseType.OK;
-    // }
+
+    public synchronized void submitSyncGame(String playerId) {
+        if(!this.gameState.getPlayers().containsKey(playerId)){
+            return;
+        }
+
+        GameCommand command = () -> syncGameInternal(playerId);
+        if (!gameLoopOn() || Thread.currentThread() == gameLoopThread) {
+            executeCommand(command);
+        } else {
+            commandQueue.offer(command);
+        }
+    }
+
+    public void syncGameInternal(String playerId){
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return;
+        }
+
+        TurnState currentTurn = this.gameState.getCurrentTurn();
+        TurnEvent.SyncData syncData = null;
+        if (currentTurn != null) {
+            List<TurnEvent> events = currentTurn.getTurnEvents();
+            int currentEventIndex = currentTurn.getCurrentEventIndex();
+            if (events != null && currentEventIndex >= 0 && currentEventIndex < events.size()) {
+                syncData = events.get(currentEventIndex).getSyncData();
+            }
+        }
+
+        GameSyncResponse response = new GameSyncResponse(
+            "ok",
+            EventType.GAME_SYNC,
+            this.gameState.getCurrentPlayerId(),
+            this.gameState.getTurnId(),
+            this.gameState.getCurrentPhase(),
+            syncData
+        );
+
+        this.simpMessagingTemplate.convertAndSend(
+            "/topic/player/" + playerId + "/sync",
+            response
+        );
+        this.simpMessagingTemplate.convertAndSend(
+            "/topic/player/" + playerId + "/resources",
+            player.getResources()
+        );
+        publishDevCards(player);
+    }
 
     public synchronized CompletableFuture<DevCardUseResult> submitUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
         DevCardUseResult preflight = validateDevCardUse(card, playerId, turnId, turnPhase);

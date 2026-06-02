@@ -25,6 +25,20 @@ public class DropCardsAction extends EventAction {
     private List<String> eligiblePlayerIds = List.of();
 
     @Data
+    @AllArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    public static class DropCardsSyncData extends ActionSyncData {
+        private List<String> eligiblePlayerIds;
+        private List<String> submittedPlayerIds;
+
+        public DropCardsSyncData(String actionType, List<String> eligiblePlayerIds, List<String> submittedPlayerIds) {
+            super(actionType);
+            this.eligiblePlayerIds = eligiblePlayerIds;
+            this.submittedPlayerIds = submittedPlayerIds;
+        }
+    }
+
+    @Data
     @NoArgsConstructor
     @AllArgsConstructor
     @EqualsAndHashCode(callSuper = false)
@@ -95,5 +109,14 @@ public class DropCardsAction extends EventAction {
 
     public boolean allEligiblePlayersSubmitted() {
         return eligiblePlayerIds.stream().allMatch(selectedResourcesByPlayer::containsKey);
+    }
+
+    @Override
+    public ActionSyncData getSyncData() {
+        return new DropCardsSyncData(
+            this.getClass().getSimpleName(),
+            List.copyOf(eligiblePlayerIds),
+            List.copyOf(selectedResourcesByPlayer.keySet())
+        );
     }
 }

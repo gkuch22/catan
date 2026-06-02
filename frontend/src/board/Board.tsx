@@ -21,9 +21,11 @@ import {
 import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from "../hooks.ts";
 import {
   EVENT_TOPIC_URL,
+  GAME_SYNC,
   GAME_KNIGHT_MOVE_ROBBER,
   GAME_TOPIC_URL,
-  KNIGHT_MOVE_ROBBER_TOPIC_URL
+  KNIGHT_MOVE_ROBBER_TOPIC_URL,
+  PLAYER_SYNC_TOPIC_SUFFIX
 } from "../control_pannel/GameConfig.ts";
 import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMoveRobberRequest.ts";
 
@@ -33,6 +35,7 @@ import BoardDefs from "./BoardDefs.tsx";
 import type {TurnPhase} from "../GeneralTypes.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
+import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
 
 import bridgeImg from '../assets/port/bridge.png';
 
@@ -63,6 +66,31 @@ export default function Board({ client }: BoardProps) {
       applyTurnSnapshot(event);
 
       setKnightMoveRobberActive(true);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    if (!playerId) return;
+
+    const subscription = client.subscribe(`/topic/player/${playerId}${PLAYER_SYNC_TOPIC_SUFFIX}`, (msg) => {
+      const event = JSON.parse(msg.body) as GameSyncResponse;
+      if (!applyTurnSnapshot(event)) return;
+
+      setKnightMoveRobberActive(
+        event.turnPhase === "KNIGHT_MOVE_ROBBER_ACTION" && event.currentPlayerId === playerId
+      );
+    });
+
+    client.publish({
+      destination: GAME_SYNC,
+      body: JSON.stringify({ playerId }),
     });
 
     return () => {

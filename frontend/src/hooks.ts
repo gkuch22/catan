@@ -3,7 +3,7 @@ import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
 import type {Board} from "./board/types.ts";
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
-import {GAME_DEV_CARDS, GAME_USER_QUEUE_URL} from "./control_pannel/GameConfig.ts";
+import {GAME_DEV_CARDS, GAME_SYNC, GAME_USER_QUEUE_URL} from "./control_pannel/GameConfig.ts";
 import { getTurnRequestMetadata, reloadOnTurnDelay } from "./turnSnapshot.ts";
 import type { AbstractResponse } from "./control_pannel/messages/responses/abstract_response.ts";
 
@@ -20,6 +20,24 @@ export function useStompClient(): Client | null {
         client.subscribe(GAME_USER_QUEUE_URL, (msg) => {
           reloadOnTurnDelay(JSON.parse(msg.body) as AbstractResponse)
         });
+        const playerId = localStorage.getItem('playerId') ?? '';
+        if (playerId) {
+          client.publish({
+            destination: '/app/init-board',
+            body: JSON.stringify({
+              playerId,
+              ...getTurnRequestMetadata(),
+            }),
+          });
+          client.publish({
+            destination: GAME_DEV_CARDS,
+            body: JSON.stringify({ playerId }),
+          });
+          client.publish({
+            destination: GAME_SYNC,
+            body: JSON.stringify({ playerId }),
+          });
+        }
         setConnected(true)
       },
       onStompError: (frame) => console.error('STOMP error', frame),

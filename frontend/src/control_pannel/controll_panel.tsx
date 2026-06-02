@@ -9,6 +9,7 @@ import { TurnPhase } from './messages/requests/TurnPhase.ts';
 import { StartTimerResponse } from './messages/responses/StartTimerResponse.ts';
 import { EventType } from './messages/responses/EventType.ts';
 import type { DiceResponse } from './messages/responses/DiceResponse.ts';
+import type { GameSyncResponse } from './messages/responses/GameSyncResponse.ts';
 import { AbstractRequest } from './messages/requests/AbstractRequests.ts';
 import { applyTurnSnapshot, getTurnRequestMetadata } from '../turnSnapshot.ts';
 
@@ -34,12 +35,6 @@ function getLocalPlayerForCurrentTurn(): string | null {
   return playerId
 }
 
-function isLocalPlayerTurn(currentPlayerId: string | null | undefined): boolean {
-  const playerId = localStorage.getItem('playerId') ?? ''
-
-  return Boolean(playerId && currentPlayerId && playerId === currentPlayerId)
-}
-
 const DIE_PIP_LAYOUTS: Record<number, number[]> = {
   1: [4],
   2: [0, 8],
@@ -56,6 +51,17 @@ const PLAYER_DICE_CLASSES: Record<string, string> = {
   YELLOW: 'dice-panel--player-yellow',
 }
 
+type DicePromptEvent = {
+  currentPlayerId?: string | null
+  currentTurnId?: number | string | null
+}
+
+type DicePromptRequest = {
+  playerId: string
+  turnId: number
+  turnPhase: TurnPhase
+}
+
 
 export default function ControlPanel() {
     const [timerDurationMs, setTimerDurationMs] = useState(0)
@@ -66,6 +72,7 @@ export default function ControlPanel() {
     const [diceResult, setDiceResult] = useState<{ firstDie: number; secondDie: number; total: number } | null>(null)
     const [dicePlayerColor, setDicePlayerColor] = useState<string | null>(null)
     const latestTimerStartPointRef = useRef(0)
+    const dicePromptRequestRef = useRef<DicePromptRequest | null>(null)
 
     const publish = (destination: string, body: AbstractRequest) => {
         if (gameSocketRef.current?.publish(destination, body)) {
@@ -92,13 +99,61 @@ export default function ControlPanel() {
       latestTimerStartPointRef.current = serverStartPointMs
     }
 
+    const applySyncTimerPayload = (event: GameSyncResponse) => {
+      const syncData = event.syncData
+      if (!syncData) {
+        setTimeLeftMs(0)
+        setIsTimerActive(false)
+        return
+      }
+
+      const remainingMs = Math.max(0, Number(syncData.remainingTime ?? 0))
+      const nowMs = Date.now()
+
+      setTimerStartPointMs(nowMs)
+      setTimerDurationMs(remainingMs)
+      setTimeLeftMs(remainingMs)
+      setIsTimerActive(remainingMs > 0)
+      latestTimerStartPointRef.current = Number(syncData.startTime ?? 0)
+    }
+
+    const applySyncActionState = (event: GameSyncResponse) => {
+      if (event.turnPhase === TurnPhase.DICE_ACTION) {
+        applyDicePrompt(event)
+        return
+      }
+
+      clearDicePrompt()
+    }
+
+    const clearDicePrompt = () => {
+      dicePromptRequestRef.current = null
+      setIsDicePromptActive(false)
+    }
+
+    const applyDicePrompt = (event: DicePromptEvent) => {
+      const localPlayerId = localStorage.getItem('playerId') ?? ''
+      const turnId = Number(event.currentTurnId ?? -1)
+      const isActive = Boolean(
+        localPlayerId
+          && event.currentPlayerId
+          && localPlayerId === event.currentPlayerId
+          && Number.isFinite(turnId)
+          && turnId >= 0
+      )
+
+      setDiceResult(null)
+      setIsDicePromptActive(isActive)
+      dicePromptRequestRef.current = isActive
+        ? { playerId: localPlayerId, turnId, turnPhase: TurnPhase.DICE_ACTION }
+        : null
+    }
+
 
     const eventOrganizerRef = useRef(
         new EventOrganizer({
             [EventType.TURN_ADVANCED] : (event:NextEventResponse) => {
                 console.log('Turn finished event received:', event)
-                setIsDicePromptActive(false)
-                setDiceResult(null)
                 // You can add additional logic here to update the UI or state based on the event        
                 if (event.status.toLocaleLowerCase() === FinishTurnResponseType.TURN_ID_MISMATCH.toLocaleLowerCase() || 
                   event.status.toLocaleLowerCase() === FinishTurnResponseType.PHASE_MISMATCH.toLocaleLowerCase()
@@ -115,6 +170,12 @@ export default function ControlPanel() {
 
                 applyTurnSnapshot(event)
                 setDicePlayerColor(event.playerColor ?? null)
+                if (event.turnPhase === TurnPhase.DICE_ACTION) {
+                  applyDicePrompt(event)
+                } else {
+                  clearDicePrompt()
+                  setDiceResult(null)
+                }
             },
             [EventType.TIMER_STARTED]: (rawEvent:StartTimerResponse) => {
               const event = rawEvent as StartTimerResponse
@@ -134,7 +195,7 @@ export default function ControlPanel() {
             [EventType.DICE_ROLLED]: (rawEvent) => {
               const event = rawEvent as DiceResponse
               setDicePlayerColor(event.playerColor ?? null)
-              setIsDicePromptActive(false)
+              clearDicePrompt()
               setDiceResult({
                 firstDie: Number(event.firstDie ?? 0),
                 secondDie: Number(event.secondDie ?? 0),
@@ -145,9 +206,14 @@ export default function ControlPanel() {
             [EventType.DICE_TOBE_ROLLED]: (rawEvent) => {
               const event = rawEvent as DiceResponse
               setDicePlayerColor(event.playerColor ?? null)
-              setDiceResult(null)
-              setIsDicePromptActive(isLocalPlayerTurn(event.currentPlayerId))
+              applyDicePrompt(event)
               console.log('Dice event received:', event)
+            },
+            [EventType.GAME_SYNC]: (rawEvent) => {
+              const event = rawEvent as GameSyncResponse
+              applyTurnSnapshot(event)
+              applySyncTimerPayload(event)
+              applySyncActionState(event)
             },
         })
     )
@@ -202,16 +268,12 @@ export default function ControlPanel() {
           return
         }
 
-        const playerId = getLocalPlayerForCurrentTurn()
-        if (!playerId) {
+        const request = dicePromptRequestRef.current
+        if (!request) {
           return
         }
 
-        const { turnId, turnPhase } = getTurnRequestMetadata()
-        if (!turnPhase) {
-          return
-        }
-        publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(playerId, turnId, turnPhase as TurnPhase));
+        publish(GameConfig.GAME_NEXT_EVENT, new AbstractRequest(request.playerId, request.turnId, request.turnPhase));
     }
 
     const handleNextMove = () => {

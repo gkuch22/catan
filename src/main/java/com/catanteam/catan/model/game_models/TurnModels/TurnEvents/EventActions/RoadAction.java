@@ -28,6 +28,20 @@ public class RoadAction extends EventAction{
     }
 
     @Data
+    @AllArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    public static class RoadSyncData extends ActionSyncData {
+        private int sourceHouseRow;
+        private int sourceHouseCol;
+
+        public RoadSyncData(String actionType, int sourceHouseRow, int sourceHouseCol) {
+            super(actionType);
+            this.sourceHouseRow = sourceHouseRow;
+            this.sourceHouseCol = sourceHouseCol;
+        }
+    }
+
+    @Data
     @EqualsAndHashCode(callSuper = true)
     @AllArgsConstructor
     public static class RoadMetaData extends StepMetaData{
@@ -83,5 +97,10 @@ public class RoadAction extends EventAction{
             this.row,
             this.col
         );
+    }
+
+    @Override
+    public ActionSyncData getSyncData() {
+        return new RoadSyncData(this.getClass().getSimpleName(), this.row, this.col);
     }
 }
