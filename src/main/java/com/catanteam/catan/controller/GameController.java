@@ -25,6 +25,9 @@ import com.catanteam.catan.model.game_models.messages.requests.MonopolyResourceR
 import com.catanteam.catan.model.game_models.messages.requests.UseDevCardRequest;
 import com.catanteam.catan.model.game_models.messages.requests.YearOfPlentyResourceRequest;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @RestController
 public class GameController {
     private final GameService gameService;
@@ -65,12 +68,14 @@ public class GameController {
     }
 
     private void sendTurnDelayIfNeeded(String sessionId, AdvanceTurnResponseType result) {
+        log.info("advance turn request completed with result {}", result);
         if (isTurnDelay(result)) {
             this.sendPrivateMessage(sessionId, currentTurnResponse(result.getValue()));
         }
     }
 
     private void sendTurnDelayIfNeeded(String sessionId, DevCardUseResult result) {
+        log.info("dev card/action request completed with result {}", result);
         if (isTurnDelay(result)) {
             this.sendPrivateMessage(sessionId, currentTurnResponse(result.name()));
         }
@@ -78,9 +83,7 @@ public class GameController {
 
     @MessageMapping("/game.nextEvent")
     public synchronized void nextEvent(NextEventRequest request, SimpMessageHeaderAccessor headerAccessor) {
-        
-        
-        System.out.println("Force-ending current event, requested by: " + request.getPlayerId());
+        log.info("force-ending current event requested by player {}", request.getPlayerId());
 
         String user = headerAccessor.getSessionId();
         this.gameService
@@ -93,10 +96,17 @@ public class GameController {
     @MessageMapping("/game.ready")
     public synchronized void gameReady(GameReadyRequest request) {
         if (request == null) {
+            log.error("game ready violated request rule: request is null");
             return;
         }
 
         if(!lobbyService.isGameStarted() || gameService.gameLoopOn()){
+            log.error(
+                "game ready violated start rule: lobbyGameStarted={}, gameLoopOn={}, playerId={}",
+                lobbyService.isGameStarted(),
+                gameService.gameLoopOn(),
+                request.getPlayerId()
+            );
             return;
         }
 
@@ -109,7 +119,7 @@ public class GameController {
         this.gameService
             .submitUseDevCard(req.getDevCard(), req.getPlayerId(), req.getTurnId(), req.getTurnPhase())
             .thenAccept(result -> {
-                System.out.println("UseDevCard :" + req.toString() + " -> " + result);
+                log.info("use dev card request {} -> {}", req, result);
                 sendTurnDelayIfNeeded(user, result);
             });
     }
@@ -125,7 +135,7 @@ public class GameController {
                 new MonopolyAction.MonopolyMetaData(req.getResource())
             )
             .thenAccept(result -> {
-                System.out.println("MonopolyResource :" + req.toString() + " -> " + result);
+                log.info("monopoly resource request {} -> {}", req, result);
                 sendTurnDelayIfNeeded(user, result);
             });
     }
@@ -141,7 +151,7 @@ public class GameController {
                 new YearOfPlentyAction.YearOfPlentyMetaData(req.getResources())
             )
             .thenAccept(result -> {
-                System.out.println("YearOfPlentyResources :" + req.toString() + " -> " + result);
+                log.info("year of plenty resources request {} -> {}", req, result);
                 sendTurnDelayIfNeeded(user, result);
             });
     }
@@ -157,7 +167,7 @@ public class GameController {
                 new DropCardsAction.DropCardsMetaData(req.getPlayerId(),req.getResources())
             )
             .thenAccept(result -> {
-                System.out.println("DropCards :" + req.toString() + " -> " + result);
+                log.info("drop cards request {} -> {}", req, result);
                 sendTurnDelayIfNeeded(user, result);
             });
     }
@@ -173,7 +183,7 @@ public class GameController {
                 new KnightMoveRobberAction.KnightMoveRobberMetaData(req.getRow(), req.getCol())
             )
             .thenAccept(result -> {
-                System.out.println("KnightMoveRobber :" + req.toString() + " -> " + result);
+                log.info("knight move robber request {} -> {}", req, result);
                 sendTurnDelayIfNeeded(user, result);
             });
     }
@@ -189,7 +199,7 @@ public class GameController {
                 new KnightTakeResourceAction.KnightTakeResourceMetaData(req.getTargetPlayerId())
             )
             .thenAccept(result -> {
-                System.out.println("KnightTakeResource :" + req.toString() + " -> " + result);
+                log.info("knight take resource request {} -> {}", req, result);
                 sendTurnDelayIfNeeded(user, result);
             });
     }
@@ -199,7 +209,7 @@ public class GameController {
         if (req == null) {
             return;
         }
-        System.out.println("DevCards get all");
+        log.info("publishing dev cards for player {}", req.getPlayerId());
         this.gameService.publishPlayerDevCards(req.getPlayerId());
     }
 

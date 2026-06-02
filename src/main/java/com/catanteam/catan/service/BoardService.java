@@ -522,7 +522,7 @@ public class BoardService {
     int cycles = this.gameState.getCycle();
 
     if(cycles<2){
-      System.out.println("House action to End " + cycles);
+      log.info("ending setup house action during cycle {}", cycles);
       boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
         new GameStep(TurnPhase.HOUSE_ACTION, new HouseAction.HouseMetaData(row,col))
       );
@@ -535,7 +535,7 @@ public class BoardService {
       return;
     }
 
-    log.error("house built on vertex[{}][{}]", row, col);
+    log.info("house built on vertex[{}][{}] by player {}", row, col, playerId);
     House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
     publishBoard();
@@ -673,7 +673,7 @@ public class BoardService {
     }
 
     if(this.gameState.getCurrentPhase() == TurnPhase.ROAD_ACTION){
-      System.out.println("House action to End");
+      log.info("ending road action for edge[{}][{}] by player {}", row, col, playerId);
       boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
         new GameStep(TurnPhase.ROAD_ACTION, new RoadAction.RoadMetaData(row, col)));
       
@@ -682,7 +682,7 @@ public class BoardService {
       }
     }
 
-    log.error("road built on edge[{}][{}]", row, col);
+    log.info("road built on edge[{}][{}] by player {}", row, col, playerId);
     Edge edge = this.board.getEdgeAt(row, col);
     Road newRoad = new Road(row, col, player);
     edge.setRoad(newRoad);

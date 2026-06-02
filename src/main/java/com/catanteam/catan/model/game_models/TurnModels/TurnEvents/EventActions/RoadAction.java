@@ -13,7 +13,9 @@ import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class RoadAction extends EventAction{
     // HouseCoordinates
     private int row;
@@ -64,9 +66,9 @@ public class RoadAction extends EventAction{
 
     @Override
     public boolean validateAction(GameContext ctx, GameStep step){
-        System.err.println("END ROAD Action" + this.getTurnPhase().name() + "  " + step.getTurnPhase().name());
+        log.info("validating road action: expectedPhase={}, requestedPhase={}", this.getTurnPhase(), step.getTurnPhase());
         if (this.getTurnPhase() != step.getTurnPhase()){
-            System.err.println("Road Action Rejected");    
+            log.error("road action rejected due to phase mismatch: expectedPhase={}, requestedPhase={}", this.getTurnPhase(), step.getTurnPhase());
             return false;
         }
 

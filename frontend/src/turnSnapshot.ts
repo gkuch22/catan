@@ -3,6 +3,7 @@ type TurnSnapshotPayload = {
   turnId?: number | string | null
   currentPlayerId?: number | string | null
   turnPhase?: string | null
+  createdAtMs?: number | string | null
 }
 
 type StatusPayload = {
@@ -10,15 +11,52 @@ type StatusPayload = {
 }
 
 const TURN_DELAY_STATUSES = new Set(['TURN_ID_MISMATCH', 'PHASE_MISMATCH'])
+const LATEST_SNAPSHOT_CREATED_AT_KEY = 'latestSnapshotCreatedAtMs'
 
 function hasOwn(payload: TurnSnapshotPayload, key: keyof TurnSnapshotPayload): boolean {
   return Object.prototype.hasOwnProperty.call(payload, key)
 }
 
-export function applyTurnSnapshot(payload: TurnSnapshotPayload) {
-  const rawTurnId = payload.currentTurnId ?? payload.turnId
+function getCreatedAtMs(payload: TurnSnapshotPayload): number | null {
+  if (payload.createdAtMs == null || payload.createdAtMs === '') {
+    return null
+  }
 
-  if (rawTurnId != null && rawTurnId !== '') {
+  const createdAtMs = Number(payload.createdAtMs)
+  return Number.isFinite(createdAtMs) && createdAtMs >= 0 ? createdAtMs : null
+}
+
+function isStaleSnapshot(payload: TurnSnapshotPayload): boolean {
+  const createdAtMs = getCreatedAtMs(payload)
+  if (createdAtMs == null) {
+    return false
+  }
+
+  const latestCreatedAtMs = Number(localStorage.getItem(LATEST_SNAPSHOT_CREATED_AT_KEY) ?? '-1')
+  return Number.isFinite(latestCreatedAtMs) && createdAtMs < latestCreatedAtMs
+}
+
+function rememberSnapshotCreatedAt(payload: TurnSnapshotPayload) {
+  const createdAtMs = getCreatedAtMs(payload)
+  if (createdAtMs == null) {
+    return
+  }
+
+  const latestCreatedAtMs = Number(localStorage.getItem(LATEST_SNAPSHOT_CREATED_AT_KEY) ?? '-1')
+  if (!Number.isFinite(latestCreatedAtMs) || createdAtMs >= latestCreatedAtMs) {
+    localStorage.setItem(LATEST_SNAPSHOT_CREATED_AT_KEY, createdAtMs.toString())
+  }
+}
+
+export function applyTurnSnapshot(payload: TurnSnapshotPayload) {
+  if (isStaleSnapshot(payload)) {
+    return false
+  }
+
+  const rawTurnId = payload.currentTurnId ?? payload.turnId
+  const turnId = Number(rawTurnId)
+
+  if (rawTurnId != null && rawTurnId !== '' && Number.isFinite(turnId) && turnId >= 0) {
     localStorage.setItem('turnId', rawTurnId.toString())
   }
 
@@ -26,13 +64,12 @@ export function applyTurnSnapshot(payload: TurnSnapshotPayload) {
     localStorage.setItem('currentPlayer', payload.currentPlayerId.toString())
   }
 
-  if (hasOwn(payload, 'turnPhase')) {
-    if (payload.turnPhase != null && payload.turnPhase !== '') {
-      localStorage.setItem('turnPhase', payload.turnPhase)
-    } else {
-      localStorage.removeItem('turnPhase')
-    }
+  if (hasOwn(payload, 'turnPhase') && payload.turnPhase != null && payload.turnPhase !== '') {
+    localStorage.setItem('turnPhase', payload.turnPhase)
   }
+
+  rememberSnapshotCreatedAt(payload)
+  return true
 }
 
 export function getTurnRequestMetadata() {

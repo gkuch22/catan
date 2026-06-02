@@ -126,7 +126,7 @@ public class GameService {
     }
 
     public synchronized void copyPlayersToGameState(PlayerLobbyState[] players) {
-        System.out.println("Copying players to game state...");
+        log.info("copying {} players to game state", players.length);
         Map<String, Player> playerMap = new ConcurrentHashMap<>();
         List<Color> colors = getPlayerColors(players.length);
         for (PlayerLobbyState player : players) {
@@ -140,7 +140,7 @@ public class GameService {
         Collections.shuffle(playerOrder);
         this.gameState.setPlayerOrder(playerOrder);
         this.gameState.setCurrentPlayerIndex(0);
-        System.out.println("Players copied to game state: " + playerOrder);
+        log.info("players copied to game state in order {}", playerOrder);
     }
 
     private List<Color> getPlayerColors(int playerCount) {
@@ -182,13 +182,13 @@ public class GameService {
     }
 
     public synchronized void startGameLoop() {
-        System.out.println("Starting Game loop");
+        log.info("starting game loop");
         if (gameLoopThread != null && gameLoopThread.isAlive()) {
             gameLoopThread.interrupt();
         }
         commandQueue.clear();
         gameLoopThread = new Thread(() -> {
-            System.out.println("Game loop started");
+            log.info("game loop started");
             try {
                 advanceTurn();
                 while (!Thread.currentThread().isInterrupted()) {
@@ -202,14 +202,14 @@ public class GameService {
 
                     if (idx >= events.size()) {
                         // All events for this turn done — advance to next player
-                        System.out.println("Turn complete, advancing to next player");
+                        log.info("turn complete, advancing to next player");
                         advanceTurn();
                         continue;
                     }
 
                     int expectedTurnId = gameState.getTurnId();
 
-                    // System.out.println("Starting event " + idx + ": " + events.get(idx).getEventPhase());
+                    log.info("starting event {} with phase {}", idx, events.get(idx).getEventPhase());
                     events.get(idx).startEvent(expectedTurnId, idx);
                     try {
                         waitForEventToFinish(expectedTurnId, idx);
@@ -225,7 +225,7 @@ public class GameService {
                     }
                 }
             }
-            System.out.println("Game loop stopped");
+            log.info("game loop stopped");
         });
         gameLoopThread.setDaemon(true);
         gameLoopThread.setName("game-loop");
@@ -258,6 +258,7 @@ public class GameService {
 
     private <T> CompletableFuture<T> submitCommand(Supplier<T> command, T gameNotRunningResult) {
         if (!gameLoopOn()) {
+            log.error("game command rejected because game loop is not running");
             return CompletableFuture.completedFuture(gameNotRunningResult);
         }
 
@@ -286,15 +287,26 @@ public class GameService {
 
     private AdvanceTurnResponseType validateCurrentTurnAndPhase(int turnId, TurnPhase eventPhase) {
         if (!gameLoopOn()) {
+            log.error("turn request violated game-loop rule: game loop is not running");
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
         if (turnId != gameState.getTurnId()) {
+            log.error(
+                "turn request violated turn-id rule: requestedTurnId={}, currentTurnId={}",
+                turnId,
+                gameState.getTurnId()
+            );
             return AdvanceTurnResponseType.TURN_ID_MISMATCH;
         }
 
         TurnPhase currentPhase = gameState.getCurrentPhase();
         if (currentPhase == null || currentPhase != eventPhase) {
+            log.error(
+                "turn request violated phase rule: requestedPhase={}, currentPhase={}",
+                eventPhase,
+                currentPhase
+            );
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
@@ -308,6 +320,11 @@ public class GameService {
         }
 
         if (playerId == null || !playerId.equals(gameState.getCurrentPlayerId())) {
+            log.error(
+                "turn request violated player rule: requestedPlayerId={}, currentPlayerId={}",
+                playerId,
+                gameState.getCurrentPlayerId()
+            );
             return AdvanceTurnResponseType.NOT_YOUR_TURN;
         }
 
@@ -380,9 +397,12 @@ public class GameService {
         gameState.getCurrentTurn().setTurnEvents(this.turnEvents);
         gameState.getCurrentTurn().setCurrentEventIndex(0);
 
-        System.out.println(gameState.getPlayerOrder());
-        System.err.println("Current PlayerIndex: " + gameState.getCurrentPlayerIndex());
-        System.err.println("Current Player: " + gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex()));
+        log.info(
+            "advanced turn: playerOrder={}, currentPlayerIndex={}, currentPlayer={}",
+            gameState.getPlayerOrder(),
+            gameState.getCurrentPlayerIndex(),
+            gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex())
+        );
 
         // Broadcast turn change to all clients
         AdvanceTurnResponse response = new AdvanceTurnResponse(
@@ -445,17 +465,27 @@ public class GameService {
 
     private AdvanceTurnResponseType endCurrentEventInternal(String playerId, int turnId,TurnPhase eventPhase, StepMetaData metaData) {
         if (turnId != gameState.getTurnId()) {
+            log.error(
+                "cannot end current event due to turn-id mismatch: requestedTurnId={}, currentTurnId={}",
+                turnId,
+                gameState.getTurnId()
+            );
             return AdvanceTurnResponseType.TURN_ID_MISMATCH;
         }
         String currentPlayerId = gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
         if (!playerId.equals(currentPlayerId)) {
+            log.error(
+                "cannot end current event because it is not player's turn: requestedPlayerId={}, currentPlayerId={}",
+                playerId,
+                currentPlayerId
+            );
             return AdvanceTurnResponseType.NOT_YOUR_TURN;
         }
         
         TurnState turn = gameState.getCurrentTurn();
         TurnPhase currentEventPhase = turn.getCurrentEventPhase();
         if (currentEventPhase == null || currentEventPhase != eventPhase) {
-            System.out.println("Event pahse: " + currentEventPhase + "   "+ eventPhase);
+            log.error("event phase mismatch: currentPhase={}, requestedPhase={}", currentEventPhase, eventPhase);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
         turn.endCurrentEvent(new GameStep(eventPhase, metaData));
@@ -476,6 +506,7 @@ public class GameService {
 
     private AdvanceTurnResponseType validateDropCardsRequest(String playerId, int turnId, TurnPhase eventPhase) {
         if (playerId == null || !gameState.getPlayers().containsKey(playerId)) {
+            log.error("drop cards violated player rule: unknownPlayerId={}", playerId);
             return AdvanceTurnResponseType.NOT_YOUR_TURN;
         }
 
@@ -485,27 +516,43 @@ public class GameService {
         }
 
         if (turnId != gameState.getTurnId()) {
+            log.error(
+                "drop cards violated turn-id rule: requestedTurnId={}, currentTurnId={}",
+                turnId,
+                gameState.getTurnId()
+            );
             return AdvanceTurnResponseType.TURN_ID_MISMATCH;
         }
 
         if (eventPhase != TurnPhase.DROP_CARDS_ACTION) {
+            log.error("drop cards violated request-phase rule: requestedPhase={}", eventPhase);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
         TurnPhase currentPhase = gameState.getCurrentPhase();
         TurnState turn = gameState.getCurrentTurn();
         if (currentPhase == null || currentPhase != TurnPhase.DROP_CARDS_ACTION) {
+            log.error("drop cards violated current-phase rule: currentPhase={}", currentPhase);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
         List<TurnEvent> events = turn.getTurnEvents();
         int currentEventIndex = turn.getCurrentEventIndex();
         if (events == null || currentEventIndex < 0 || currentEventIndex >= events.size()) {
+            log.error(
+                "drop cards violated event-index rule: currentEventIndex={}, eventCount={}",
+                currentEventIndex,
+                events == null ? null : events.size()
+            );
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
         EventAction currentAction = events.get(currentEventIndex).getCurrAction();
         if (!(currentAction instanceof DropCardsAction)) {
+            log.error(
+                "drop cards violated action-type rule: currentAction={}",
+                currentAction == null ? null : currentAction.getClass().getSimpleName()
+            );
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
@@ -520,6 +567,7 @@ public class GameService {
 
         TurnState turn = gameState.getCurrentTurn();
         if (turn == null) {
+            log.error("drop cards cannot complete because current turn is null");
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
         turn.endCurrentEvent(new GameStep(TurnPhase.DROP_CARDS_ACTION, metaData));
@@ -601,9 +649,16 @@ public class GameService {
             return validation;
         }
         if (!phaseIsOneOf(phase, TurnPhase.HOUSE_ACTION, TurnPhase.PLAYER_ACTION)) {
+            log.error(
+                "build house violated phase rule: requestedPhase={}, allowedPhases=[{}, {}]",
+                phase,
+                TurnPhase.HOUSE_ACTION,
+                TurnPhase.PLAYER_ACTION
+            );
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
         if (!boardService.canBuildHouse(row, col, playerId)) {
+            log.error("build house violated board rule: vertex[{}][{}], playerId={}", row, col, playerId);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
@@ -616,9 +671,15 @@ public class GameService {
             return validation;
         }
         if (phase != TurnPhase.PLAYER_ACTION) {
+            log.error(
+                "upgrade house violated phase rule: requestedPhase={}, allowedPhase={}",
+                phase,
+                TurnPhase.PLAYER_ACTION
+            );
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
         if (!boardService.canUpgradeHouse(row, col, playerId)) {
+            log.error("upgrade house violated board rule: vertex[{}][{}], playerId={}", row, col, playerId);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
@@ -631,9 +692,16 @@ public class GameService {
             return validation;
         }
         if (!phaseIsOneOf(phase, TurnPhase.ROAD_ACTION, TurnPhase.PLAYER_ACTION)) {
+            log.error(
+                "build road violated phase rule: requestedPhase={}, allowedPhases=[{}, {}]",
+                phase,
+                TurnPhase.ROAD_ACTION,
+                TurnPhase.PLAYER_ACTION
+            );
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
         if (!boardService.canBuildRoad(row, col, playerId)) {
+            log.error("build road violated board rule: edge[{}][{}], playerId={}", row, col, playerId);
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
 
@@ -641,7 +709,9 @@ public class GameService {
     }
 
     private void buildHouseIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
-        if (validateBuildHouseRequest(row, col, playerId, turnId, phase) != AdvanceTurnResponseType.OK) {
+        AdvanceTurnResponseType validation = validateBuildHouseRequest(row, col, playerId, turnId, phase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            log.error("queued build house command rejected with result {}", validation);
             return;
         }
 
@@ -649,7 +719,9 @@ public class GameService {
     }
 
     private void upgradeHouseIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
-        if (validateUpgradeHouseRequest(row, col, playerId, turnId, phase) != AdvanceTurnResponseType.OK) {
+        AdvanceTurnResponseType validation = validateUpgradeHouseRequest(row, col, playerId, turnId, phase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            log.error("queued upgrade house command rejected with result {}", validation);
             return;
         }
 
@@ -657,7 +729,9 @@ public class GameService {
     }
 
     private void buildRoadIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
-        if (validateBuildRoadRequest(row, col, playerId, turnId, phase) != AdvanceTurnResponseType.OK) {
+        AdvanceTurnResponseType validation = validateBuildRoadRequest(row, col, playerId, turnId, phase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            log.error("queued build road command rejected with result {}", validation);
             return;
         }
 
@@ -708,24 +782,29 @@ public class GameService {
 
         Player player = this.gameState.getPlayers().get(playerId);
         if (player == null) {
+            log.error("dev card use violated player-card rule: unknownPlayerId={}, card={}", playerId, card);
             return DevCardUseResult.CARD_NOT_OWNED;
         }
 
         int currentTurnId = this.gameState.getTurnId();
         if (player.hasUsedDevCardOnTurn(currentTurnId)) {
+            log.error("dev card use violated one-card-per-turn rule: playerId={}, turnId={}", playerId, currentTurnId);
             return DevCardUseResult.CARD_ALREADY_USED_THIS_TURN;
         }
 
         Optional<OwnedDevCard> ownedCard = player.getPlayableDevCard(card, currentTurnId);
         if (ownedCard.isEmpty()) {
             if (player.hasDevCardBoughtThisTurn(card, currentTurnId)) {
+                log.error("dev card use violated bought-this-turn rule: playerId={}, card={}, turnId={}", playerId, card, currentTurnId);
                 return DevCardUseResult.CARD_BOUGHT_THIS_TURN;
             }
+            log.error("dev card use violated ownership rule: playerId={}, card={}", playerId, card);
             return DevCardUseResult.CARD_NOT_OWNED;
         }
 
         DevHandler handler = this.devCardOrginizer.getHandler(card);
         if (handler == null) {
+            log.error("dev card use violated handler rule: unsupportedCard={}", card);
             return DevCardUseResult.CARD_NOT_SUPPORTED;
         }
 
@@ -743,36 +822,56 @@ public class GameService {
 
     private DevCardUseResult useDevCardInternal(DevCard card,String playerId, int turnId,TurnPhase turnPhase){
         if(!this.getCurrentPlayerId().equals(playerId)){
+            log.error(
+                "cannot use dev card because it is not player's turn: requestedPlayerId={}, currentPlayerId={}",
+                playerId,
+                this.getCurrentPlayerId()
+            );
             return DevCardUseResult.NOT_YOUR_TURN;
         }
 
         if (turnId != this.gameState.getTurnId()) {
+            log.error(
+                "cannot use dev card due to turn-id mismatch: requestedTurnId={}, currentTurnId={}",
+                turnId,
+                this.gameState.getTurnId()
+            );
             return DevCardUseResult.TURN_ID_MISMATCH;
         }
         if (turnPhase != this.gameState.getCurrentPhase()) {
+            log.error(
+                "cannot use dev card due to phase mismatch: requestedPhase={}, currentPhase={}",
+                turnPhase,
+                this.gameState.getCurrentPhase()
+            );
             return DevCardUseResult.PHASE_MISMATCH;
         }
 
         Player player = this.gameState.getPlayers().get(playerId);
         if (player == null) {
+            log.error("cannot use dev card because player is missing: playerId={}, card={}", playerId, card);
             return DevCardUseResult.CARD_NOT_OWNED;
         }
 
         int currentTurnId = this.gameState.getTurnId();
         if (player.hasUsedDevCardOnTurn(currentTurnId)) {
+            log.error("cannot use dev card because player already used one this turn: playerId={}, turnId={}", playerId, currentTurnId);
             return DevCardUseResult.CARD_ALREADY_USED_THIS_TURN;
         }
 
         Optional<OwnedDevCard> ownedCard = player.getPlayableDevCard(card, currentTurnId);
         if (ownedCard.isEmpty()) {
             if (player.hasDevCardBoughtThisTurn(card, currentTurnId)) {
+                log.error("cannot use dev card bought this turn: playerId={}, card={}, turnId={}", playerId, card, currentTurnId);
                 return DevCardUseResult.CARD_BOUGHT_THIS_TURN;
             }
+            log.error("cannot use dev card because player does not own it: playerId={}, card={}", playerId, card);
             return DevCardUseResult.CARD_NOT_OWNED;
         }
 
         DevHandler handler = this.devCardOrginizer.getHandler(card);
         if (handler == null) {
+            log.error("cannot use dev card because no handler exists: card={}", card);
             return DevCardUseResult.CARD_NOT_SUPPORTED;
         }
 
@@ -780,7 +879,7 @@ public class GameService {
         player.removeDevCard(ownedCard.get());
         player.markDevCardUsedOnTurn(currentTurnId);
         publishDevCards(player);
-        System.out.println("Dev cards: " + player.getDevCards());
+        log.info("player {} dev cards after use: {}", playerId, player.getDevCards());
         return DevCardUseResult.OK;
     }
 

@@ -22,6 +22,9 @@ import org.springframework.messaging.simp.user.SimpUserRegistry;
 import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Controller
 public class LobbyController {
     private final LobbyService lobbyService;
@@ -41,7 +44,6 @@ public class LobbyController {
 
     // @GetMapping("/lobby")
     // public String lobby(){
-    //     System.out.println("Received message in lobby controller");
     //     // DOTO: 
     //     // if lobby.gameStarted redirect to game page
     //     // else return lobby page
@@ -51,7 +53,7 @@ public class LobbyController {
     @MessageMapping("/lobby.ack")
     @SendTo("/topic/lobby")
     public JoinResponse ack(JoinMessage message, SimpMessageHeaderAccessor headerAccessor) {
-        System.out.println("Attempting to ack player: " + message.getPlayerName() + " " + message.getPlayerId());
+        log.info("attempting to ack player {} ({})", message.getPlayerName(), message.getPlayerId());
         
         try{
             PlayerLobbyState newPlayer = lobbyService.ackPlayer(message.getPlayerId(),message.getPlayerName());
@@ -68,7 +70,7 @@ public class LobbyController {
 
     @MessageMapping("/lobby.join")
     public void join(JoinMessage message, SimpMessageHeaderAccessor headerAccessor) {
-        System.out.println("Received join request from player: " + message.getPlayerName());
+        log.info("received join request from player {}", message.getPlayerName());
         String senderSessionId = headerAccessor.getSessionId();
         try {
             PlayerLobbyState newPlayer = lobbyService.addPlayer(message.getPlayerName());
@@ -84,7 +86,7 @@ public class LobbyController {
                 );
             }
         } catch (IllegalArgumentException e) {
-            System.err.println("Error joining lobby: " + e.getMessage());
+            log.error("error joining lobby for player {}", message.getPlayerName(), e);
             if (senderSessionId != null) {
                 simpMessagingTemplate.convertAndSendToUser(
                     senderSessionId,
@@ -107,7 +109,7 @@ public class LobbyController {
     @MessageMapping("/lobby.opened")
     @SendToUser("/queue/lobby")
     public PageOpenResponse opened(GeneralMessage message) {
-        System.out.println("Received lobby opened event from player: " + message.getPlayerId());
+        log.info("received lobby opened event from player {}", message.getPlayerId());
         PlayerLobbyState player = lobbyService.getPlayerById(message.getPlayerId());
         PlayerLobbyState[] players = lobbyService.getPlayers();
         return new PageOpenResponse("success", players, player);
@@ -126,7 +128,7 @@ public class LobbyController {
     @MessageMapping("/lobby.leave")
     @SendTo("/topic/lobby")
     public LeaveResponse leave(GeneralMessage message) {
-        System.out.println("Received leave request from player: " + message.getPlayerId());
+        log.info("received leave request from player {}", message.getPlayerId());
         boolean removed = lobbyService.removePlayerById(message.getPlayerId());
         if (removed) {
             return new LeaveResponse("ok", message.getPlayerId());
