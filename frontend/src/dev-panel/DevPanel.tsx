@@ -40,6 +40,35 @@ const ACTION_PHASES = new Set<TurnPhase>([
   "KNIGHT_TAKE_RESOURCE_ACTION",
 ]);
 
+type PriceItem = {
+  resource: Exclude<Resource, "DESERT">;
+  count: number;
+};
+
+const DEV_CARD_PRICE: PriceItem[] = [
+  { resource: "WHEAT", count: 1 },
+  { resource: "STONE", count: 1 },
+  { resource: "SHEEP", count: 1 },
+];
+
+function PricePopover({ price }: { price: PriceItem[] }) {
+  const expandedPrice = price.flatMap((item) => Array.from({ length: item.count }, () => item.resource));
+
+  return (
+    <div className="price-popover" aria-hidden="true">
+      {expandedPrice.map((resource, index) => (
+        <span key={`${resource}-${index}`} className="price-popover-item">
+          <img
+            className="price-popover-image"
+            src={resourceToResourceCardImage.get(resource)}
+            alt=""
+          />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 interface DevPanelProps {
   client: Client | null;
 }
@@ -628,9 +657,12 @@ export default function DevPanel({ client }: DevPanelProps) {
 
         {(filteredDevCards.length > 0 || client) && (
           <div className="dev-panel">
-            <button className="dev-card-slot" type="button" onClick={buyDevCard}>
-              <span className="dev-card-name">BUY DEV CARD</span>
-            </button>
+            <div className="dev-card-item dev-card-price-anchor">
+              <button className="dev-card-slot" type="button" onClick={buyDevCard}>
+                <span className="dev-card-name">BUY DEV CARD</span>
+              </button>
+              <PricePopover price={DEV_CARD_PRICE} />
+            </div>
 
             {filteredDevCards.map(([devCard, count]) => (
               <div key={devCard} className="dev-card-item">
