@@ -2,10 +2,12 @@ package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.board_models.Color;
+import com.catanteam.catan.model.board_models.ResourceBank;
 import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
+import com.catanteam.catan.model.game_models.Shop;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
@@ -18,6 +20,7 @@ import com.catanteam.catan.model.game_models.devcards.DevCard;
 import com.catanteam.catan.model.game_models.devcards.DevCardOrginizer;
 import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
 import com.catanteam.catan.model.game_models.devcards.DevHandler;
+import com.catanteam.catan.model.game_models.devcards.DevBank;
 import com.catanteam.catan.model.game_models.devcards.OwnedDevCard;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
@@ -57,10 +60,11 @@ public class GameService {
     private final List<TurnEvent> turnEvents;
     private final SimpMessagingTemplate simpMessagingTemplate;
     private final DevCardOrginizer devCardOrginizer;
+    private final DevBank devCardBank;
 
     private final BlockingQueue<GameCommand> commandQueue = new LinkedBlockingQueue<>();
     private final Set<String> readyPlayers;
-
+    // private final
     private volatile Thread gameLoopThread;
 
     public GameService(
@@ -75,6 +79,7 @@ public class GameService {
         this.readyPlayers = new HashSet<>();
         this.gameLoopThread = null;
         this.devCardOrginizer = orginizer;
+        this.devCardBank = new DevBank();
 
         // turnId is initialised to 1 in the AtomicInteger field declaration
         this.gameState.setCurrentPlayerIndex(-1);
@@ -717,7 +722,25 @@ public class GameService {
             return;
         }
 
+        if (this.gameState.getCycle() < 2){
+            boardService.buildHouse(row, col, playerId);
+            return;
+        }
+
+
+        // check if user has enough resources
+        Player player = this.gameState.getPlayers().get(playerId);
+        if(!player.hasResources(Shop.HOUSE_PRICE)){
+            log.error("player {} has not enough resources", playerId);
+            return;
+        }
+
+        ResourceBank resourceBank = this.boardService.resourceBank;
+        resourceBank.giveResources(Shop.HOUSE_PRICE);
+        player.dropResources(Shop.HOUSE_PRICE);
+
         boardService.buildHouse(row, col, playerId);
+        boardService.publishResources(player);
     }
 
     private void upgradeHouseIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
@@ -727,7 +750,19 @@ public class GameService {
             return;
         }
 
+        // check if user has enough resources
+        Player player = this.gameState.getPlayers().get(playerId);
+        if(!player.hasResources(Shop.UPGRADE_PRICE)){
+            log.error("player {} has not enough resources", playerId);
+            return;
+        }
+
+        ResourceBank resourceBank = this.boardService.resourceBank;
+        resourceBank.giveResources(Shop.UPGRADE_PRICE);
+        player.dropResources(Shop.UPGRADE_PRICE);
+
         boardService.upgradeHouse(row, col, playerId);
+        boardService.publishResources(player);
     }
 
     private void buildRoadIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
@@ -737,7 +772,24 @@ public class GameService {
             return;
         }
 
+        if (this.getCurrentPhase()==TurnPhase.ROAD_ACTION){
+            boardService.buildRoad(row, col, playerId);
+            return;
+        }
+        
+        // check if user has enough resources
+        Player player = this.gameState.getPlayers().get(playerId);
+        if(!player.hasResources(Shop.ROAD_PRICE)){
+            log.error("player {} has not enough resources", playerId);
+            return;
+        }
+
+        ResourceBank resourceBank = this.boardService.resourceBank;
+        resourceBank.giveResources(Shop.ROAD_PRICE);
+        player.dropResources(Shop.ROAD_PRICE);
+
         boardService.buildRoad(row, col, playerId);
+        boardService.publishResources(player);
     }
 
     public synchronized String getCurrentPlayerId() {
@@ -814,7 +866,81 @@ public class GameService {
         );
     }
 
+    public synchronized CompletableFuture<AdvanceTurnResponseType> submitBuyDevCard(String playerId, int turnId, TurnPhase turnPhase) {
+        AdvanceTurnResponseType preflight = validateBuyDevCard(playerId, turnId, turnPhase);
+        if (preflight != AdvanceTurnResponseType.OK) {
+            return CompletableFuture.completedFuture(preflight);
+        }
+
+        return submitCommand(
+            () -> buyDevCardInternal(playerId, turnId, turnPhase),
+            AdvanceTurnResponseType.PHASE_MISMATCH
+        );
+    }
+
+    private AdvanceTurnResponseType validateBuyDevCard(String playerId, int turnId, TurnPhase turnPhase) {
+        AdvanceTurnResponseType validation = validateCurrentPlayerTurnAndPhase(playerId, turnId, turnPhase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+        if (turnPhase != TurnPhase.PLAYER_ACTION) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return AdvanceTurnResponseType.INTERNAL_ERROR;
+        }
+        return AdvanceTurnResponseType.OK;
+    }
+
+    private AdvanceTurnResponseType buyDevCardInternal(String playerId, int turnId, TurnPhase turnPhase) {
+        AdvanceTurnResponseType validation = validateBuyDevCard(playerId, turnId, turnPhase);
+        if (validation != AdvanceTurnResponseType.OK) {
+            return validation;
+        }
+
+        Player player = this.gameState.getPlayers().get(playerId);
+        if(!player.hasResources(Shop.DEVCARD_PRICE)){
+            log.error("player has no resoures for buying DevCard!!!");
+            return AdvanceTurnResponseType.INTERNAL_ERROR;
+        }
+
+        if(!this.devCardBank.hasCards()){
+            log.error("DevBank is empty!!!");
+            return AdvanceTurnResponseType.INTERNAL_ERROR;
+        }
+
+        ResourceBank resourceBank = this.boardService.resourceBank;
+        resourceBank.giveResources(Shop.DEVCARD_PRICE);
+        player.dropResources(Shop.DEVCARD_PRICE);
+
+        DevCard card = this.devCardBank.get();
+        if (card == null) {
+            // this with 99.999999... probability will never run
+            return AdvanceTurnResponseType.INTERNAL_ERROR;
+        }
+        if (card == DevCard.VICTORY_POINT) {
+            player.giveDevCard(card, 1, this.gameState.getTurnId(), true);
+            DevHandler handler = this.devCardOrginizer.getHandler(card);
+            if (handler == null) {
+                log.error("cannot use bought victory point card because no handler exists");
+                return AdvanceTurnResponseType.INTERNAL_ERROR;
+            }
+            handler.handleDev(this.getGameContext());
+        } else {
+            player.giveDevCard(card, 1, this.gameState.getTurnId());
+        }
+
+        boardService.publishResources(player);
+        publishDevCards(player);
+        return AdvanceTurnResponseType.OK;
+    }
+
     private DevCardUseResult validateDevCardUse(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
+        if (card == DevCard.VICTORY_POINT) {
+            return DevCardUseResult.CARD_NOT_SUPPORTED;
+        }
+
         AdvanceTurnResponseType validation = validateCurrentPlayerTurnAndPhase(playerId, turnId, turnPhase);
         if (validation == AdvanceTurnResponseType.NOT_YOUR_TURN) {
             return DevCardUseResult.NOT_YOUR_TURN;
@@ -867,6 +993,10 @@ public class GameService {
     }
 
     private DevCardUseResult useDevCardInternal(DevCard card,String playerId, int turnId,TurnPhase turnPhase){
+        if (card == DevCard.VICTORY_POINT) {
+            return DevCardUseResult.CARD_NOT_SUPPORTED;
+        }
+
         if(!this.getCurrentPlayerId().equals(playerId)){
             log.error(
                 "cannot use dev card because it is not player's turn: requestedPlayerId={}, currentPlayerId={}",

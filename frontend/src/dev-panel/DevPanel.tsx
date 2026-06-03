@@ -2,10 +2,12 @@ import type {Client} from "@stomp/stompjs";
 import {useEffect, useState} from "react";
 import "./DevPanel.css";
 import {useDevCards, useResources} from "../hooks.ts";
+import {DevCard} from "../GeneralTypes.ts";
 import type {DevCard as DevCardType, TurnPhase} from "../GeneralTypes.ts";
 import {UseDevCardRequest} from "./messages/requests/UseDevCardRequest.ts";
 import {
   DROP_CARDS_TOPIC_URL,
+  GAME_BUY_DEV_CARD,
   EVENT_TOPIC_URL,
   GAME_DROP_CARDS,
   GAME_SYNC,
@@ -25,6 +27,7 @@ import {MonopolyResourceRequest} from "./messages/requests/MonopolyResourceReque
 import {YearOfPlentyResourceRequest} from "./messages/requests/YearOfPlentyResourceRequest.ts";
 import {KnightTakeResourceRequest} from "./messages/requests/KnightTakeResourceRequest.ts";
 import {DropCardsRequest} from "./messages/requests/DropCardsRequest.ts";
+import {BuyDevCardRequest} from "./messages/requests/BuyDevCardRequest.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
 import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
@@ -314,6 +317,10 @@ export default function DevPanel({ client }: DevPanelProps) {
 
   const acceptDevCardUse = () => {
     if (!client || !selectedDevCard) return;
+    if (selectedDevCard === DevCard.VICTORY_POINT) {
+      setSelectedDevCard(null);
+      return;
+    }
 
     const playerId = localStorage.getItem("playerId") ?? "";
     const { turnId, turnPhase } = getTurnRequestMetadata();
@@ -325,6 +332,19 @@ export default function DevPanel({ client }: DevPanelProps) {
     });
 
     setSelectedDevCard(null);
+  };
+
+  const buyDevCard = () => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    const { turnId, turnPhase } = getTurnRequestMetadata();
+    if (!playerId || !turnPhase) return;
+
+    client.publish({
+      destination: GAME_BUY_DEV_CARD,
+      body: JSON.stringify(new BuyDevCardRequest(playerId, turnId, turnPhase as TurnPhase)),
+    });
   };
 
   const selectMonopolyResource = (resource: Resource) => {
@@ -427,7 +447,7 @@ export default function DevPanel({ client }: DevPanelProps) {
     setKnightTargetPlayerIds([]);
   };
 
-  if (filteredDevCards.length === 0 && !monopolyPromptOpen && !yearOfPlentyPromptOpen && !dropCardsPromptOpen && knightTargetPlayerIds.length === 0) return null;
+  if (!client && filteredDevCards.length === 0 && !monopolyPromptOpen && !yearOfPlentyPromptOpen && !dropCardsPromptOpen && knightTargetPlayerIds.length === 0) return null;
 
   return (
     <>
@@ -606,20 +626,25 @@ export default function DevPanel({ client }: DevPanelProps) {
           </div>
         )}
 
-        {filteredDevCards.length > 0 && (
+        {(filteredDevCards.length > 0 || client) && (
           <div className="dev-panel">
+            <button className="dev-card-slot" type="button" onClick={buyDevCard}>
+              <span className="dev-card-name">BUY DEV CARD</span>
+            </button>
+
             {filteredDevCards.map(([devCard, count]) => (
               <div key={devCard} className="dev-card-item">
                 <button
                     className="dev-card-slot"
                     type="button"
+                    disabled={devCard === DevCard.VICTORY_POINT}
                     onClick={() => setSelectedDevCard(devCard)}
                 >
                     <span className="dev-card-name">{devCard}</span>
                     <span className="dev-card-count">{count}</span>
                 </button>
 
-                {selectedDevCard === devCard && (
+                {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && (
                     <div className="dev-card-confirm" role="group" aria-label={`Use ${devCard}`}>
                       <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
                         X

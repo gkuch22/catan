@@ -31,14 +31,14 @@ public class BoardService {
   private final GameState gameState;
 
   private Board board;
-  private ResourceBank resourceBank;
+  public ResourceBank resourceBank;
 
 
   private void publishBoard(){
     messagingTemplate.convertAndSend("/topic/board", this.board);
   }
 
-  private void publishResources(Player player){
+  public void publishResources(Player player){
     messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/resources", player.getResources());
   }
 

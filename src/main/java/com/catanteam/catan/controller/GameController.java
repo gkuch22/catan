@@ -18,12 +18,15 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.YearOfPlentyAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.KnightMoveRobberAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.KnightTakeResourceAction;
+import com.catanteam.catan.model.game_models.messages.requests.BuyDevCardRequest;
 import com.catanteam.catan.model.game_models.messages.requests.DropCardsRequest;
 import com.catanteam.catan.model.game_models.messages.requests.KnightMoveRobberRequest;
 import com.catanteam.catan.model.game_models.messages.requests.KnightTakeResourceRequest;
 import com.catanteam.catan.model.game_models.messages.requests.MonopolyResourceRequest;
 import com.catanteam.catan.model.game_models.messages.requests.UseDevCardRequest;
 import com.catanteam.catan.model.game_models.messages.requests.YearOfPlentyResourceRequest;
+import com.catanteam.catan.model.game_models.messages.responses.EventType;
+import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -120,6 +123,27 @@ public class GameController {
             .submitUseDevCard(req.getDevCard(), req.getPlayerId(), req.getTurnId(), req.getTurnPhase())
             .thenAccept(result -> {
                 log.info("use dev card request {} -> {}", req, result);
+                sendTurnDelayIfNeeded(user, result);
+            });
+    }
+
+    @MessageMapping("/game.buyDevCard")
+    public synchronized void buyDevCard(BuyDevCardRequest req, SimpMessageHeaderAccessor headerAccessor){
+        String user = headerAccessor.getSessionId();
+        this.gameService
+            .submitBuyDevCard(req.getPlayerId(), req.getTurnId(), req.getTurnPhase())
+            .thenAccept(result -> {
+                log.info("buy dev card request {} -> {}", req, result);
+                if (result == AdvanceTurnResponseType.OK) {
+                    this.sendPrivateMessage(user, new GeneralResponse(
+                        "COMPLETE",
+                        EventType.DEV_CARD_BOUGHT.name(),
+                        this.gameService.getCurrentPlayerId(),
+                        this.gameService.getTurnId(),
+                        this.gameService.getCurrentPhase()
+                    ));
+                    return;
+                }
                 sendTurnDelayIfNeeded(user, result);
             });
     }

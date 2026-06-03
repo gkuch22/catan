@@ -6,7 +6,8 @@ public enum AdvanceTurnResponseType {
     OK("OK"),
     TURN_ID_MISMATCH("TURN_ID_MISMATCH"),
     NOT_YOUR_TURN("NOT_YOUR_TURN"),
-    PHASE_MISMATCH("PHASE_MISMATCH");
+    PHASE_MISMATCH("PHASE_MISMATCH"),
+    INTERNAL_ERROR("INTERNAL_ERROR");
 
     private final String value;
 
