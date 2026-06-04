@@ -58,7 +58,7 @@ class GameServiceTest {
     gameState.setCurrentPlayerIndex(0);
     gameState.incTurnId();
     List<TurnEvent> turnEvents = new ArrayList<>();
-    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, mock(GameCommandSink.class));
+    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, null, mock(GameCommandSink.class));
     turnEvents.add(new TurnEvent(0, List.of(new PlayAction()), ctx));
     gameState.setCurrentTurn(new TurnState(turnEvents));
 
@@ -73,11 +73,13 @@ class GameServiceTest {
 
     assertEquals(
         DevCardUseResult.OK,
-        useDevCard.invoke(gameService, DevCard.VICTORY_POINT, "p1", gameState.getTurnId(), TurnPhase.PLAYER_ACTION)
+        useDevCard.invoke(gameService, DevCard.KNIGHT, "p1", gameState.getTurnId(), TurnPhase.PLAYER_ACTION)
     );
+    gameState.setCurrentTurn(new TurnState(List.of(new TurnEvent(0, List.of(new PlayAction()), ctx))));
+
     assertEquals(
         DevCardUseResult.CARD_ALREADY_USED_THIS_TURN,
-        useDevCard.invoke(gameService, DevCard.KNIGHT, "p1", gameState.getTurnId(), TurnPhase.PLAYER_ACTION)
+        useDevCard.invoke(gameService, DevCard.MONOPOLY, "p1", gameState.getTurnId(), TurnPhase.PLAYER_ACTION)
     );
   }
 

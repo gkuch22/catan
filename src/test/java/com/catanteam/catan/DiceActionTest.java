@@ -36,7 +36,7 @@ class DiceActionTest {
     gameState.setCurrentPlayerIndex(0);
     gameState.incTurnId();
     BoardService boardService = mock(BoardService.class);
-    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, mock(GameCommandSink.class));
+    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, null, mock(GameCommandSink.class));
     DiceAction diceAction = new FixedDiceAction(3, 4);
     List<TurnEvent> turnEvents = new ArrayList<>(List.of(
         new TurnEvent(30_000L, List.of(diceAction), ctx),
@@ -59,6 +59,7 @@ class DiceActionTest {
         ctx.getGameState(),
         ctx.getMessagingTemplate(),
         ctx.getBoardService(),
+        ctx.getAchievemnts(),
         ctx.getCommandSink()
     );
   }

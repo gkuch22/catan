@@ -33,6 +33,9 @@ public class BoardService {
   private Board board;
   public ResourceBank resourceBank;
 
+  public Board getBoard() {
+    return this.board;
+  }
 
   private void publishBoard(){
     messagingTemplate.convertAndSend("/topic/board", this.board);

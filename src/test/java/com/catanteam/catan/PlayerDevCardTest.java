@@ -15,18 +15,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PlayerDevCardTest {
 
   @Test
-  void initializesWithOneOfEachDevCard() {
+  void initializesWithTwoOfEachDevCard() {
     Player player = new Player("Player 1", "p1", Color.RED);
 
     for (DevCard devCard : DevCard.values()) {
-      assertEquals(1, player.getDevCards().get(devCard));
+      assertEquals(2, player.getDevCards().get(devCard));
     }
   }
 
   @Test
   void remembersTurnCardWasBoughtAndBlocksSameTurnPlay() {
     Player player = new Player("Player 1", "p1", Color.RED);
-    removeInitialCard(player, DevCard.KNIGHT);
+    removePlayableCards(player, DevCard.KNIGHT, 3);
 
     player.giveDevCard(DevCard.KNIGHT, 1, 3);
 
@@ -39,7 +39,7 @@ class PlayerDevCardTest {
   @Test
   void removesOnlyThePlayedOwnedCard() {
     Player player = new Player("Player 1", "p1", Color.RED);
-    removeInitialCard(player, DevCard.MONOPOLY);
+    removePlayableCards(player, DevCard.MONOPOLY, 4);
     player.giveDevCard(DevCard.MONOPOLY, 1, 2);
     player.giveDevCard(DevCard.MONOPOLY, 1, 4);
 
@@ -64,10 +64,11 @@ class PlayerDevCardTest {
     assertFalse(player.hasUsedDevCardOnTurn(6));
   }
 
-  private void removeInitialCard(Player player, DevCard devCard) {
-    Optional<OwnedDevCard> initialCard = player.getPlayableDevCard(devCard, 0);
-
-    assertTrue(initialCard.isPresent());
-    assertTrue(player.removeDevCard(initialCard.get()));
+  private void removePlayableCards(Player player, DevCard devCard, int turnId) {
+    Optional<OwnedDevCard> playableCard = player.getPlayableDevCard(devCard, turnId);
+    while (playableCard.isPresent()) {
+      assertTrue(player.removeDevCard(playableCard.get()));
+      playableCard = player.getPlayableDevCard(devCard, turnId);
+    }
   }
 }

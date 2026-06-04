@@ -39,7 +39,7 @@ class YearOfPlentyHandlerTest {
     SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
     BoardService boardService = mock(BoardService.class);
     GameCommandSink commandSink = mock(GameCommandSink.class);
-    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, commandSink);
+    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, null, commandSink);
     TurnEvent turnEvent = new TurnEvent(5_000L, List.of(new PlayAction()), ctx);
     gameState.setCurrentTurn(new TurnState(List.of(turnEvent)));
 
@@ -60,7 +60,7 @@ class YearOfPlentyHandlerTest {
     when(boardService.canTakeResourcesFromBank(resources)).thenReturn(true);
 
     YearOfPlentyAction action = new YearOfPlentyAction();
-    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, mock(GameCommandSink.class));
+    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, null, mock(GameCommandSink.class));
     GameStep step = new GameStep(TurnPhase.YEAR_OF_PLENTY_ACTION, new YearOfPlentyAction.YearOfPlentyMetaData(resources));
 
     action.validateAction(ctx, step);
@@ -77,7 +77,7 @@ class YearOfPlentyHandlerTest {
 
     BoardService boardService = mock(BoardService.class);
     YearOfPlentyAction action = new YearOfPlentyAction();
-    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, mock(GameCommandSink.class));
+    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, null, mock(GameCommandSink.class));
 
     action.onComplete(ctx, EventCompletionReason.NATURAL_END, null);
 

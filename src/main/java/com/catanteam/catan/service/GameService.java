@@ -2,7 +2,11 @@ package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.board_models.Color;
+import com.catanteam.catan.model.board_models.Edge;
+import com.catanteam.catan.model.board_models.House;
 import com.catanteam.catan.model.board_models.ResourceBank;
+import com.catanteam.catan.model.board_models.Road;
+import com.catanteam.catan.model.board_models.Vertex;
 import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
@@ -16,6 +20,11 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
+import com.catanteam.catan.model.game_models.achievements.Achievement;
+import com.catanteam.catan.model.game_models.achievements.AchievementType;
+import com.catanteam.catan.model.game_models.achievements.LargestArmyAchievement;
+import com.catanteam.catan.model.game_models.achievements.LongestRoadAchievement;
+import com.catanteam.catan.model.game_models.achievements.LongestRoadAchievement.LongestRoadTriggerType;
 import com.catanteam.catan.model.game_models.devcards.DevCard;
 import com.catanteam.catan.model.game_models.devcards.DevCardOrginizer;
 import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
@@ -35,6 +44,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -64,6 +74,7 @@ public class GameService {
 
     private final BlockingQueue<GameCommand> commandQueue = new LinkedBlockingQueue<>();
     private final Set<String> readyPlayers;
+    private final Map<AchievementType,Achievement> achievements;
     // private final
     private volatile Thread gameLoopThread;
 
@@ -80,6 +91,10 @@ public class GameService {
         this.gameLoopThread = null;
         this.devCardOrginizer = orginizer;
         this.devCardBank = new DevBank();
+        this.achievements = new HashMap<>(Map.of(
+            AchievementType.LARGEST_ARMY, new LargestArmyAchievement(),
+            AchievementType.LONGEST_ROAD, new LongestRoadAchievement()
+        ));
 
         // turnId is initialised to 1 in the AtomicInteger field declaration
         this.gameState.setCurrentPlayerIndex(-1);
@@ -87,7 +102,8 @@ public class GameService {
     }
 
     private GameContext getGameContext(){
-        return new GameContext(this.gameState, simpMessagingTemplate, this.boardService, new GameCommandSink() {
+        return new GameContext(this.gameState, simpMessagingTemplate, this.boardService,
+            this.achievements, new GameCommandSink() {
             @Override
             public void submitEventTimeout(int turnId, int eventIndex) {
                 GameService.this.submitEventTimeout(turnId, eventIndex);
@@ -724,6 +740,7 @@ public class GameService {
 
         if (this.gameState.getCycle() < 2){
             boardService.buildHouse(row, col, playerId);
+            triggerLongestRoadAchievementIfHouseBuilt(playerId, row, col);
             return;
         }
 
@@ -740,6 +757,7 @@ public class GameService {
         player.dropResources(Shop.HOUSE_PRICE);
 
         boardService.buildHouse(row, col, playerId);
+        triggerLongestRoadAchievementIfHouseBuilt(playerId, row, col);
         boardService.publishResources(player);
     }
 
@@ -774,6 +792,7 @@ public class GameService {
 
         if (this.getCurrentPhase()==TurnPhase.ROAD_ACTION){
             boardService.buildRoad(row, col, playerId);
+            triggerLongestRoadAchievementIfRoadBuilt(playerId, row, col);
             return;
         }
         
@@ -789,7 +808,76 @@ public class GameService {
         player.dropResources(Shop.ROAD_PRICE);
 
         boardService.buildRoad(row, col, playerId);
+        triggerLongestRoadAchievementIfRoadBuilt(playerId, row, col);
         boardService.publishResources(player);
+    }
+
+    private void triggerLongestRoadAchievementIfHouseBuilt(String playerId, int row, int col) {
+        if (!playerOwnsHouseAt(playerId, row, col)) {
+            return;
+        }
+
+        triggerLongestRoadAchievement(playerId, LongestRoadTriggerType.HOUSE_BUILT, row, col);
+    }
+
+    private void triggerLongestRoadAchievementIfRoadBuilt(String playerId, int row, int col) {
+        if (!playerOwnsRoadAt(playerId, row, col)) {
+            return;
+        }
+
+        triggerLongestRoadAchievement(playerId, LongestRoadTriggerType.ROAD_BUILT, row, col);
+    }
+
+    private boolean playerOwnsHouseAt(String playerId, int row, int col) {
+        if (this.boardService.getBoard() == null) {
+            return false;
+        }
+
+        Vertex vertex = this.boardService.getBoard().getVertexAt(row, col);
+        if (vertex == null) {
+            return false;
+        }
+
+        House house = vertex.getHouse();
+        return house != null
+            && house.getOwner() != null
+            && playerId.equals(house.getOwner().getId());
+    }
+
+    private boolean playerOwnsRoadAt(String playerId, int row, int col) {
+        if (this.boardService.getBoard() == null) {
+            return false;
+        }
+
+        Edge edge = this.boardService.getBoard().getEdgeAt(row, col);
+        if (edge == null) {
+            return false;
+        }
+
+        Road road = edge.getRoad();
+        return road != null
+            && road.getOwner() != null
+            && playerId.equals(road.getOwner().getId());
+    }
+
+    private void triggerLongestRoadAchievement(
+        String playerId,
+        LongestRoadTriggerType triggerType,
+        int row,
+        int col
+    ) {
+        Achievement achievement = this.achievements.get(AchievementType.LONGEST_ROAD);
+        if (achievement == null) {
+            return;
+        }
+
+        achievement.acheive(new LongestRoadAchievement.LongestRoadData(
+            getGameContext(),
+            playerId,
+            triggerType,
+            row,
+            col
+        ));
     }
 
     public synchronized String getCurrentPlayerId() {

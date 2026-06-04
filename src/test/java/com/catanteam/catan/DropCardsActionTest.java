@@ -44,7 +44,7 @@ class DropCardsActionTest {
     gameState.setCurrentPlayerIndex(0);
     BoardService boardService = new BoardService(mock(SimpMessagingTemplate.class), gameState);
     DropCardsAction action = new DropCardsAction();
-    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, mock(GameCommandSink.class));
+    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, null, mock(GameCommandSink.class));
     List<Resource> selectedResources = List.of(Resource.WOOD, Resource.WOOD, Resource.WOOD, Resource.WOOD);
     action.onStart(ctx);
     assertFalse(action.validateAction(ctx, new GameStep(
@@ -75,7 +75,7 @@ class DropCardsActionTest {
     gameState.setCurrentPlayerIndex(0);
     BoardService boardService = new BoardService(mock(SimpMessagingTemplate.class), gameState);
     DropCardsAction action = new DropCardsAction();
-    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, mock(GameCommandSink.class));
+    GameContext ctx = new GameContext(gameState, mock(SimpMessagingTemplate.class), boardService, null, mock(GameCommandSink.class));
     action.onStart(ctx);
 
     assertFalse(action.validateAction(ctx, new GameStep(

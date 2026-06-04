@@ -7,6 +7,10 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventCompletionReason;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
+import com.catanteam.catan.model.game_models.achievements.Achievement;
+import com.catanteam.catan.model.game_models.achievements.AchievementType;
+import com.catanteam.catan.model.game_models.achievements.LongestRoadAchievement;
+import com.catanteam.catan.model.game_models.achievements.LongestRoadAchievement.LongestRoadTriggerType;
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 
@@ -39,6 +43,26 @@ public class RoadBuildingRoadAction extends EventAction {
             ctx.getGameState().getCurrentPlayerId()
         );
         ctx.getMessagingTemplate().convertAndSend("/topic/board", board);
+        triggerLongestRoadAchievement(ctx);
+    }
+
+    private void triggerLongestRoadAchievement(GameContext ctx) {
+        if (ctx.getAchievemnts() == null) {
+            return;
+        }
+
+        Achievement achievement = ctx.getAchievemnts().get(AchievementType.LONGEST_ROAD);
+        if (achievement == null) {
+            return;
+        }
+
+        achievement.acheive(new LongestRoadAchievement.LongestRoadData(
+            ctx,
+            ctx.getGameState().getCurrentPlayerId(),
+            LongestRoadTriggerType.ROAD_BUILT,
+            -1,
+            -1
+        ));
     }
 
     @Override

@@ -91,6 +91,7 @@ public class DiceAction extends EventAction{
             ctx.getGameState(),
             ctx.getMessagingTemplate(),
             ctx.getBoardService(),
+            ctx.getAchievemnts(),
             ctx.getCommandSink()
         );
     }

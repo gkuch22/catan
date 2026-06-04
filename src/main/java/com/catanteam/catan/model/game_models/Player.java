@@ -23,6 +23,9 @@ public class Player {
   private final AtomicInteger knightsUsed;
   private final Color color;
   private int lastDevCardUseTurnId = -1;
+  private int longestRoad;
+  private boolean hasLongesRoad;
+  private boolean hasLargestArmy;
 
   public Player(String name, String id, Color color){
     this.name = name;
@@ -31,6 +34,9 @@ public class Player {
     this.points = new AtomicInteger(0);
     this.victoryPoints = new AtomicInteger(0);
     this.knightsUsed = new AtomicInteger(0);
+    this.longestRoad = 0;
+    this.hasLargestArmy = false;
+    this.hasLongesRoad = false;
     initializeDevCards();
   }
 
@@ -143,8 +149,9 @@ public class Player {
     return this.points.get();
   }
 
-  public int incPoint(){
-    return this.points.incrementAndGet();
+  public int incPoints(int value){
+    this.points.set(this.getPoint()+value);
+    return this.points.get();
   }
 
   public int getVictoryPoints(){

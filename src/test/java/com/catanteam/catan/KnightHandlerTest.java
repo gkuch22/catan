@@ -15,6 +15,9 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.KnightTakeResourceAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
+import com.catanteam.catan.model.game_models.achievements.Achievement;
+import com.catanteam.catan.model.game_models.achievements.AchievementType;
+import com.catanteam.catan.model.game_models.achievements.LargestArmyAchievement;
 import com.catanteam.catan.model.game_models.devcards.handlers.KnightHandler;
 import com.catanteam.catan.service.BoardService;
 import org.junit.jupiter.api.Test;
@@ -45,7 +48,13 @@ class KnightHandlerTest {
     when(boardService.getHexAt(0, 1)).thenReturn(new Hex(0, 1, Resource.WOOD));
     when(boardService.getOtherHouseOwnerIdsAroundHex(0, 1, "p1")).thenReturn(List.of("p2", "p3"));
     GameCommandSink commandSink = mock(GameCommandSink.class);
-    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, commandSink);
+    GameContext ctx = new GameContext(
+        gameState,
+        messagingTemplate,
+        boardService,
+        Map.<AchievementType, Achievement>of(AchievementType.LARGEST_ARMY, new LargestArmyAchievement()),
+        commandSink
+    );
     TurnEvent turnEvent = new TurnEvent(5_000L, List.of(new PlayAction()), ctx);
     gameState.setCurrentTurn(new TurnState(List.of(turnEvent)));
 
