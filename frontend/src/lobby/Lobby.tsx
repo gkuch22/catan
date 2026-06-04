@@ -44,6 +44,7 @@ function Lobby() {
     new EventOrganizer({
       [LobbyEventType.JOIN]: (event: JoinResponse) => {
         // update player list and set current player id if the event is for the current player
+        console.log(event);
         if (event.status === 'error') {
           setStatusMessage(event.status)
           return
