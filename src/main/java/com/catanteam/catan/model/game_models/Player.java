@@ -31,7 +31,7 @@ public class Player {
     this.name = name;
     this.id = id;
     this.color = color;
-    this.points = new AtomicInteger(8);
+    this.points = new AtomicInteger(6);
     this.victoryPoints = new AtomicInteger(0);
     this.knightsUsed = new AtomicInteger(0);
     this.longestRoad = 0;
@@ -87,6 +87,18 @@ public class Player {
     return counts;
   }
 
+  public int getUnusedBoughtDevCardCount() {
+    int count = 0;
+    for (List<OwnedDevCard> cards : this.devCardInventory.values()) {
+      for (OwnedDevCard card : cards) {
+        if (card.getBoughtTurnId() >= 0 && (!card.isUsed() || card.getType() == DevCard.VICTORY_POINT)) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
   public void giveDevCard(DevCard devCard, int count, int boughtTurnId){
     giveDevCard(devCard, count, boughtTurnId, false);
   }
@@ -99,7 +111,7 @@ public class Player {
   }
 
   public void giveDevCard(DevCard devCard, int count){
-    giveDevCard(devCard, count, -1);
+    giveDevCard(devCard, count, 0);
   }
 
   public boolean hasPlayableDevCard(DevCard devCard, int currentTurnId) {

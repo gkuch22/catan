@@ -6,7 +6,7 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
 
-import com.catanteam.catan.model.game_models.PlayerStats;
+import com.catanteam.catan.model.game_models.PlayerFinishStats;
 import com.catanteam.catan.service.GameService;
 
 import lombok.RequiredArgsConstructor;
@@ -22,7 +22,7 @@ public class FinishController {
     
     @MessageMapping("/playerStats")
     @SendTo("/queue/stats")
-    public List<PlayerStats> getPlayerStats(){
-        return gameService.getPlayerStats();
+    public List<PlayerFinishStats> getPlayerStats(){
+        return gameService.getPlayerFinishStats();
     }
 }

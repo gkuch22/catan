@@ -3,9 +3,10 @@ import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
 import type {Board} from "./board/types.ts";
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
-import {GAME_DEV_CARDS, GAME_SYNC, GAME_USER_QUEUE_URL} from "./control_pannel/GameConfig.ts";
+import {GAME_DEV_CARDS, GAME_SCOREBOARD, GAME_SYNC, GAME_USER_QUEUE_URL} from "./control_pannel/GameConfig.ts";
 import { getTurnRequestMetadata, reloadOnTurnDelay } from "./turnSnapshot.ts";
 import type { AbstractResponse } from "./control_pannel/messages/responses/abstract_response.ts";
+import type { PlayerGameStat } from "./scoreboard-panel/player_game_stats.ts";
 
 
 export function useStompClient(): Client | null {
@@ -132,6 +133,33 @@ export function useBoard(client: Client | null): Board | null {
   }, [client]);
 
   return board;
+}
+
+export function useScoreboard(client: Client | null): PlayerGameStat[] {
+  const [players, setPlayers] = useState<PlayerGameStat[]>([]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem('playerId');
+    if (!playerId) return;
+
+    const scoreboardSubscription = client.subscribe(
+      `/game/scoreboard/${playerId}`,
+      (msg) => { setPlayers(JSON.parse(msg.body) as PlayerGameStat[]); }
+    );
+
+    client.publish({
+      destination: GAME_SCOREBOARD,
+      body: JSON.stringify({ playerId }),
+    });
+
+    return () => {
+      scoreboardSubscription.unsubscribe();
+    };
+  }, [client]);
+
+  return players;
 }
 
 function getLocalPlayerForCurrentTurn(): string | null {

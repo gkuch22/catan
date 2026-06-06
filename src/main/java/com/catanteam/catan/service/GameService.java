@@ -11,7 +11,8 @@ import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
-import com.catanteam.catan.model.game_models.PlayerStats;
+import com.catanteam.catan.model.game_models.PlayerFinishStats;
+import com.catanteam.catan.model.game_models.PlayerGameStats;
 import com.catanteam.catan.model.game_models.Shop;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
@@ -64,6 +65,8 @@ import static com.catanteam.catan.model.board_models.BoardConstants.PLAYER_COLOR
 @Slf4j
 @Service
 public class GameService {
+    private static final String SCOREBOARD_TOPIC_PREFIX = "/game/scoreboard/";
+
     private interface GameCommand {
         void execute();
     }
@@ -465,6 +468,7 @@ public class GameService {
             this.gameState.getCurrentColor(),
             this.getCurrentPhase()
         );
+        publishScoreboards();
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
     }
 
@@ -677,6 +681,7 @@ public class GameService {
 
         events.get(eventIndex).completeOnTimeout();
         checkGameFinished();
+        publishScoreboards();
     }
 
     public synchronized AdvanceTurnResponseType submitBuildHouse(int row, int col, String playerId, int turnId,TurnPhase phase) {
@@ -798,6 +803,7 @@ public class GameService {
             boardService.buildHouse(row, col, playerId);
             triggerLongestRoadAchievementIfHouseBuilt(playerId, row, col);
             checkGameFinished();
+            publishScoreboards();
             return;
         }
 
@@ -817,6 +823,7 @@ public class GameService {
         triggerLongestRoadAchievementIfHouseBuilt(playerId, row, col);
         boardService.publishResources(player);
         checkGameFinished();
+        publishScoreboards();
     }
 
     private void upgradeHouseIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
@@ -844,6 +851,7 @@ public class GameService {
         boardService.upgradeHouse(row, col, playerId);
         boardService.publishResources(player);
         checkGameFinished();
+        publishScoreboards();
     }
 
     private void buildRoadIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
@@ -861,6 +869,7 @@ public class GameService {
             boardService.buildRoad(row, col, playerId);
             triggerLongestRoadAchievementIfRoadBuilt(playerId, row, col);
             checkGameFinished();
+            publishScoreboards();
             return;
         }
         
@@ -879,6 +888,7 @@ public class GameService {
         triggerLongestRoadAchievementIfRoadBuilt(playerId, row, col);
         boardService.publishResources(player);
         checkGameFinished();
+        publishScoreboards();
     }
 
     private void triggerLongestRoadAchievementIfHouseBuilt(String playerId, int row, int col) {
@@ -965,9 +975,40 @@ public class GameService {
         return player.getPoint() + player.getVictoryPoints();
     }
 
-    private PlayerStats toFinishedPlayer(Player player) {
+    private List<String> getPlayerAchievements(Player player) {
+        List<String> playerAchievements = new ArrayList<>();
+        if (player.isHasLongesRoad()) {
+            playerAchievements.add("Longest Road");
+        }
+        if (player.isHasLargestArmy()) {
+            playerAchievements.add("Largest Army");
+        }
+        return playerAchievements;
+    }
+
+    private PlayerGameStats toPlayerGameStats(Player player, boolean revealVictoryPoints) {
         String color = player.getColor() == null ? null : player.getColor().name();
-        return new PlayerStats(
+        int victoryPoints = revealVictoryPoints ? player.getVictoryPoints() : 0;
+        return new PlayerGameStats(
+            player.getId(),
+            player.getName(),
+            color,
+            player.getPoint(),
+            victoryPoints,
+            player.getPoint() + victoryPoints,
+            player.isHasLongesRoad(),
+            player.isHasLargestArmy(),
+            player.getUnusedBoughtDevCardCount(),
+            player.getKnightsUsed(),
+            player.getLongestRoad(),
+            player.getId().equals(this.gameState.getCurrentPlayerId()),
+            getPlayerAchievements(player)
+        );
+    }
+
+    private PlayerFinishStats toFinishedPlayer(Player player) {
+        String color = player.getColor() == null ? null : player.getColor().name();
+        return new PlayerFinishStats(
             player.getId(),
             player.getName(),
             color,
@@ -979,14 +1020,43 @@ public class GameService {
         );
     }
 
-    public List<PlayerStats> getPlayerStats() {
+    public List<PlayerFinishStats> getPlayerFinishStats() {
         return this.gameState.getPlayers().values().stream()
             .map(this::toFinishedPlayer)
             .sorted(Comparator
-                .comparingInt(PlayerStats::getTotalPoints)
-                .thenComparingInt(PlayerStats::getVisiblePoints)
+                .comparingInt(PlayerFinishStats::getTotalPoints)
+                .thenComparingInt(PlayerFinishStats::getVisiblePoints)
                 .reversed())
             .toList();
+    }
+
+    public synchronized void publishScoreboard(String playerId) {
+        GameCommand command = () -> publishScoreboardInternal(playerId);
+        if (!gameLoopOn() || Thread.currentThread() == gameLoopThread) {
+            executeCommand(command);
+        } else {
+            commandQueue.offer(command);
+        }
+    }
+
+    private void publishScoreboardInternal(String playerId) {
+        if (playerId == null || !this.gameState.getPlayers().containsKey(playerId)) {
+            return;
+        }
+
+        List<PlayerGameStats> stats = this.gameState.getPlayerOrder().stream()
+            .map(this.gameState.getPlayers()::get)
+            .filter(player -> player != null)
+            .map(player -> toPlayerGameStats(player, playerId.equals(player.getId())))
+            .toList();
+
+        this.simpMessagingTemplate.convertAndSend(SCOREBOARD_TOPIC_PREFIX + playerId, stats);
+    }
+
+    private void publishScoreboards() {
+        for (String playerId : this.gameState.getPlayers().keySet()) {
+            publishScoreboardInternal(playerId);
+        }
     }
 
     private GameFinishedResponse buildGameFinishedResponse() {
@@ -1019,6 +1089,7 @@ public class GameService {
         this.gameState.setFinishedAtMs(System.currentTimeMillis());
 
         GameFinishedResponse response = buildGameFinishedResponse();
+        publishScoreboards();
         this.simpMessagingTemplate.convertAndSend("/topic/game", response);
         log.info("game finished: winner={}, totalPoints={}", winningPlayer.getName(), getTotalPoints(winningPlayer));
 
@@ -1086,6 +1157,7 @@ public class GameService {
             player.getResources()
         );
         publishDevCards(player);
+        publishScoreboardInternal(playerId);
     }
 
     public synchronized CompletableFuture<DevCardUseResult> submitUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
@@ -1172,6 +1244,7 @@ public class GameService {
         boardService.publishResources(player);
         publishDevCards(player);
         checkGameFinished();
+        publishScoreboards();
         return AdvanceTurnResponseType.OK;
     }
 
@@ -1295,6 +1368,7 @@ public class GameService {
         player.markDevCardUsedOnTurn(currentTurnId);
         publishDevCards(player);
         checkGameFinished();
+        publishScoreboards();
         log.info("player {} dev cards after use: {}", playerId, player.getDevCards());
         return DevCardUseResult.OK;
     }
@@ -1306,6 +1380,7 @@ public class GameService {
         }
         player.giveDevCard(card, 1, this.gameState.getTurnId());
         publishDevCards(player);
+        publishScoreboards();
     }
 
     public void publishPlayerDevCards(String playerId) {

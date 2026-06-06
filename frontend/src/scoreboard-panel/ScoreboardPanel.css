@@ -1,0 +1,132 @@
+.scoreboard-panel {
+    width: 260px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92));
+    box-shadow: 0 12px 28px rgba(16, 24, 32, 0.22);
+    padding: 8px;
+    display: grid;
+    gap: 8px;
+}
+
+.scoreboard-panel__title {
+    color: #5f321c;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.scoreboard-panel__list {
+    display: grid;
+    gap: 6px;
+}
+
+.scoreboard-panel__row {
+    min-height: 54px;
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) 42px;
+    align-items: center;
+    gap: 8px;
+    padding: 7px;
+    border: 1px solid rgba(95, 50, 28, 0.12);
+    border-radius: 6px;
+    background: rgba(220, 216, 207, 0.72);
+}
+
+.scoreboard-panel__row--owner {
+    border-color: rgba(46, 125, 104, 0.32);
+}
+
+.scoreboard-panel__row--current {
+    border-color: rgba(167, 74, 20, 0.54);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: inset 3px 0 0 #a74a14;
+}
+
+.scoreboard-panel__row--owner.scoreboard-panel__row--current {
+    border-color: rgba(46, 125, 104, 0.58);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: inset 3px 0 0 #2e7d68;
+}
+
+.scoreboard-panel__color {
+    width: 16px;
+    height: 16px;
+    border: 1px solid rgba(95, 50, 28, 0.22);
+    border-radius: 50%;
+    box-shadow: 0 2px 5px rgba(44, 29, 13, 0.16);
+}
+
+.scoreboard-panel__color--red {
+    background: #dc2626;
+}
+
+.scoreboard-panel__color--green {
+    background: #16a34a;
+}
+
+.scoreboard-panel__color--blue {
+    background: #2563eb;
+}
+
+.scoreboard-panel__color--yellow {
+    background: #eab308;
+}
+
+.scoreboard-panel__player {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.scoreboard-panel__name {
+    color: #3f2a1d;
+    font-size: 13px;
+    font-weight: 900;
+    overflow-wrap: anywhere;
+}
+
+.scoreboard-panel__badges {
+    min-height: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.scoreboard-panel__badges span {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(95, 50, 28, 0.08);
+    color: #7a421f;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.scoreboard-panel__points {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    color: #5f321c;
+    text-align: right;
+}
+
+.scoreboard-panel__points strong {
+    font-size: 22px;
+    line-height: 1;
+}
+
+.scoreboard-panel__points span {
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+    .scoreboard-panel {
+        width: min(260px, calc(100vw - 32px));
+    }
+}

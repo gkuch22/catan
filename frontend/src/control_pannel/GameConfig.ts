@@ -19,3 +19,4 @@ export const GAME_KNIGHT_MOVE_ROBBER: string = '/app/game.devcard.knight.moveRob
 export const GAME_KNIGHT_TAKE_RESOURCE: string = '/app/game.devcard.knight.takeResource'
 export const GAME_DEV_CARDS: string = '/app/game.devcards'
 export const GAME_SYNC: string = '/app/game.sync'
+export const GAME_SCOREBOARD: string = '/app/game.scoreboard'

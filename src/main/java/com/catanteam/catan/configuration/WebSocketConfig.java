@@ -12,8 +12,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
-        // Server will broadcast messages to /topic/...
-        config.enableSimpleBroker("/topic", "/queue");
+        // Server will broadcast messages to /topic/..., /queue/..., and /game/...
+        config.enableSimpleBroker("/topic", "/queue", "/game");
         // Client sends messages to /app/...
         config.setApplicationDestinationPrefixes("/app");
         // For sending messages to specific users

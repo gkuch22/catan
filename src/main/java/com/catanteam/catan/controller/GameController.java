@@ -237,6 +237,15 @@ public class GameController {
         this.gameService.publishPlayerDevCards(req.getPlayerId());
     }
 
+    @MessageMapping("/game.scoreboard")
+    public synchronized void scoreboard(GameReadyRequest req){
+        if (req == null || req.getPlayerId() == null) {
+            return;
+        }
+        log.info("publishing scoreboard for player {}", req.getPlayerId());
+        this.gameService.publishScoreboard(req.getPlayerId());
+    }
+
     @MessageMapping("/game.sync")
     public synchronized void syncGame(GameReadyRequest req){
         if (req == null || req.getPlayerId() == null) {
