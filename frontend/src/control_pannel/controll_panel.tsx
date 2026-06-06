@@ -1,6 +1,7 @@
 import './controll_panel.css';
 import * as GameConfig from './GameConfig.ts'
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { GameSocket, type GameEvent } from './socket.ts';
 import { EventOrganizer } from './event_orginizer.ts';
 import type { NextEventResponse } from './messages/responses/NextEventResponse.ts';
@@ -64,6 +65,7 @@ type DicePromptRequest = {
 
 
 export default function ControlPanel() {
+    const navigate = useNavigate()
     const [timerDurationMs, setTimerDurationMs] = useState(0)
     const [timerStartPointMs, setTimerStartPointMs] = useState(0)
     const [timeLeftMs, setTimeLeftMs] = useState(0)
@@ -149,6 +151,13 @@ export default function ControlPanel() {
         : null
     }
 
+    const finishGame = () => {
+      // localStorage.setItem(FINISH_PAYLOAD_STORAGE_KEY, JSON.stringify(event))
+      setIsTimerActive(false)
+      clearDicePrompt()
+      navigate('/finish', { replace: true })
+    }
+
 
     const eventOrganizerRef = useRef(
         new EventOrganizer({
@@ -203,6 +212,9 @@ export default function ControlPanel() {
               applyTurnSnapshot(event)
               applySyncTimerPayload(event)
               applySyncActionState(event)
+            },
+            [EventType.GAME_FINISHED]: (_rawEvent) => {
+              finishGame()
             },
         })
     )

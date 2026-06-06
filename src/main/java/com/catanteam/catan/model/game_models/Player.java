@@ -31,7 +31,7 @@ public class Player {
     this.name = name;
     this.id = id;
     this.color = color;
-    this.points = new AtomicInteger(0);
+    this.points = new AtomicInteger(8);
     this.victoryPoints = new AtomicInteger(0);
     this.knightsUsed = new AtomicInteger(0);
     this.longestRoad = 0;
@@ -52,7 +52,7 @@ public class Player {
 
   private void initializeDevCards() {
     for (DevCard devCard : DevCard.values()) {
-      giveDevCard(devCard, 2);
+      giveDevCard(devCard, 3);
     }
   }
 

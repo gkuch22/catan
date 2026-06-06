@@ -23,6 +23,9 @@ public class GameState {
     private AtomicInteger currentPlayerIndex = new AtomicInteger(0);
     private AtomicInteger turnId = new AtomicInteger(-1);
     private TurnState currentTurn;
+    private boolean finished = false;
+    private String winnerPlayerId;
+    private long finishedAtMs;
 
 
     public GameState(Map<String, Player> players, List<String> playerOrder) {

@@ -533,6 +533,7 @@ public class BoardService {
       if(ans){
         House newHouse = new House(row, col, player, House.HouseType.SMALL);
         vertex.setHouse(newHouse);
+        player.incPoints(1);
       }
       publishBoard();
       return;
@@ -541,6 +542,7 @@ public class BoardService {
     log.info("house built on vertex[{}][{}] by player {}", row, col, playerId);
     House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
+    player.incPoints(1);
     publishBoard();
   }
 
@@ -602,6 +604,7 @@ public class BoardService {
     Vertex randomVertex = possibleVertices.get(new Random().nextInt(possibleVertices.size()));
     House newHouse = new House(randomVertex.getRow(), randomVertex.getCol(), player, House.HouseType.SMALL);
     randomVertex.setHouse(newHouse);
+    player.incPoints(1);
 
     return new HouseAction.RandomHouseData(this.board, randomVertex.getRow(), randomVertex.getCol());
   }
@@ -645,6 +648,7 @@ public class BoardService {
     Vertex vertex = this.board.getVertexAt(row, col);
     House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
     vertex.setHouse(newHouse);
+    player.incPoints(1);
     publishBoard();
   }
 
