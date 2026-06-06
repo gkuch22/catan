@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
+import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.KnightMoveRobberAction;
@@ -30,6 +31,12 @@ public class KnightHandler implements DevHandler {
         if (turnEvents == null || currentEventIndex < 0 || currentEventIndex >= turnEvents.size()) {
             return;
         }
+        
+        Player currentPlayer = gameState.getPlayers().get(gameState.getCurrentPlayerId());
+        if (currentPlayer == null) {
+            return;
+        }
+        currentPlayer.incKnightsUsed();
 
         turnEvents.get(currentEventIndex).insertActions(
             List.of(new KnightTakeResourceAction(), new KnightMoveRobberAction()),

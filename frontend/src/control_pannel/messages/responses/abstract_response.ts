@@ -7,4 +7,5 @@ export abstract class AbstractResponse {
     currentPlayerId!: string
     currentTurnId!: number
     turnPhase!: TurnPhase
+    createdAtMs!: number
 }

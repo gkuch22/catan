@@ -24,6 +24,7 @@ export interface Hex {
   col: number;
   resource: Resource;
   diceNumber: number;
+  robber: Robber | null;
 }
 
 export interface House {
@@ -58,7 +59,6 @@ export interface Board {
   vertexMatrix: Vertex[][];
   edgeMatrix: Edge[][];
   hexMatrix: Hex[][];
-  robber: Robber
 }
 
 export type PortConfig = {
@@ -85,5 +85,3 @@ export type ExchangeAccepted = {
   offerId: string;
   fromPlayerId: string;
 }
-
-

@@ -19,7 +19,7 @@ public class VictoryPointHandler implements DevHandler{
             return;
         }
 
-        currentPlayer.incPoint();
+        currentPlayer.incVictoryPoints();
     }
 
 }

@@ -4,14 +4,21 @@ import lombok.Data;
 
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
-import lombok.AllArgsConstructor;
-
 @Data
-@AllArgsConstructor
 public class GeneralResponse {
     private String status;
     private String type;
     private String currentPlayerId;
     private int currentTurnId;
     private TurnPhase turnPhase;
+    private long createdAtMs;
+
+    public GeneralResponse(String status, String type, String currentPlayerId, int currentTurnId, TurnPhase turnPhase) {
+        this.status = status;
+        this.type = type;
+        this.currentPlayerId = currentPlayerId;
+        this.currentTurnId = currentTurnId;
+        this.turnPhase = turnPhase;
+        this.createdAtMs = System.currentTimeMillis();
+    }
 }

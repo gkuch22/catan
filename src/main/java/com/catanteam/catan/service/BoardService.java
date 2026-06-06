@@ -21,12 +21,19 @@ import java.util.*;
 @Slf4j
 @RequiredArgsConstructor
 public class BoardService {
+  private static final List<Resource> RESOURCE_CARDS = List.of(
+      Resource.WOOD,
+      Resource.STONE,
+      Resource.WHEAT,
+      Resource.BRICK,
+      Resource.SHEEP
+  );
 
   private final SimpMessagingTemplate messagingTemplate;
   private final GameState gameState;
 
   private Board board;
-  private ResourceBank resourceBank;
+  public ResourceBank resourceBank;
 
   private final Map<String, PlayerExchangeOffer> activeOffers = new HashMap<>();
 
@@ -35,12 +42,23 @@ public class BoardService {
     messagingTemplate.convertAndSend("/topic/board", this.board);
   }
 
-  private void publishResources(Player player){
+  public void publishResources(Player player){
     messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/resources", player.getResources());
   }
 
   public Robber getRobber() {
-    return this.board == null ? null : this.board.getRobber();
+    if(this.board == null){
+      return null;
+    }
+
+    for(Hex[] hexRow : this.board.getHexMatrix()){
+      for(Hex hex : hexRow){
+        if(hex.getRobber() != null){
+          return hex.getRobber();
+        }
+      }
+    }
+    return null;
   }
 
   public Hex getHexAt(int row, int col) {
@@ -55,8 +73,7 @@ public class BoardService {
       return false;
     }
 
-    Robber robber = this.board.getRobber();
-    return robber == null || !robber.robberStandsHere(row, col);
+    return this.board.getHexAt(row, col).getRobber() == null;
   }
 
   public boolean moveRobber(int row, int col) {
@@ -64,12 +81,12 @@ public class BoardService {
       return false;
     }
 
-    this.board = new Board(
-        this.board.getVertexMatrix(),
-        this.board.getEdgeMatrix(),
-        this.board.getHexMatrix(),
-        new Robber(row, col)
-    );
+    Robber currentRobber = getRobber();
+    if(currentRobber != null && hexInBounds(currentRobber.getRow(), currentRobber.getCol())){
+      this.board.getHexAt(currentRobber.getRow(), currentRobber.getCol()).setRobber(null);
+    }
+
+    this.board.getHexAt(row, col).setRobber(new Robber(row, col));
     publishBoard();
     return true;
   }
@@ -142,6 +159,122 @@ public class BoardService {
     publishResources(toPlayer);
   }
 
+  public List<String> getPlayerIdsWithAtLeastResourceCards(int minCards) {
+    if(gameState.getPlayers() == null){
+      return List.of();
+    }
+
+    List<String> playerIds = new ArrayList<>();
+    for(Player player : gameState.getPlayers().values()){
+      if(getResourceCardCount(player) >= minCards){
+        playerIds.add(player.getId());
+      }
+    }
+    return playerIds;
+  }
+
+  public boolean canDropHalfFromPlayer(String playerId, List<Resource> resources) {
+    Player player = gameState.getPlayers().get(playerId);
+    if(player == null || resources == null){
+      return false;
+    }
+
+    int totalCards = getResourceCardCount(player);
+    if(totalCards < 8 || resources.size() != totalCards / 2){
+      return false;
+    }
+
+    Map<Resource, Integer> selectedResources = new HashMap<>();
+    for(Resource resource : resources){
+      if(resource == null || resource == Resource.DESERT){
+        return false;
+      }
+      selectedResources.put(resource, selectedResources.getOrDefault(resource, 0) + 1);
+    }
+
+    for(Map.Entry<Resource, Integer> entry : selectedResources.entrySet()){
+      if(player.getResources().getOrDefault(entry.getKey(), 0) < entry.getValue()){
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  public void dropHalfOfLargeHands(Map<String, List<Resource>> selectedResourcesByPlayer) {
+    if(gameState.getPlayers() == null){
+      return;
+    }
+
+    for(Player player : gameState.getPlayers().values()){
+      if(selectedResourcesByPlayer != null && selectedResourcesByPlayer.containsKey(player.getId())){
+        continue;
+      }
+
+      int totalCards = getResourceCardCount(player);
+      if(totalCards < 8){
+        continue;
+      }
+
+      int dropCount = totalCards / 2;
+      List<Resource> selectedResources = selectedResourcesByPlayer == null ? null : selectedResourcesByPlayer.get(player.getId());
+      if(canDropHalfFromPlayer(player.getId(), selectedResources)){
+        dropResourcesFromPlayer(player, selectedResources);
+      }else{
+        dropRandomResourcesFromPlayer(player, dropCount);
+      }
+    }
+  }
+
+  public boolean dropSelectedResourcesFromPlayer(String playerId, List<Resource> resources) {
+    if(!canDropHalfFromPlayer(playerId, resources)){
+      return false;
+    }
+
+    Player player = gameState.getPlayers().get(playerId);
+    dropResourcesFromPlayer(player, resources);
+    return true;
+  }
+
+  private int getResourceCardCount(Player player) {
+    if(player == null || player.getResources() == null){
+      return 0;
+    }
+
+    int total = 0;
+    for(Resource resource : RESOURCE_CARDS){
+      total += player.getResources().getOrDefault(resource, 0);
+    }
+    return total;
+  }
+
+  private void dropRandomResourcesFromPlayer(Player player, int count) {
+    List<Resource> availableResources = new ArrayList<>();
+    for(Resource resource : RESOURCE_CARDS){
+      int resourceCount = player.getResources().getOrDefault(resource, 0);
+      for(int i = 0; i < resourceCount; i++){
+        availableResources.add(resource);
+      }
+    }
+
+    Collections.shuffle(availableResources);
+    dropResourcesFromPlayer(player, availableResources.subList(0, Math.min(count, availableResources.size())));
+  }
+
+  private void dropResourcesFromPlayer(Player player, List<Resource> resources) {
+    if(player == null || resources == null || resources.isEmpty()){
+      return;
+    }
+
+    for(Resource resource : resources){
+      player.giveResource(resource, -1);
+      if(resourceBank != null){
+        resourceBank.giveResource(resource, 1);
+      }
+    }
+    publishResources(player);
+  }
+
   private Player getCurrentTurnPlayer(String playerId) {
     if(playerId == null || !gameState.getPlayers().containsKey(playerId)){
       log.error("player with id {} does not exist", playerId);
@@ -200,13 +333,11 @@ public class BoardService {
     Hex[][] hexes = this.board.getHexMatrix();
     Map<Resource, Map<String, Integer>> resourceMap = new HashMap<>();
 
-    Robber robber = this.board.getRobber();
-
     for(Hex[] hexRow : hexes){
       for(Hex hex : hexRow){
         if(Resource.DESERT == hex.getResource()) continue;
         if(diceNumber != hex.getDiceNumber()) continue;
-        if(robber.robberStandsHere(hex.getRow(), hex.getCol())) continue;
+        if(hex.getRobber() != null) continue;
 
         Resource resource = hex.getResource();
 
@@ -574,6 +705,15 @@ public class BoardService {
       return;
     }
 
+    if (!offer.getFromPlayerId().equals(gameState.getCurrentPlayerId())) {
+      log.error("offer {} cannot be accepted outside player {}'s current turn", offerId, offer.getFromPlayerId());
+      return;
+    }
+    if (offer.getFromPlayerId().equals(playerId)) {
+      log.error("player {} cannot accept their own offer {}", playerId, offerId);
+      return;
+    }
+
     Player acceptingPlayer = gameState.getPlayers().get(playerId);
     if (acceptingPlayer == null) return;
 
@@ -707,21 +847,15 @@ public class BoardService {
       return;
     }
 
+    if(!canBuildHouse(row, col, playerId)){
+      return;
+    }
+
     Vertex vertex = this.board.getVertexAt(row, col);
-
-    if(vertex.getHouse() != null){
-      log.error("house already exists on vertex[{}][{}]", row, col);
-      return;
-    }
-    if(vertexHasHousesNear(row, col)){
-      log.error("house already exists near vertex[{}][{}]", row, col);
-      return;
-    }
-
     int cycles = this.gameState.getCycle();
 
     if(cycles<2){
-      System.out.println("House action to End " + cycles);
+      log.info("ending setup house action during cycle {}", cycles);
       boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
         new GameStep(TurnPhase.HOUSE_ACTION, new HouseAction.HouseMetaData(row,col))
       );
@@ -733,16 +867,43 @@ public class BoardService {
       publishBoard();
       return;
     }
-    
-    if(!vertexOwnsRoadNear(row, col, playerId)){
-      log.error("does not own road around vertex[{}][{}]", row, col);
-      return;
-    }
 
-    log.info("house built on vertex[{}][{}]", row, col);
+    log.info("house built on vertex[{}][{}] by player {}", row, col, playerId);
     House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
     publishBoard();
+  }
+
+  public boolean canBuildHouse(int row, int col, String playerId) {
+    return canBuildHouse(row, col, playerId, true);
+  }
+
+  private boolean canBuildHouse(int row, int col, String playerId, boolean logErrors) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return false;
+    }
+    if(this.board == null || !vertexInBounds(row, col)){
+      if(logErrors) log.error("vertex[{}][{}] is out of bounds", row, col);
+      return false;
+    }
+
+    Vertex vertex = this.board.getVertexAt(row, col);
+    if(vertex.getHouse() != null){
+      if(logErrors) log.error("house already exists on vertex[{}][{}]", row, col);
+      return false;
+    }
+    if(vertexHasHousesNear(row, col)){
+      if(logErrors) log.error("house already exists near vertex[{}][{}]", row, col);
+      return false;
+    }
+
+    if(this.gameState.getCycle() >= 2 && !vertexOwnsRoadNear(row, col, playerId)){
+      if(logErrors) log.error("does not own road around vertex[{}][{}]", row, col);
+      return false;
+    }
+
+    return true;
   }
 
   public HouseAction.RandomHouseData buildHouseAtRandomLocation(String playerId) {
@@ -807,14 +968,30 @@ public class BoardService {
       return;
     }
 
-    Vertex vertex = this.board.getVertexAt(row, col);
-    if(vertex.getHouse() != null
-        && player.getId().equals(vertex.getHouse().getOwner().getId())
-        && vertex.getHouse().getHouseType() == House.HouseType.SMALL){
-      House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
-      vertex.setHouse(newHouse);
-      publishBoard();
+    if(!canUpgradeHouse(row, col, playerId)){
+      return;
     }
+
+    Vertex vertex = this.board.getVertexAt(row, col);
+    House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
+    vertex.setHouse(newHouse);
+    publishBoard();
+  }
+
+  public boolean canUpgradeHouse(int row, int col, String playerId) {
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return false;
+    }
+    if(this.board == null || !vertexInBounds(row, col)){
+      log.error("vertex[{}][{}] is out of bounds", row, col);
+      return false;
+    }
+
+    Vertex vertex = this.board.getVertexAt(row, col);
+    return vertex.getHouse() != null
+        && player.getId().equals(vertex.getHouse().getOwner().getId())
+        && vertex.getHouse().getHouseType() == House.HouseType.SMALL;
   }
 
 
@@ -829,7 +1006,7 @@ public class BoardService {
     }
 
     if(this.gameState.getCurrentPhase() == TurnPhase.ROAD_ACTION){
-      System.out.println("House action to End");
+      log.info("ending road action for edge[{}][{}] by player {}", row, col, playerId);
       boolean ans = this.gameState.getCurrentTurn().endCurrentEvent(
         new GameStep(TurnPhase.ROAD_ACTION, new RoadAction.RoadMetaData(row, col)));
       
@@ -838,7 +1015,7 @@ public class BoardService {
       }
     }
 
-    log.error("road built on edge[{}][{}]", row, col);
+    log.info("road built on edge[{}][{}] by player {}", row, col, playerId);
     Edge edge = this.board.getEdgeAt(row, col);
     Road newRoad = new Road(row, col, player);
     edge.setRoad(newRoad);
@@ -850,7 +1027,7 @@ public class BoardService {
   }
 
   private boolean canBuildRoad(int row, int col, String playerId, boolean logErrors) {
-    if(!edgeInBounds(row, col)){
+    if(this.board == null || !edgeInBounds(row, col)){
       if(logErrors) log.error("edge[{}][{}] is out of bounds", row, col);
       return false;
     }
@@ -1039,18 +1216,15 @@ public class BoardService {
     return null;
   }
 
-  private Robber getRobberWithDessertXY(Hex[][] hexes){
-    Robber robber = null;
+  private void placeRobberOnDesert(Hex[][] hexes){
     for(int row = 0; row < hexes.length; row++){
       for(int col = 0; col < hexes[row].length; col++){
         if(hexes[row][col].getResource() == Resource.DESERT){
-          robber = new Robber(row, col);
-          break;
+          hexes[row][col].setRobber(new Robber(row, col));
+          return;
         }
       }
-      if(robber != null) break;
     }
-    return robber;
   }
 
 
@@ -1064,8 +1238,8 @@ public class BoardService {
     Hex[][] hexes = buildHexMatrix();
 
     
-    Robber robber = getRobberWithDessertXY(hexes);
-    this.board = new Board(vertices, edges, hexes,robber);
+    placeRobberOnDesert(hexes);
+    this.board = new Board(vertices, edges, hexes);
     publishBoard();
     this.resourceBank = new ResourceBank(BoardConstants.INITIAL_RESOURCE_BANK);
   }

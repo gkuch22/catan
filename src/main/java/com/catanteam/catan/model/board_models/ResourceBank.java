@@ -33,6 +33,16 @@ public class ResourceBank {
       return;
     }
     resources.put(resource, resources.get(resource) - count);
+  } 
+
+  public void giveResources(Map<Resource,Integer> resources){
+    for(Resource r : resources.keySet()){
+      this.giveResource(r, resources.get(r));
+    }
+  }
+
+  public void giveResource(Resource resource, int count){
+    resources.put(resource, resources.getOrDefault(resource, 0) + count);
   }
 
   @Override

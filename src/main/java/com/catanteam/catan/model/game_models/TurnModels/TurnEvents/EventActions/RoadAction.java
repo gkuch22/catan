@@ -13,7 +13,9 @@ import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class RoadAction extends EventAction{
     // HouseCoordinates
     private int row;
@@ -23,6 +25,20 @@ public class RoadAction extends EventAction{
         super(TurnPhase.ROAD_ACTION);
         this.row = row;
         this.col = col;
+    }
+
+    @Data
+    @AllArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    public static class RoadSyncData extends ActionSyncData {
+        private int sourceHouseRow;
+        private int sourceHouseCol;
+
+        public RoadSyncData(String actionType, int sourceHouseRow, int sourceHouseCol) {
+            super(actionType);
+            this.sourceHouseRow = sourceHouseRow;
+            this.sourceHouseCol = sourceHouseCol;
+        }
     }
 
     @Data
@@ -64,9 +80,9 @@ public class RoadAction extends EventAction{
 
     @Override
     public boolean validateAction(GameContext ctx, GameStep step){
-        System.err.println("END ROAD Action" + this.getTurnPhase().name() + "  " + step.getTurnPhase().name());
+        log.info("validating road action: expectedPhase={}, requestedPhase={}", this.getTurnPhase(), step.getTurnPhase());
         if (this.getTurnPhase() != step.getTurnPhase()){
-            System.err.println("Road Action Rejected");    
+            log.error("road action rejected due to phase mismatch: expectedPhase={}, requestedPhase={}", this.getTurnPhase(), step.getTurnPhase());
             return false;
         }
 
@@ -81,5 +97,10 @@ public class RoadAction extends EventAction{
             this.row,
             this.col
         );
+    }
+
+    @Override
+    public ActionSyncData getSyncData() {
+        return new RoadSyncData(this.getClass().getSimpleName(), this.row, this.col);
     }
 }

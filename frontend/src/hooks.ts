@@ -3,7 +3,9 @@ import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
 import type {Board, ExchangeAccepted, Player, PlayerExchangeOffer} from "./board/types.ts";
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
-import {GAME_DEV_CARDS} from "./control_pannel/GameConfig.ts";
+import {GAME_DEV_CARDS, GAME_SYNC, GAME_USER_QUEUE_URL} from "./control_pannel/GameConfig.ts";
+import { getTurnRequestMetadata, reloadOnTurnDelay } from "./turnSnapshot.ts";
+import type { AbstractResponse } from "./control_pannel/messages/responses/abstract_response.ts";
 
 
 export function useStompClient(): Client | null {
@@ -14,7 +16,30 @@ export function useStompClient(): Client | null {
     const client = new Client({
       webSocketFactory: () => new SockJS('/ws'),
       reconnectDelay: 5000,
-      onConnect: () => setConnected(true),
+      onConnect: () => {
+        client.subscribe(GAME_USER_QUEUE_URL, (msg) => {
+          reloadOnTurnDelay(JSON.parse(msg.body) as AbstractResponse)
+        });
+        const playerId = localStorage.getItem('playerId') ?? '';
+        if (playerId) {
+          client.publish({
+            destination: '/app/init-board',
+            body: JSON.stringify({
+              playerId,
+              ...getTurnRequestMetadata(),
+            }),
+          });
+          client.publish({
+            destination: GAME_DEV_CARDS,
+            body: JSON.stringify({ playerId }),
+          });
+          client.publish({
+            destination: GAME_SYNC,
+            body: JSON.stringify({ playerId }),
+          });
+        }
+        setConnected(true)
+      },
       onStompError: (frame) => console.error('STOMP error', frame),
     });
     client.activate();
@@ -120,22 +145,18 @@ export function getLocalPlayerForCurrentTurn(): string | null {
   return playerId;
 }
 
-function getTurnRequestMetadata() {
-  return {
-    turnId: Number(localStorage.getItem('turnId') ?? '-1'),
-    turnPhase: localStorage.getItem('turnPhase'),
-  };
-}
-
 export function requestBuildHouse(client: Client | null, row: number, col: number) {
   if (!client) return;
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
 
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
+
   client.publish({
     destination: '/app/build-house',
-    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
+    body: JSON.stringify({ row, col, playerId, ...turnMetadata }),
   });
 }
 
@@ -145,9 +166,12 @@ export function requestUpgradeHouse(client: Client | null, row: number, col: num
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
 
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
+
   client.publish({
     destination: '/app/upgrade-house',
-    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
+    body: JSON.stringify({ row, col, playerId, ...turnMetadata }),
   });
 }
 
@@ -157,9 +181,12 @@ export function requestBuildRoad(client: Client | null, row: number, col: number
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
 
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
+
   client.publish({
     destination: '/app/build-road',
-    body: JSON.stringify({ row, col, playerId, ...getTurnRequestMetadata() }),
+    body: JSON.stringify({ row, col, playerId, ...turnMetadata }),
   });
 }
 
@@ -171,10 +198,12 @@ export function requestExchangeBank(
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
 
   client.publish({
     destination: '/app/exchange-bank',
-    body: JSON.stringify({ offering, requesting, playerId, ...getTurnRequestMetadata() }),
+    body: JSON.stringify({ offering, requesting, playerId, ...turnMetadata }),
   });
 }
 
@@ -187,10 +216,12 @@ export function requestExchangePort(
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
 
   client.publish({
     destination: '/app/exchange-port',
-    body: JSON.stringify({ offering, requesting, playerId, ...getTurnRequestMetadata() }),
+    body: JSON.stringify({ offering, requesting, playerId, ...turnMetadata }),
   });
 }
 
@@ -203,10 +234,12 @@ export function requestExchangePlayer(
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
 
   client.publish({
     destination: '/app/exchange-player',
-    body: JSON.stringify({ offering, requesting, playerId, ...getTurnRequestMetadata() }),
+    body: JSON.stringify({ offering, requesting, playerId, ...turnMetadata }),
   });
 }
 
@@ -309,10 +342,12 @@ export function requestExchangePlayerAccept(client: Client | null, offerId: stri
 
   const playerId = localStorage.getItem('playerId');
   if (!playerId) return;
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
 
   client.publish({
     destination: '/app/exchange-player-accept',
-    body: JSON.stringify({ offerId, playerId }),
+    body: JSON.stringify({ offerId, playerId, ...turnMetadata }),
   });
 }
 
@@ -321,10 +356,12 @@ export function requestExchangePlayerConfirm(client: Client | null, offerId: str
 
   const playerId = localStorage.getItem('playerId');
   if (!playerId) return;
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
 
   client.publish({
     destination: '/app/exchange-player-confirm',
-    body: JSON.stringify({ offerId, playerId, acceptingPlayerId }),
+    body: JSON.stringify({ offerId, playerId, acceptingPlayerId, ...turnMetadata }),
   });
 }
 
@@ -333,11 +370,12 @@ export function requestExchangePlayerCancel(client: Client | null, offerId: stri
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
 
   client.publish({
     destination: '/app/exchange-player-cancel',
-    body: JSON.stringify({ offerId, playerId }),
+    body: JSON.stringify({ offerId, playerId, ...turnMetadata }),
   });
 }
-
 

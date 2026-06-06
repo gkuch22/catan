@@ -17,10 +17,23 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 import com.catanteam.catan.model.game_models.messages.responses.TimerMessage;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
 
 @Data
 public class TurnEvent {
+
+    @Data
+    @AllArgsConstructor
+    public static class SyncData{
+        private long duration;
+        private long startTime;
+        private long serverTime;
+        private long elapsedTime;
+        private long remainingTime;
+        private EventAction.ActionSyncData actionData;
+    }
+
     // timer
     protected long duration; // in MilliSeconds
     protected long startTime; // in MilliSeconds
@@ -53,6 +66,23 @@ public class TurnEvent {
         }
         this.ctx = ctx;
         this.ctx.setTurnEvent(this);
+    }
+
+    public synchronized SyncData getSyncData(){
+        EventAction currentAction = this.getCurrAction();
+        EventAction.ActionSyncData data = currentAction == null ? null : currentAction.getSyncData();
+        long serverTime = System.currentTimeMillis();
+        long elapsedTime = this.startTime == 0L ? 0L : Math.max(0L, serverTime - this.startTime);
+        long remainingTime = Math.max(0L, this.duration - elapsedTime);
+
+        return new SyncData(
+            this.getDuration(),
+            this.getStartTime(),
+            serverTime,
+            elapsedTime,
+            remainingTime,
+            data
+        );
     }
 
     public synchronized void startEvent(int turnId, int eventIndex){
@@ -184,7 +214,6 @@ public class TurnEvent {
                 action.onComplete(ctx, EventCompletionReason.NATURAL_END,null);
             }
         }
-        this.sendTimerStartMessage(EventType.TIMER_FINISHED);
         ctx.signalEventFinished(ctx.getGameState().getTurnId(), ctx.getGameState().getCurrentTurn().getCurrentEventIndex());
     }
 

@@ -22,6 +22,19 @@ import lombok.NoArgsConstructor;
 
 public class KnightTakeResourceAction extends EventAction {
     public static final String PLAYER_TOPIC_SUFFIX = "/devcard/knight/take-resource";
+    private List<String> targetPlayerIds = List.of();
+
+    @Data
+    @AllArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    public static class KnightTakeResourceSyncData extends ActionSyncData {
+        private List<String> targetPlayerIds;
+
+        public KnightTakeResourceSyncData(String actionType, List<String> targetPlayerIds) {
+            super(actionType);
+            this.targetPlayerIds = targetPlayerIds;
+        }
+    }
 
     @Data
     @NoArgsConstructor
@@ -43,7 +56,7 @@ public class KnightTakeResourceAction extends EventAction {
             return;
         }
 
-        List<String> targetPlayerIds = getTargetPlayerIds(ctx);
+        targetPlayerIds = getTargetPlayerIds(ctx);
         if (targetPlayerIds.size() == 1) {
             ctx.getTurnEvent().endAction(
                 new GameStep(
@@ -137,6 +150,14 @@ public class KnightTakeResourceAction extends EventAction {
             robber.getRow(),
             robber.getCol(),
             ctx.getGameState().getCurrentPlayerId()
+        );
+    }
+
+    @Override
+    public ActionSyncData getSyncData() {
+        return new KnightTakeResourceSyncData(
+            this.getClass().getSimpleName(),
+            List.copyOf(targetPlayerIds)
         );
     }
 }

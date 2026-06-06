@@ -19,17 +19,49 @@ import {
   useViewportR
 } from "./geometry.ts";
 import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from "../hooks.ts";
-import {GAME_KNIGHT_MOVE_ROBBER, KNIGHT_MOVE_ROBBER_TOPIC_URL} from "../control_pannel/GameConfig.ts";
+import {
+  EVENT_TOPIC_URL,
+  GAME_SYNC,
+  GAME_KNIGHT_MOVE_ROBBER,
+  GAME_TOPIC_URL,
+  KNIGHT_MOVE_ROBBER_TOPIC_URL,
+  PLAYER_SYNC_TOPIC_SUFFIX
+} from "../control_pannel/GameConfig.ts";
 import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMoveRobberRequest.ts";
 
 import houseSmallRed from "../assets/house/small/house-small-red.png";
 import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
 import type {TurnPhase} from "../GeneralTypes.ts";
+import type {Resource} from "./types.ts";
+import {EventType} from "../control_pannel/messages/responses/EventType.ts";
+import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
+import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
+import {resourceToResourceCardImage} from "./mappings.ts";
 
 import bridgeImg from '../assets/port/bridge.png';
 
+type PriceItem = {
+  resource: Exclude<Resource, "DESERT">;
+  count: number;
+};
 
+const ROAD_PRICE: PriceItem[] = [
+  { resource: "WOOD", count: 1 },
+  { resource: "BRICK", count: 1 },
+];
+
+const HOUSE_PRICE: PriceItem[] = [
+  { resource: "WOOD", count: 1 },
+  { resource: "BRICK", count: 1 },
+  { resource: "SHEEP", count: 1 },
+  { resource: "WHEAT", count: 1 },
+];
+
+const UPGRADE_PRICE: PriceItem[] = [
+  { resource: "WHEAT", count: 2 },
+  { resource: "STONE", count: 3 },
+];
 
 interface BoardProps {
   client: Client | null;
@@ -41,6 +73,7 @@ export default function Board({ client }: BoardProps) {
   const [pendingVertex, setPendingVertex] = useState<{ row: number; col: number } | null>(null);
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
   const [knightMoveRobberActive, setKnightMoveRobberActive] = useState(false);
+  const [hoveredPriceButton, setHoveredPriceButton] = useState<string | null>(null);
 
   useEffect(() => {
     if (!client) return;
@@ -53,19 +86,63 @@ export default function Board({ client }: BoardProps) {
         return;
       }
 
-      if (event.currentTurnId != null) {
-        localStorage.setItem("turnId", event.currentTurnId.toString());
-      }
-
-      if (event.turnPhase != null) {
-        localStorage.setItem("turnPhase", event.turnPhase);
-      }
+      applyTurnSnapshot(event);
 
       setKnightMoveRobberActive(true);
     });
 
     return () => {
       subscription.unsubscribe();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    if (!playerId) return;
+
+    const subscription = client.subscribe(`/topic/player/${playerId}${PLAYER_SYNC_TOPIC_SUFFIX}`, (msg) => {
+      const event = JSON.parse(msg.body) as GameSyncResponse;
+      if (!applyTurnSnapshot(event)) return;
+
+      setKnightMoveRobberActive(
+        event.turnPhase === "KNIGHT_MOVE_ROBBER_ACTION" && event.currentPlayerId === playerId
+      );
+    });
+
+    client.publish({
+      destination: GAME_SYNC,
+      body: JSON.stringify({ playerId }),
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const handleLifecycleMessage = (msg: { body: string }) => {
+      const event = JSON.parse(msg.body) as { type?: string; turnPhase?: TurnPhase };
+
+      if (event.type === EventType.TURN_ADVANCED) {
+        setKnightMoveRobberActive(false);
+        return;
+      }
+
+      if (event.type === EventType.TIMER_STARTED && event.turnPhase !== "KNIGHT_MOVE_ROBBER_ACTION") {
+        setKnightMoveRobberActive(false);
+      }
+    };
+
+    const eventSubscription = client.subscribe(EVENT_TOPIC_URL, handleLifecycleMessage);
+    const gameSubscription = client.subscribe(GAME_TOPIC_URL, handleLifecycleMessage);
+
+    return () => {
+      eventSubscription.unsubscribe();
+      gameSubscription.unsubscribe();
     };
   }, [client]);
 
@@ -81,6 +158,52 @@ export default function Board({ client }: BoardProps) {
   const { vertexMatrix, edgeMatrix, hexMatrix } = board;
 
   const outlinePoints = getBoardOutlinePoints(HEX_DX, HEX_DY, R);
+  const renderPricePopover = (x: number, y: number, price: PriceItem[], key: string) => {
+    if (hoveredPriceButton !== key) return null;
+
+    const iconW = R * 0.18;
+    const iconH = R * 0.24;
+    const gap = R * 0.035;
+    const pad = R * 0.08;
+    const expandedPrice = price.flatMap((item) => Array.from({ length: item.count }, () => item.resource));
+    const width = expandedPrice.length * iconW + Math.max(0, expandedPrice.length - 1) * gap + pad * 2;
+    const height = iconH + pad * 2;
+    const startX = x - width / 2 + pad;
+    const startY = y - height / 2 + pad;
+
+    return (
+      <g style={{ pointerEvents: 'none' }}>
+        <rect
+          x={x - width / 2}
+          y={y - height / 2}
+          width={width}
+          height={height}
+          rx={R * 0.06}
+          fill="#fffbf1"
+          opacity={0.98}
+          stroke="rgba(95, 50, 28, 0.24)"
+          strokeWidth={Math.max(1, R * 0.012)}
+        />
+        {expandedPrice.map((resource, index) => {
+          const itemX = startX + index * (iconW + gap);
+          const itemY = startY;
+
+          return (
+            <g key={`${key}-${resource}-${index}`}>
+              <image
+                href={resourceToResourceCardImage.get(resource)}
+                x={itemX}
+                y={itemY}
+                width={iconW}
+                height={iconH}
+                preserveAspectRatio="xMidYMid slice"
+              />
+            </g>
+          );
+        })}
+      </g>
+    );
+  };
 
   return (
       <div style={{ width: '100vw', height: '100vh', background: '#1a3a5c', overflow: 'hidden' }}>
@@ -122,7 +245,7 @@ export default function Board({ client }: BoardProps) {
                   const image = resourceToImage.get(hex.resource);
                   const diceNumber = hex.diceNumber;
                   const dotCount = diceNumberToDotCount.get(diceNumber) ?? 0;
-                  const hasRobber = board.robber.row === row && board.robber.col === col;
+                  const hasRobber = hex.robber != null;
 
                   return (
                       <g
@@ -133,12 +256,12 @@ export default function Board({ client }: BoardProps) {
 
                             e.stopPropagation();
                             const playerId = localStorage.getItem("playerId") ?? "";
-                            const turnId = Number(localStorage.getItem("turnId") ?? "0");
-                            const turnPhase = localStorage.getItem("turnPhase") as TurnPhase;
+                            const { turnId, turnPhase } = getTurnRequestMetadata();
+                            if (!turnPhase) return;
 
                             client.publish({
                               destination: GAME_KNIGHT_MOVE_ROBBER,
-                              body: JSON.stringify(new KnightMoveRobberRequest(playerId, turnId, turnPhase, row, col)),
+                              body: JSON.stringify(new KnightMoveRobberRequest(playerId, turnId, turnPhase as TurnPhase, row, col)),
                             });
                             setKnightMoveRobberActive(false);
                           }}
@@ -322,6 +445,7 @@ export default function Board({ client }: BoardProps) {
                   const { dx, dy } = getPopupOffset(angle, R);
                   const popupx = mx + dx;
                   const popupy = my + dy;
+                  const roadPriceKey = `road-${row}-${col}`;
 
                   if (road) {
                     const roadColor = colorStringToColorHex.get(road.owner.color)
@@ -364,34 +488,39 @@ export default function Board({ client }: BoardProps) {
                       />
 
                       {isPendingEdge && (
-                        <g
-                          style={{ cursor: 'pointer' }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            requestBuildRoad(client, row, col);
-                            setPendingEdge(null);
-                          }}
-                        >
-                          <circle
-                            cx={popupx}
-                            cy={popupy}
-                            r={R * 0.18}
-                            fill="#2a5298"
-                            stroke="white"
-                            strokeWidth={Math.max(1, R * 0.02)}
-                          />
-                          <rect
-                            x={popupx - R * 0.12}
-                            y={popupy - R * 0.03}
-                            width={R * 0.24}
-                            height={R * 0.06}
-                            rx={R * 0.04}
-                            fill="#fd6758"
-                            stroke="#2b2a2d"
-                            strokeWidth={Math.max(1, R * 0.015)}
-                            style={{ pointerEvents: 'none' }}
-                          />
-                        </g>
+                        <>
+                          <g
+                            style={{ cursor: 'pointer' }}
+                            onMouseEnter={() => setHoveredPriceButton(roadPriceKey)}
+                            onMouseLeave={() => setHoveredPriceButton(null)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              requestBuildRoad(client, row, col);
+                              setPendingEdge(null);
+                            }}
+                          >
+                            <circle
+                              cx={popupx}
+                              cy={popupy}
+                              r={R * 0.18}
+                              fill="#2a5298"
+                              stroke="white"
+                              strokeWidth={Math.max(1, R * 0.02)}
+                            />
+                            <rect
+                              x={popupx - R * 0.12}
+                              y={popupy - R * 0.03}
+                              width={R * 0.24}
+                              height={R * 0.06}
+                              rx={R * 0.04}
+                              fill="#fd6758"
+                              stroke="#2b2a2d"
+                              strokeWidth={Math.max(1, R * 0.015)}
+                              style={{ pointerEvents: 'none' }}
+                            />
+                          </g>
+                          {renderPricePopover(popupx, popupy - R * 0.42, ROAD_PRICE, roadPriceKey)}
+                        </>
                       )}
                     </g>
                   );
@@ -406,6 +535,8 @@ export default function Board({ client }: BoardProps) {
 
                   const isPending = pendingVertex?.row === row && pendingVertex?.col === col;
                   const house = vertex.house;
+                  const housePriceKey = `house-${row}-${col}`;
+                  const upgradePriceKey = `upgrade-${row}-${col}`;
 
 
                   if (house) {
@@ -438,31 +569,36 @@ export default function Board({ client }: BoardProps) {
                           }}
                         />
                         {isPending && isSmall && (
-                            <g
-                                style={{ cursor: 'pointer' }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  requestUpgradeHouse(client, row, col);
-                                  setPendingVertex(null);
-                                }}
-                            >
-                              <circle
-                                  cx={cx}
-                                  cy={cy - R * 0.32}
-                                  r={R * 0.18}
-                                  fill="#2a5298"
-                                  stroke="white"
-                                  strokeWidth={Math.max(1, R * 0.02)}
-                              />
-                              <image
-                                  href={colorToBigHouseImage.get('RED')}
-                                  x={cx - R * 0.13}
-                                  y={cy - R * 0.32 - R * 0.13}
-                                  width={R * 0.26}
-                                  height={R * 0.26}
-                                  style={{ pointerEvents: 'none', userSelect: 'none' }}
-                              />
-                            </g>
+                            <>
+                              <g
+                                  style={{ cursor: 'pointer' }}
+                                  onMouseEnter={() => setHoveredPriceButton(upgradePriceKey)}
+                                  onMouseLeave={() => setHoveredPriceButton(null)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    requestUpgradeHouse(client, row, col);
+                                    setPendingVertex(null);
+                                  }}
+                              >
+                                <circle
+                                    cx={cx}
+                                    cy={cy - R * 0.32}
+                                    r={R * 0.18}
+                                    fill="#2a5298"
+                                    stroke="white"
+                                    strokeWidth={Math.max(1, R * 0.02)}
+                                />
+                                <image
+                                    href={colorToBigHouseImage.get('RED')}
+                                    x={cx - R * 0.13}
+                                    y={cy - R * 0.32 - R * 0.13}
+                                    width={R * 0.26}
+                                    height={R * 0.26}
+                                    style={{ pointerEvents: 'none', userSelect: 'none' }}
+                                />
+                              </g>
+                              {renderPricePopover(cx, cy - R * 0.74, UPGRADE_PRICE, upgradePriceKey)}
+                            </>
                         )}
 
                       </g>
@@ -487,31 +623,36 @@ export default function Board({ client }: BoardProps) {
                       />
 
                       {isPending && (
-                        <g
-                          style={{ cursor: 'pointer' }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            requestBuildHouse(client, row, col);
-                            setPendingVertex(null);
-                          }}
-                        >
-                          <circle
-                            cx={cx}
-                            cy={cy - R * 0.32}
-                            r={R * 0.18}
-                            fill="#2a5298"
-                            stroke="white"
-                            strokeWidth={Math.max(1, R * 0.02)}
-                          />
-                          <image
-                            href={houseSmallRed}
-                            x={cx - R * 0.13}
-                            y={cy - R * 0.32 - R * 0.13}
-                            width={R * 0.26}
-                            height={R * 0.26}
-                            style={{ pointerEvents: 'none', userSelect: 'none' }}
-                          />
-                        </g>
+                        <>
+                          <g
+                            style={{ cursor: 'pointer' }}
+                            onMouseEnter={() => setHoveredPriceButton(housePriceKey)}
+                            onMouseLeave={() => setHoveredPriceButton(null)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              requestBuildHouse(client, row, col);
+                              setPendingVertex(null);
+                            }}
+                          >
+                            <circle
+                              cx={cx}
+                              cy={cy - R * 0.32}
+                              r={R * 0.18}
+                              fill="#2a5298"
+                              stroke="white"
+                              strokeWidth={Math.max(1, R * 0.02)}
+                            />
+                            <image
+                              href={houseSmallRed}
+                              x={cx - R * 0.13}
+                              y={cy - R * 0.32 - R * 0.13}
+                              width={R * 0.26}
+                              height={R * 0.26}
+                              style={{ pointerEvents: 'none', userSelect: 'none' }}
+                            />
+                          </g>
+                          {renderPricePopover(cx, cy - R * 0.74, HOUSE_PRICE, housePriceKey)}
+                        </>
                       )}
                     </g>
                   );

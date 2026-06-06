@@ -17,7 +17,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class MonopolyAction extends EventAction {
     public static final String TOPIC = "/topic/game/devcard/monopoly";
 
@@ -93,7 +95,7 @@ public class MonopolyAction extends EventAction {
             return false;
         }
 
-        System.out.println("OPAAAAAAAAAAAAAAAAA" + this.turnPhase + " " + step.getTurnPhase());
+        log.info("validating monopoly action: expectedPhase={}, requestedPhase={}", this.turnPhase, step.getTurnPhase());
         return this.turnPhase == step.getTurnPhase();
     }
 

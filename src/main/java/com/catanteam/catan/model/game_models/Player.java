@@ -19,33 +19,53 @@ public class Player {
   private final String name;
   private final String id;
   private final AtomicInteger points;
+  private final AtomicInteger victoryPoints;
+  private final AtomicInteger knightsUsed;
   private final Color color;
-
-  public Player(String name, String id){
-    this(name, id, null);
-  }
+  private int lastDevCardUseTurnId = -1;
 
   public Player(String name, String id, Color color){
     this.name = name;
     this.id = id;
     this.color = color;
     this.points = new AtomicInteger(0);
+    this.victoryPoints = new AtomicInteger(0);
+    this.knightsUsed = new AtomicInteger(0);
     initializeDevCards();
   }
 
   private Map<Resource, Integer> resources = new HashMap<>(Map.of(
-      Resource.WOOD, 0,
-      Resource.WHEAT, 0,
-      Resource.SHEEP, 0,
-      Resource.STONE, 0,
-      Resource.BRICK, 0
+      Resource.WOOD, 10,
+      Resource.WHEAT, 10,
+      Resource.SHEEP, 10,
+      Resource.STONE, 10,
+      Resource.BRICK, 10
   ));
 
   private final Map<DevCard, List<OwnedDevCard>> devCardInventory = emptyDevCardInventory();
 
   private void initializeDevCards() {
     for (DevCard devCard : DevCard.values()) {
-      giveDevCard(devCard, 1);
+      giveDevCard(devCard, 2);
+    }
+  }
+
+  public boolean hasResources(Map<Resource,Integer> resources){
+    for(Resource r : resources.keySet()){
+      int curCount = this.resources.get(r);
+      if(curCount<resources.get(r)){
+        return false;
+      }
+    }
+    return true;
+  }
+
+  public void dropResources(Map<Resource,Integer> resources){
+    for(Resource r : resources.keySet()){
+      int curCount = this.resources.get(r);
+      if(curCount>=resources.get(r)){
+        this.resources.put(r, curCount-resources.get(r));
+      }
     }
   }
 
@@ -72,9 +92,13 @@ public class Player {
   }
 
   public void giveDevCard(DevCard devCard, int count, int boughtTurnId){
+    giveDevCard(devCard, count, boughtTurnId, false);
+  }
+
+  public void giveDevCard(DevCard devCard, int count, int boughtTurnId, boolean used){
     List<OwnedDevCard> ownedCards = this.devCardInventory.get(devCard);
     for (int i = 0; i < count; i++) {
-      ownedCards.add(new OwnedDevCard(devCard, boughtTurnId));
+      ownedCards.add(new OwnedDevCard(devCard, boughtTurnId, used));
     }
   }
 
@@ -101,6 +125,14 @@ public class Player {
     return this.devCardInventory.get(devCard.getType()).remove(devCard);
   }
 
+  public boolean hasUsedDevCardOnTurn(int turnId) {
+    return this.lastDevCardUseTurnId == turnId;
+  }
+
+  public void markDevCardUsedOnTurn(int turnId) {
+    this.lastDevCardUseTurnId = turnId;
+  }
+
   private Map<DevCard, Integer> emptyDevCardCounts() {
     Map<DevCard, Integer> counts = new EnumMap<>(DevCard.class);
     for (DevCard devCard : DevCard.values()) {
@@ -125,4 +157,19 @@ public class Player {
     return this.points.incrementAndGet();
   }
 
+  public int getVictoryPoints(){
+    return this.victoryPoints.get();
+  }
+
+  public int incVictoryPoints(){
+    return this.victoryPoints.incrementAndGet();
+  }
+
+  public int getKnightsUsed(){
+    return this.knightsUsed.get();
+  }
+
+  public int incKnightsUsed(){
+    return this.knightsUsed.incrementAndGet();
+  }
 }

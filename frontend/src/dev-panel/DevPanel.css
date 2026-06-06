@@ -43,6 +43,16 @@
     border-color: rgba(167, 74, 20, 0.34);
 }
 
+.dev-card-slot:disabled {
+    cursor: default;
+    opacity: 0.72;
+}
+
+.dev-card-slot:disabled:hover {
+    background: rgba(255, 251, 241, 0.72);
+    border-color: rgba(167, 74, 20, 0.18);
+}
+
 .dev-card-slot:focus-visible,
 .dev-card-confirm-button:focus-visible {
     outline: 2px solid #2e7d68;
@@ -116,6 +126,63 @@
     background: #9b3d2f;
 }
 
+.dev-card-price-anchor:hover .price-popover,
+.dev-card-price-anchor:focus-within .price-popover {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.price-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    z-index: 30;
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid rgba(95, 50, 28, 0.24);
+    border-radius: 6px;
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.98), rgba(238, 226, 202, 0.98));
+    box-shadow: 0 10px 22px rgba(16, 24, 32, 0.24);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -3px);
+    transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.price-popover-item {
+    position: relative;
+    width: 26px;
+    height: 34px;
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 2px 5px rgba(44, 29, 13, 0.14);
+}
+
+.price-popover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.price-popover-count {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: rgba(46, 125, 104, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 900;
+    line-height: 12px;
+    text-align: center;
+    pointer-events: none;
+}
+
 .monopoly-resource-picker {
     width: 188px;
     padding: 6px;
@@ -145,6 +212,56 @@
     gap: 5px;
 }
 
+.resource-selection-stack {
+    display: grid;
+    gap: 6px;
+}
+
+.selected-resource-grid {
+    min-height: 44px;
+    padding: 5px;
+    border: 1px solid rgba(95, 50, 28, 0.16);
+    border-radius: 5px;
+    background: rgba(95, 50, 28, 0.07);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+}
+
+.selected-resource-grid--two {
+    grid-template-columns: repeat(2, 32px);
+}
+
+.selected-resource-button,
+.selected-resource-placeholder {
+    position: relative;
+    width: 32px;
+    height: 42px;
+    padding: 0;
+    border-radius: 5px;
+}
+
+.selected-resource-button {
+    border: 1px solid rgba(46, 125, 104, 0.42);
+    background: rgba(255, 251, 241, 0.82);
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.selected-resource-button:hover {
+    border-color: rgba(155, 61, 47, 0.62);
+}
+
+.selected-resource-button:focus-visible {
+    outline: 2px solid #2e7d68;
+    outline-offset: 2px;
+}
+
+.selected-resource-placeholder {
+    border: 1px dashed rgba(95, 50, 28, 0.2);
+    background: rgba(255, 251, 241, 0.38);
+}
+
 .monopoly-resource-button {
     position: relative;
     width: 32px;
@@ -157,6 +274,11 @@
     overflow: hidden;
 }
 
+.monopoly-resource-button:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+
 .year-of-plenty-resource-count {
     position: absolute;
     right: 2px;
@@ -165,6 +287,22 @@
     height: 14px;
     border-radius: 50%;
     background: rgba(46, 125, 104, 0.92);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 900;
+    line-height: 14px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.drop-cards-owned-count {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    min-width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: rgba(95, 50, 28, 0.82);
     color: #fff;
     font-size: 9px;
     font-weight: 900;

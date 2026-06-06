@@ -23,7 +23,6 @@ public class GameState {
     private AtomicInteger currentPlayerIndex = new AtomicInteger(0);
     private AtomicInteger turnId = new AtomicInteger(-1);
     private TurnState currentTurn;
-    private String[] Colors = {"RED","GREEN","BLUE","YELLOW"};
 
 
     public GameState(Map<String, Player> players, List<String> playerOrder) {
@@ -62,7 +61,7 @@ public class GameState {
             return currentPlayer.getColor().name();
         }
 
-        return this.Colors[this.currentPlayerIndex.get()];
+        return null;
     }
 
     public int getPlayerCount(){
