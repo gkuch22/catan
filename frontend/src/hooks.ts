@@ -3,6 +3,7 @@ import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
 import type {Board, ExchangeAccepted, Player, PlayerExchangeOffer} from "./board/types.ts";
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
+import { TurnPhase } from "./GeneralTypes.ts";
 import {
   GAME_DEV_CARDS,
   GAME_LOG_TOPIC,
@@ -288,8 +289,8 @@ export function requestExchangeBank(
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
     destination: '/app/exchange-bank',
@@ -306,8 +307,8 @@ export function requestExchangePort(
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
     destination: '/app/exchange-port',
@@ -324,8 +325,8 @@ export function requestExchangePlayer(
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
     destination: '/app/exchange-player',
@@ -432,8 +433,8 @@ export function requestExchangePlayerAccept(client: Client | null, offerId: stri
 
   const playerId = localStorage.getItem('playerId');
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
     destination: '/app/exchange-player-accept',
@@ -446,8 +447,8 @@ export function requestExchangePlayerConfirm(client: Client | null, offerId: str
 
   const playerId = localStorage.getItem('playerId');
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
     destination: '/app/exchange-player-confirm',
@@ -460,11 +461,19 @@ export function requestExchangePlayerCancel(client: Client | null, offerId: stri
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
     destination: '/app/exchange-player-cancel',
     body: JSON.stringify({ offerId, playerId, ...turnMetadata }),
   });
+}
+
+function getExchangeTurnMetadata() {
+  const turnMetadata = getTurnRequestMetadata();
+  if (turnMetadata.turnPhase !== TurnPhase.PLAYER_ACTION) {
+    return null;
+  }
+  return turnMetadata;
 }

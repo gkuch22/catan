@@ -267,11 +267,20 @@ export default function Board({ client }: BoardProps) {
                   const diceNumber = hex.diceNumber;
                   const dotCount = diceNumberToDotCount.get(diceNumber) ?? 0;
                   const hasRobber = hex.robber != null;
+                  const canPlaceRobberHere = knightMoveRobberActive && !hasRobber;
+                  const hitAreaPoints = [
+                    `${cx},${cy - HEX_H / 2}`,
+                    `${cx + HEX_W / 2},${cy - HEX_H / 4}`,
+                    `${cx + HEX_W / 2},${cy + HEX_H / 4}`,
+                    `${cx},${cy + HEX_H / 2}`,
+                    `${cx - HEX_W / 2},${cy + HEX_H / 4}`,
+                    `${cx - HEX_W / 2},${cy - HEX_H / 4}`,
+                  ].join(' ');
 
                   return (
                       <g
                           key={`hex-${row}-${col}`}
-                          style={{ cursor: knightMoveRobberActive && !hasRobber ? 'pointer' : 'default' }}
+                          style={{ cursor: canPlaceRobberHere ? 'pointer' : 'default' }}
                           onClick={(e) => {
                             if (e.defaultPrevented) return;
                             if (!knightMoveRobberActive || hasRobber || !client) return;
@@ -288,6 +297,13 @@ export default function Board({ client }: BoardProps) {
                             setKnightMoveRobberActive(false);
                           }}
                       >
+                        {canPlaceRobberHere && (
+                            <polygon
+                                points={hitAreaPoints}
+                                fill="transparent"
+                                style={{ pointerEvents: 'all' }}
+                            />
+                        )}
                         <image
                             href={image}
                             x={cx - HEX_W / 2}
@@ -356,7 +372,7 @@ export default function Board({ client }: BoardProps) {
                             </text>
                         )}
 
-                        {knightMoveRobberActive && !hasRobber && (
+                        {canPlaceRobberHere && (
                             <g style={{ pointerEvents: 'none' }}>
                           <circle
                                   cx={cx}

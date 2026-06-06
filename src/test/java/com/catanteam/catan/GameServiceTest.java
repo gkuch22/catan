@@ -1,11 +1,16 @@
 package com.catanteam.catan;
 
 import com.catanteam.catan.model.board_models.Color;
+import com.catanteam.catan.model.board_models.BoardConstants;
+import com.catanteam.catan.model.board_models.Resource;
+import com.catanteam.catan.model.board_models.ResourceBank;
 import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
+import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
+import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.DiceAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
@@ -18,12 +23,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.mock;
 
 @SpringBootTest
@@ -81,6 +88,80 @@ class GameServiceTest {
         DevCardUseResult.CARD_ALREADY_USED_THIS_TURN,
         useDevCard.invoke(gameService, DevCard.MONOPOLY, "p1", gameState.getTurnId(), TurnPhase.PLAYER_ACTION)
     );
+  }
+
+  @Test
+  void exchangeRejectedOutsidePlayerActionPhase() throws Exception {
+    GameService gameService = createGameServiceWithPhase(TurnPhase.DICE_ACTION);
+
+    assertEquals(
+        AdvanceTurnResponseType.PHASE_MISMATCH,
+        gameService.submitExchangeBank(
+            Map.of(Resource.WOOD, 4),
+            Map.of(Resource.BRICK, 1),
+            "p1",
+            gameService.getTurnId(),
+            TurnPhase.DICE_ACTION
+        )
+    );
+  }
+
+  @Test
+  void exchangeAcceptedDuringPlayerActionPhase() throws Exception {
+    GameService gameService = createGameServiceWithPhase(TurnPhase.PLAYER_ACTION);
+
+    assertEquals(
+        AdvanceTurnResponseType.OK,
+        gameService.submitExchangeBank(
+            Map.of(Resource.WOOD, 4),
+            Map.of(Resource.BRICK, 1),
+            "p1",
+            gameService.getTurnId(),
+            TurnPhase.PLAYER_ACTION
+        )
+    );
+  }
+
+  @Test
+  void bankExchangeAcceptsSparseResourceMaps() {
+    Player player = new Player("Player 1", "p1", Color.RED);
+    GameState gameState = new GameState(Map.of("p1", player), List.of("p1"));
+    gameState.setCurrentPlayerIndex(0);
+    BoardService boardService = new BoardService(mock(SimpMessagingTemplate.class), gameState);
+    boardService.resourceBank = new ResourceBank(BoardConstants.INITIAL_RESOURCE_BANK);
+
+    assertDoesNotThrow(() -> boardService.exchangeBank(
+        Map.of(Resource.WOOD, 4),
+        Map.of(Resource.BRICK, 1),
+        "p1"
+    ));
+
+    assertEquals(6, player.getResources().get(Resource.WOOD));
+    assertEquals(11, player.getResources().get(Resource.BRICK));
+  }
+
+  private GameService createGameServiceWithPhase(TurnPhase phase) throws Exception {
+    Player player = new Player("Player 1", "p1", Color.RED);
+    GameState gameState = new GameState(Map.of("p1", player), List.of("p1"));
+    SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
+    BoardService boardService = new BoardService(messagingTemplate, gameState);
+    GameService gameService = new GameService(messagingTemplate, gameState, boardService, new DevCardOrginizer());
+
+    gameState.setCurrentPlayerIndex(0);
+    gameState.incTurnId();
+    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, null, mock(GameCommandSink.class));
+    TurnEvent turnEvent = new TurnEvent(
+        0,
+        List.of(phase == TurnPhase.DICE_ACTION ? new DiceAction() : new PlayAction()),
+        ctx
+    );
+    gameState.setCurrentTurn(new TurnState(List.of(turnEvent)));
+
+    Field gameLoopThread = GameService.class.getDeclaredField("gameLoopThread");
+    gameLoopThread.setAccessible(true);
+    gameLoopThread.set(gameService, Thread.currentThread());
+
+    return gameService;
   }
 
 }

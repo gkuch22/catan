@@ -1,6 +1,7 @@
 package com.catanteam.catan.model.game_models.messages.responses;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
+import com.catanteam.catan.model.game_models.GameState;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -17,6 +18,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 public class GameSyncResponse extends GeneralResponse {
     private TurnEvent.SyncData syncData;
+    private GameState.DiceRoll diceRoll;
 
     public GameSyncResponse(
         String status,
@@ -24,9 +26,11 @@ public class GameSyncResponse extends GeneralResponse {
         String currentPlayerId,
         int currentTurnId,
         TurnPhase turnPhase,
-        TurnEvent.SyncData syncData
+        TurnEvent.SyncData syncData,
+        GameState.DiceRoll diceRoll
     ) {
         super(status, eventType.name(), currentPlayerId, currentTurnId,turnPhase);
         this.syncData = syncData;
+        this.diceRoll = diceRoll;
     }
 }

@@ -445,6 +445,7 @@ public class GameService {
         int next = (gameState.getCurrentPlayerIndex() + 1) % gameState.getPlayerOrder().size();
         gameState.setCurrentPlayerIndex(next);
         gameState.incTurnId();
+        gameState.setLastDiceRoll(null);
 
         int cycle = this.gameState.getCycle();
         int turnId = this.gameState.getTurnId();
@@ -1306,7 +1307,8 @@ public class GameService {
             this.gameState.getCurrentPlayerId(),
             this.gameState.getTurnId(),
             this.gameState.getCurrentPhase(),
-            syncData
+            syncData,
+            this.gameState.getLastDiceRoll()
         );
 
         this.simpMessagingTemplate.convertAndSend(
