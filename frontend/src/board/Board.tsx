@@ -1,4 +1,6 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {MapInteractionCSS} from 'react-map-interaction';
+import "./Board.css";
 import {
   colorToBigHouseImage, colorToRoadColor,
   colorToSmallHouseImage,
@@ -16,7 +18,8 @@ import {
   getPopupOffset,
   getVertexPixelX,
   getVertexPixelY,
-  useViewportR
+  computeR,
+  useElementSize
 } from "./geometry.ts";
 import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from "../hooks.ts";
 import {
@@ -68,8 +71,14 @@ interface BoardProps {
 }
 
 export default function Board({ client }: BoardProps) {
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const boardSize = useElementSize(boardRef);
   const board = useBoard(client);
-  const R = useViewportR() * 0.92;
+  const R = computeR(boardSize.width, boardSize.height) * 0.92;
+  const [mapValue, setMapValue] = useState({
+    scale: 1,
+    translation: { x: 0, y: 0 },
+  });
   const [pendingVertex, setPendingVertex] = useState<{ row: number; col: number } | null>(null);
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
   const [knightMoveRobberActive, setKnightMoveRobberActive] = useState(false);
@@ -148,13 +157,13 @@ export default function Board({ client }: BoardProps) {
 
   if (!board) {
     return (
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a3a5c' }}>
+        <div ref={boardRef} style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a3a5c' }}>
           <span style={{ color: 'white', fontFamily: 'sans-serif', fontSize: 20 }}>Connecting...</span>
         </div>
     );
   }
 
-  const { HEX_W, HEX_H, HEX_DX, HEX_DY, SVG_W, SVG_H, TX, TY } = buildGeometry(R);
+  const { HEX_W, HEX_H, HEX_DX, HEX_DY, SVG_W, SVG_H, TX, TY } = buildGeometry(R, boardSize.width, boardSize.height);
   const { vertexMatrix, edgeMatrix, hexMatrix } = board;
 
   const outlinePoints = getBoardOutlinePoints(HEX_DX, HEX_DY, R);
@@ -206,15 +215,27 @@ export default function Board({ client }: BoardProps) {
   };
 
   return (
-      <div style={{ width: '100vw', height: '100vh', background: '#1a3a5c', overflow: 'hidden' }}>
-        <svg
-            width={SVG_W}
-            height={SVG_H}
-            onClick={() => {
-              setPendingVertex(null);
-              setPendingEdge(null);
-            }}>
-          <BoardDefs R={R} />
+      <div ref={boardRef} className="board-panel">
+        <MapInteractionCSS
+          value={mapValue}
+          onChange={setMapValue}
+          minScale={0.72}
+          maxScale={2.7}
+          showControls
+          plusBtnContents="+"
+          minusBtnContents="-"
+          controlsClass="board-map-controls"
+          btnClass="board-map-control-button"
+        >
+          <svg
+              width={SVG_W}
+              height={SVG_H}
+              onClick={(e) => {
+                if (e.defaultPrevented) return;
+                setPendingVertex(null);
+                setPendingEdge(null);
+              }}>
+            <BoardDefs R={R} />
 
           <g transform={`translate(${TX}, ${TY})`}>
             <polygon
@@ -252,6 +273,7 @@ export default function Board({ client }: BoardProps) {
                           key={`hex-${row}-${col}`}
                           style={{ cursor: knightMoveRobberActive && !hasRobber ? 'pointer' : 'default' }}
                           onClick={(e) => {
+                            if (e.defaultPrevented) return;
                             if (!knightMoveRobberActive || hasRobber || !client) return;
 
                             e.stopPropagation();
@@ -481,6 +503,7 @@ export default function Board({ client }: BoardProps) {
                         transform={`rotate(${angle}, ${mx}, ${my})`}
                         style={{ cursor: 'pointer' }}
                         onClick={(e) => {
+                          if (e.defaultPrevented) return;
                           e.stopPropagation();
                           setPendingEdge(isPendingEdge ? null : { row, col });
                           setPendingVertex(null);
@@ -494,6 +517,7 @@ export default function Board({ client }: BoardProps) {
                             onMouseEnter={() => setHoveredPriceButton(roadPriceKey)}
                             onMouseLeave={() => setHoveredPriceButton(null)}
                             onClick={(e) => {
+                              if (e.defaultPrevented) return;
                               e.stopPropagation();
                               requestBuildRoad(client, row, col);
                               setPendingEdge(null);
@@ -562,6 +586,7 @@ export default function Board({ client }: BoardProps) {
                             cursor: !isSmall ? 'default' : 'pointer'
                           }}
                           onClick={(e) => {
+                            if (e.defaultPrevented) return;
                             if(!isSmall) return;
                             e.stopPropagation();
                             setPendingVertex(isPending ? null : { row, col });
@@ -575,6 +600,7 @@ export default function Board({ client }: BoardProps) {
                                   onMouseEnter={() => setHoveredPriceButton(upgradePriceKey)}
                                   onMouseLeave={() => setHoveredPriceButton(null)}
                                   onClick={(e) => {
+                                    if (e.defaultPrevented) return;
                                     e.stopPropagation();
                                     requestUpgradeHouse(client, row, col);
                                     setPendingVertex(null);
@@ -616,6 +642,7 @@ export default function Board({ client }: BoardProps) {
                         strokeWidth={Math.max(1, R * 0.025)}
                         style={{ cursor: 'pointer' }}
                         onClick={(e) => {
+                          if (e.defaultPrevented) return;
                           e.stopPropagation();
                           setPendingVertex(isPending ? null : { row, col });
                           setPendingEdge(null);
@@ -629,6 +656,7 @@ export default function Board({ client }: BoardProps) {
                             onMouseEnter={() => setHoveredPriceButton(housePriceKey)}
                             onMouseLeave={() => setHoveredPriceButton(null)}
                             onClick={(e) => {
+                              if (e.defaultPrevented) return;
                               e.stopPropagation();
                               requestBuildHouse(client, row, col);
                               setPendingVertex(null);
@@ -660,7 +688,8 @@ export default function Board({ client }: BoardProps) {
             )}
 
           </g>
-        </svg>
+          </svg>
+        </MapInteractionCSS>
       </div>
   );
 }

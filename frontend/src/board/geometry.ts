@@ -1,4 +1,5 @@
 import {useEffect, useState} from "react";
+import type {RefObject} from "react";
 
 import {VERTEX_ROW_COUNTS} from "./mappings.ts";
 
@@ -24,14 +25,44 @@ export function useViewportR(): number {
   return r;
 }
 
-export function buildGeometry(R: number) {
+export function useElementSize<T extends HTMLElement>(ref: RefObject<T | null>): { width: number; height: number } {
+  const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+
+    const updateSize = () => {
+      const { width, height } = element.getBoundingClientRect();
+      setSize((previousSize) => {
+        if (previousSize.width === width && previousSize.height === height) {
+          return previousSize;
+        }
+
+        return { width, height };
+      });
+    };
+
+    updateSize();
+    const resizeObserver = new ResizeObserver(updateSize);
+    resizeObserver.observe(element);
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  });
+
+  return size;
+}
+
+export function buildGeometry(R: number, viewportW: number = window.innerWidth, viewportH: number = window.innerHeight) {
   const HEX_H = 2 * R;
   const HEX_W = HEX_H * PNG_ASPECT;
   const HEX_DX = Math.sqrt(3) * R;
   const HEX_DY = 1.5 * R;
 
-  const SVG_W = window.innerWidth;
-  const SVG_H = window.innerHeight;
+  const SVG_W = viewportW;
+  const SVG_H = viewportH;
   const TX = SVG_W / 2;
   const TY = SVG_H / 2 - 3 * R;
 
@@ -108,4 +139,3 @@ export function getPopupOffset(angle: number, R: number): { dx: number; dy: numb
   }
   return {dx: R * 0.12, dy: -R * 0.28};
 }
-

@@ -5,56 +5,30 @@ import ResourcePanel from "./resource-panel/ResourcePanel.tsx";
 import DevPanel from "./dev-panel/DevPanel.tsx";
 import ScoreboardPanel from "./scoreboard-panel/ScoreboardPanel.tsx";
 import LoggerPanel from "./logger-panel/LoggerPanel.tsx";
+import "./Game.css";
 
 export default function Game() {
   const client = useStompClient();
 
   return (
-      <div style={{
-        width: '100vw',
-        height: '100vh',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        <Board client={client} />
-
-        <div style={{
-          position: 'absolute',
-          top: 16,
-          left: 16,
-        }}>
+      <div className="game-layout">
+        <aside className="game-layout__left" aria-label="Player panels">
           <ResourcePanel client={client} />
-        </div>
-
-        <div style={{
-          position: 'absolute',
-          top: 96,
-          left: 16,
-        }}>
           <ScoreboardPanel client={client} />
-        </div>
+        </aside>
 
-        <div style={{
-          position: 'absolute',
-          top: 16,
-          right: 16,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          gap: 12,
-        }}>
+        <main className="game-layout__board" aria-label="Catan board">
+          <Board client={client} />
+        </main>
+
+        <aside className="game-layout__right" aria-label="Game action panels">
           <DevPanel client={client} />
           <LoggerPanel client={client} />
-        </div>
+        </aside>
 
-        <div style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-        }}>
+        <footer className="game-layout__controls">
           <ControlPanel />
-        </div>
+        </footer>
       </div>
   );
 }
