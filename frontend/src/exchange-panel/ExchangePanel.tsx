@@ -1,16 +1,14 @@
 import type {Client} from "@stomp/stompjs";
-import { useState } from 'react';
-import { resourceToResourceCardImage } from '../board/mappings.ts';
+import {useState} from 'react';
+import {resourceToResourceCardImage} from '../board/mappings.ts';
 import buttonExchange from '../assets/exchange/button-exchange.png';
 import portExchange from '../assets/exchange/port-exchange.png';
 import bankExchange from '../assets/exchange/bank-exchange.png';
 import playerExchange from '../assets/exchange/player-exchange.png';
-import {requestExchangeBank, requestExchangePort, useResources} from "../hooks.ts";
-import type { Resource } from "../board/types.ts";
+import {requestExchangeBank, requestExchangePlayer, requestExchangePort, useResources} from "../hooks.ts";
+import {EXCHANGE_RESOURCES, type ExchangeResource, type Resource} from "../board/types.ts";
 import './ExchangePanel.css';
 
-const RESOURCES = ['WOOD', 'STONE', 'WHEAT', 'BRICK', 'SHEEP'] as const;
-type ExchangeResource = typeof RESOURCES[number];
 const EMPTY: Record<ExchangeResource, number> = { WOOD: 0, STONE: 0, WHEAT: 0, BRICK: 0, SHEEP: 0 };
 
 
@@ -21,7 +19,7 @@ interface SlotProps {
   onClick?: () => void;
 }
 
-function Slot({ resource, count, hide, onClick }: SlotProps) {
+export function Slot({ resource, count, hide, onClick }: SlotProps) {
   return (
       <div
           onClick={onClick}
@@ -97,7 +95,7 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
 
                 <div className="exchange-label">your resources</div>
                 <div className="exchange-row">
-                  {RESOURCES.map(r => {
+                  {EXCHANGE_RESOURCES.map(r => {
                     const count = playerResources[r] - offering[r];
                     return <Slot key={r} resource={r} count={count} hide={count <= 0} onClick={count > 0 ? () => addOffering(r) : undefined} />;
                   })}
@@ -105,7 +103,7 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
 
                 <div className="exchange-label">offering</div>
                 <div className="exchange-row">
-                  {RESOURCES.map(r => {
+                  {EXCHANGE_RESOURCES.map(r => {
                     const count = offering[r];
                     return <Slot key={r} resource={r} count={count} hide={count <= 0} onClick={count > 0 ? () => removeOffering(r) : undefined} />;
                   })}
@@ -115,7 +113,7 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
 
                 <div className="exchange-label">requesting</div>
                 <div className="exchange-row">
-                  {RESOURCES.map(r => {
+                  {EXCHANGE_RESOURCES.map(r => {
                     const count = requesting[r];
                     return <Slot key={r} resource={r} count={count} hide={count <= 0} onClick={count > 0 ? () => removeRequesting(r) : undefined} />;
                   })}
@@ -123,7 +121,7 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
 
                 <div className="exchange-label">pick resource</div>
                 <div className="exchange-row">
-                  {RESOURCES.map(r => (
+                  {EXCHANGE_RESOURCES.map(r => (
                       <Slot key={r} resource={r} onClick={() => addRequesting(r)} />
                   ))}
                 </div>
@@ -132,7 +130,7 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
                   {[
                     { img: bankExchange, label: 'Bank', fn: () => { requestExchangeBank(client, offering, requesting); handleClose(); } },
                     { img: portExchange, label: 'Port', fn: () => { requestExchangePort(client, offering, requesting); handleClose(); } },
-                    { img: playerExchange, label: 'Player', fn: () => console.log('player') },
+                    { img: playerExchange, label: 'Player', fn: () => { requestExchangePlayer(client, offering, requesting); handleClose(); } },
                   ].map(btn => (
                       <img
                           key={btn.label}

@@ -1,6 +1,8 @@
 package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.board_models.*;
+import com.catanteam.catan.model.board_models.message.PlayerExchangeAcceptedResponse;
+import com.catanteam.catan.model.board_models.message.PlayerExchangeOffer;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,8 @@ public class BoardService {
 
   private Board board;
   private ResourceBank resourceBank;
+
+  private final Map<String, PlayerExchangeOffer> activeOffers = new HashMap<>();
 
 
   private void publishBoard(){
@@ -524,6 +528,141 @@ public class BoardService {
     }
 
     publishResources(player);
+  }
+
+
+  public void exchangePlayer(Map<Resource, Integer> offering, Map<Resource, Integer> requesting, String playerId){
+    Player player = getCurrentTurnPlayer(playerId);
+    if(player == null){
+      return;
+    }
+
+    for(Map.Entry<Resource, Integer> entry : offering.entrySet()){
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if (!player.hasEnough(resource, count)) {
+        log.error("player does not have enough resource: {} to offer", resource);
+        return;
+      }
+    }
+
+    for(Map.Entry<Resource, Integer> entry : offering.entrySet()){
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if(count > 0 && requesting.get(resource) > 0){
+        log.error("offering and requesting same resource: {} not allowed", resource);
+        return;
+      }
+    }
+
+    String offerId = UUID.randomUUID().toString();
+    PlayerExchangeOffer offer = new PlayerExchangeOffer(offerId, player.getId(), offering, requesting);
+    activeOffers.put(offerId, offer);
+
+    log.info("exchangePlayer sending offer request to players");
+    for (Player other : gameState.getPlayers().values()) {
+      if (playerId.equals(other.getId())) continue;
+      messagingTemplate.convertAndSend("/topic/player/" + other.getId() + "/exchange-offer", offer);
+    }
+    messagingTemplate.convertAndSend("/topic/player/" + playerId + "/exchange-offer-sent", offer);
+  }
+
+  public void exchangePlayerAccept(String offerId, String playerId){
+    PlayerExchangeOffer offer = activeOffers.get(offerId);
+    if (offer == null) {
+      log.error("offer {} not found", offerId);
+      return;
+    }
+
+    Player acceptingPlayer = gameState.getPlayers().get(playerId);
+    if (acceptingPlayer == null) return;
+
+    for (Map.Entry<Resource, Integer> entry : offer.getRequesting().entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if (!acceptingPlayer.hasEnough(resource, count)) {
+        log.error("accepting player does not have enough resource: {} to exchange offer", resource);
+        return;
+      }
+    }
+
+    log.info("exchangePlayerAccept player {} accepted offer {}",  playerId, offerId);
+    messagingTemplate.convertAndSend("/topic/player/" + offer.getFromPlayerId() + "/exchange-accepted",
+            new PlayerExchangeAcceptedResponse(offerId, playerId)
+    );
+  }
+
+  public void exchangePlayerConfirm(String offerId, String playerId, String acceptingPlayerId){
+    PlayerExchangeOffer offer = activeOffers.get(offerId);
+    if (offer == null) {
+      log.error("offer {} not found", offerId);
+      return;
+    }
+    if (!offer.getFromPlayerId().equals(playerId)) {
+      log.error("player: {} is not the owner of offer: {}", playerId, offerId);
+      return;
+    }
+
+    Player playerA = gameState.getPlayers().get(playerId);
+    Player playerB = gameState.getPlayers().get(acceptingPlayerId);
+    if (playerA == null || playerB == null) return;
+
+    for (Map.Entry<Resource, Integer> entry : offer.getOffering().entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if (!playerA.hasEnough(resource, count)) {
+        log.error("player A no longer has enough resource: {} to complete exchange", resource);
+        return;
+      }
+    }
+    for (Map.Entry<Resource, Integer> entry : offer.getRequesting().entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if (!playerB.hasEnough(resource, count)) {
+        log.error("player B no longer has enough resource: {} to complete exchange", resource);
+        return;
+      }
+    }
+
+    for (Map.Entry<Resource, Integer> entry : offer.getOffering().entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if (count <= 0) continue;
+      playerA.takeResource(resource, count);
+      playerB.giveResource(resource, count);
+    }
+    for (Map.Entry<Resource, Integer> entry : offer.getRequesting().entrySet()) {
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if (count <= 0) continue;
+      playerB.takeResource(resource, count);
+      playerA.giveResource(resource, count);
+    }
+
+    publishResources(playerA);
+    publishResources(playerB);
+
+    log.info("exchangePlayerConfirm player {} confirmed player {}'s acception for offer {}", playerId, acceptingPlayerId, offerId);
+
+    cancelOffer(offerId);
+    activeOffers.remove(offerId);
+  }
+
+  public void exchangePlayerCancel(String offerId, String playerId) {
+    PlayerExchangeOffer offer = activeOffers.get(offerId);
+    if (offer == null) return;
+    if (!offer.getFromPlayerId().equals(playerId)) return;
+
+    log.info("exchangePlayerCancel offer {} canceled by player {}", offerId, playerId);
+
+    cancelOffer(offerId);
+    activeOffers.remove(offerId);
+  }
+
+  private void cancelOffer(String offerId) {
+    for (Player other : gameState.getPlayers().values()) {
+      messagingTemplate.convertAndSend("/topic/player/" + other.getId() + "/exchange-done", offerId);
+    }
   }
 
   private int getPortRationForResource(Resource resource, Set<Port.PortType> playerPortTypes){

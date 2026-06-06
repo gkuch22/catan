@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {
-  colorToBigHouseImage, colorToRoadColor,
+  colorToBigHouseImage, colorStringToColorHex,
   colorToSmallHouseImage,
   diceNumberToDotCount,
   PORT_CONFIGS, portTypeToPortImage,
@@ -324,7 +324,7 @@ export default function Board({ client }: BoardProps) {
                   const popupy = my + dy;
 
                   if (road) {
-                    const roadColor = colorToRoadColor.get(road.owner.color)
+                    const roadColor = colorStringToColorHex.get(road.owner.color)
 
                     return (
                         <rect

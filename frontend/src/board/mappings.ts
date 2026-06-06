@@ -54,7 +54,7 @@ export const colorToBigHouseImage = new Map<string, string>([
   ['YELLOW', houseBigYellow],
 ]);
 
-export const colorToRoadColor = new Map<Color, string>([
+export const colorStringToColorHex = new Map<Color, string>([
   ['RED', '#fd6758'],
   ['GREEN', '#61b367'],
   ['BLUE', '#4b88bf'],

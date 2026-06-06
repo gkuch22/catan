@@ -432,6 +432,29 @@ public class GameService {
       commandQueue.offer(() -> boardService.exchangePort(offering, requesting, playerId));
     }
 
+    public void submitExchangePlayer(
+            Map<Resource, Integer> offering,
+            Map<Resource, Integer> requesting,
+            String playerId) {
+      commandQueue.offer(() -> boardService.exchangePlayer(offering, requesting, playerId));
+    }
+
+    public void exchangePlayerAccept(String offerId, String playerId) {
+      commandQueue.offer(() -> boardService.exchangePlayerAccept(offerId, playerId));
+    }
+
+    public void exchangePlayerConfirm(String offerId, String playerId, String acceptingPlayerId) {
+      commandQueue.offer(() -> boardService.exchangePlayerConfirm(offerId, playerId, acceptingPlayerId));
+    }
+
+    public void exchangePlayerCancel(String offerId, String playerId) {
+      commandQueue.offer(() -> boardService.exchangePlayerCancel(offerId, playerId));
+    }
+
+    public void getPlayersMap() {
+      commandQueue.offer(() -> publishPlayers());
+    }
+
     public synchronized String getCurrentPlayerId() {
         return gameState.getPlayerOrder().get(gameState.getCurrentPlayerIndex());
     }
@@ -530,5 +553,9 @@ public class GameService {
             "/topic/player/" + player.getId() + "/devcards",
             player.getDevCards()
         );
+    }
+
+    private void publishPlayers() {
+      this.simpMessagingTemplate.convertAndSend("/topic/players", gameState.getPlayers());
     }
 }

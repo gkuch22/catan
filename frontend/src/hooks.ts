@@ -1,7 +1,7 @@
 import {Client} from "@stomp/stompjs";
 import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
-import type {Board} from "./board/types.ts";
+import type {Board, ExchangeAccepted, Player, PlayerExchangeOffer} from "./board/types.ts";
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
 import {GAME_DEV_CARDS} from "./control_pannel/GameConfig.ts";
 
@@ -109,7 +109,7 @@ export function useBoard(client: Client | null): Board | null {
   return board;
 }
 
-function getLocalPlayerForCurrentTurn(): string | null {
+export function getLocalPlayerForCurrentTurn(): string | null {
   const playerId = localStorage.getItem('playerId');
   const currentPlayerId = localStorage.getItem('currentPlayer');
 
@@ -193,4 +193,151 @@ export function requestExchangePort(
     body: JSON.stringify({ offering, requesting, playerId, ...getTurnRequestMetadata() }),
   });
 }
+
+
+export function requestExchangePlayer(
+    client: Client | null,
+    offering: Record<string, number>,
+    requesting: Record<string, number>) {
+  if (!client) return;
+
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
+  client.publish({
+    destination: '/app/exchange-player',
+    body: JSON.stringify({ offering, requesting, playerId, ...getTurnRequestMetadata() }),
+  });
+}
+
+
+export function usePlayers(client: Client | null): Record<string, Player> {
+  const [players, setPlayers] = useState<Record<string, Player>>({});
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playersSub = client.subscribe('/topic/players', (msg) => {
+      setPlayers(JSON.parse(msg.body) as Record<string, Player>);
+    });
+
+    client.publish({ destination: '/app/get-players' });
+
+    return () => {
+      playersSub.unsubscribe();
+    };
+  }, [client]);
+
+  return players;
+}
+
+
+export function useOutgoingOffers(client: Client | null) {
+  const [offers, setOffers] = useState<PlayerExchangeOffer[]>([]);
+  const [accepted, setAccepted] = useState<Record<string, ExchangeAccepted[]>>({});
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem('playerId');
+    if (!playerId) return;
+
+    const sentSub = client.subscribe(`/topic/player/${playerId}/exchange-offer-sent`, (msg) => {
+      const offer = JSON.parse(msg.body) as PlayerExchangeOffer;
+      setOffers(prev => [...prev, offer]);
+    });
+
+    const acceptedSub = client.subscribe(`/topic/player/${playerId}/exchange-accepted`, (msg) => {
+      const exchangeAccepted = JSON.parse(msg.body) as ExchangeAccepted;
+      setAccepted(prev => ({
+        ...prev,
+        [exchangeAccepted.offerId]: [...(prev[exchangeAccepted.offerId] ?? []), exchangeAccepted]
+      }));
+    });
+
+    const doneSub = client.subscribe(`/topic/player/${playerId}/exchange-done`, (msg) => {
+      const offerId = JSON.parse(msg.body) as string;
+      setOffers(prev => prev.filter(o => o.offerId !== offerId));
+      setAccepted(prev => {
+        const next = { ...prev };
+        delete next[offerId];
+        return next;
+      });
+    });
+
+    return () => {
+      sentSub.unsubscribe();
+      acceptedSub.unsubscribe();
+      doneSub.unsubscribe();
+    };
+  }, [client]);
+
+  return { offers, accepted };
+}
+
+export function useIncomingOffers(client: Client | null) {
+  const [offers, setOffers] = useState<PlayerExchangeOffer[]>([]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem('playerId');
+    if (!playerId) return;
+
+    const offerSub = client.subscribe(`/topic/player/${playerId}/exchange-offer`, (msg) => {
+      const offer = JSON.parse(msg.body) as PlayerExchangeOffer;
+      setOffers(prev => [...prev, offer]);
+    });
+
+    const doneSub = client.subscribe(`/topic/player/${playerId}/exchange-done`, (msg) => {
+      const offerId = JSON.parse(msg.body) as string;
+      setOffers(prev => prev.filter(o => o.offerId !== offerId));
+    });
+
+    return () => {
+      offerSub.unsubscribe();
+      doneSub.unsubscribe();
+    };
+  }, [client]);
+
+  return offers;
+}
+
+
+export function requestExchangePlayerAccept(client: Client | null, offerId: string) {
+  if (!client) return;
+
+  const playerId = localStorage.getItem('playerId');
+  if (!playerId) return;
+
+  client.publish({
+    destination: '/app/exchange-player-accept',
+    body: JSON.stringify({ offerId, playerId }),
+  });
+}
+
+export function requestExchangePlayerConfirm(client: Client | null, offerId: string, acceptingPlayerId: string) {
+  if (!client) return;
+
+  const playerId = localStorage.getItem('playerId');
+  if (!playerId) return;
+
+  client.publish({
+    destination: '/app/exchange-player-confirm',
+    body: JSON.stringify({ offerId, playerId, acceptingPlayerId }),
+  });
+}
+
+export function requestExchangePlayerCancel(client: Client | null, offerId: string) {
+  if (!client) return;
+
+  const playerId = getLocalPlayerForCurrentTurn();
+  if (!playerId) return;
+
+  client.publish({
+    destination: '/app/exchange-player-cancel',
+    body: JSON.stringify({ offerId, playerId }),
+  });
+}
+
 

@@ -1,16 +1,16 @@
 package com.catanteam.catan.controller;
 
-import com.catanteam.catan.model.board_models.message.BuildHouseRequest;
-import com.catanteam.catan.model.board_models.message.BuildRoadRequest;
-import com.catanteam.catan.model.board_models.message.ExchangeRequest;
-import com.catanteam.catan.model.board_models.message.UpgradeHouseRequest;
+import com.catanteam.catan.model.board_models.message.*;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.requests.GeneralMessage;
+import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.service.BoardService;
 import com.catanteam.catan.service.GameService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.stereotype.Controller;
+
+import java.util.Map;
 
 @Controller
 @RequiredArgsConstructor
@@ -50,11 +50,40 @@ public class BoardController {
     gameService.submitExchangeBank(request.getOffering(), request.getRequesting(), request.getPlayerId());
   }
 
-
   @MessageMapping("/exchange-port")
   public void exchangePort(ExchangeRequest request){
     log.info("exchange with port request: offering: {} requesting: {} by player: {}", request.getOffering(), request.getRequesting(), request.getPlayerId());
     gameService.submitExchangePort(request.getOffering(), request.getRequesting(), request.getPlayerId());
+  }
+
+  @MessageMapping("/exchange-player")
+  public void exchangePlayer(ExchangeRequest request){
+    log.info("exchange with player request: offering: {} requesting: {} by player: {}", request.getOffering(), request.getRequesting(), request.getPlayerId());
+    gameService.submitExchangePlayer(request.getOffering(), request.getRequesting(), request.getPlayerId());
+  }
+
+  @MessageMapping("/exchange-player-accept")
+  public void exchangePlayerAccept(ExchangePlayerAcceptRequest request) {
+    log.info("exchange player accept request: offerId {}: from player: {}", request.getOfferId(), request.getPlayerId());
+    gameService.exchangePlayerAccept(request.getOfferId(), request.getPlayerId());
+  }
+
+  @MessageMapping("/exchange-player-confirm")
+  public void exchangePlayerConfirm(ExchangePlayerConfirmRequest request) {
+    log.info("exchange player confirm: offerId {}: playerId {} - {} acceptedId", request.getOfferId(), request.getPlayerId(), request.getAcceptingPlayerId());
+    gameService.exchangePlayerConfirm(request.getOfferId(), request.getPlayerId(), request.getAcceptingPlayerId());
+  }
+
+  @MessageMapping("/exchange-player-cancel")
+  public void exchangePlayerCancel(ExchangePlayerCancelRequest request) {
+    log.info("exchange player cancel: offerId {}: playerId {}", request.getOfferId(), request.getPlayerId());
+    gameService.exchangePlayerCancel(request.getOfferId(), request.getPlayerId());
+  }
+
+  @MessageMapping("/get-players")
+  public void getPlayers() {
+    log.info("get players request");
+    gameService.getPlayersMap();
   }
 
 }

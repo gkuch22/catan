@@ -3,6 +3,9 @@ export type Color = 'RED' | 'GREEN' | 'BLUE' | 'YELLOW';
 export type HouseType = 'SMALL' | 'BIG';
 export type PortType = 'WOOD' | 'STONE' | 'WHEAT' | 'BRICK' | 'SHEEP' | 'THREE';
 
+export const EXCHANGE_RESOURCES = ['WOOD', 'STONE', 'WHEAT', 'BRICK', 'SHEEP'] as const;
+export type ExchangeResource = typeof EXCHANGE_RESOURCES[number];
+
 export interface Vertex {
   row: number;
   col: number;
@@ -70,4 +73,17 @@ export type PortConfig = {
   bridgeDy2: number;
   angle2: number;
 };
+
+export type PlayerExchangeOffer = {
+  offerId: string;
+  fromPlayerId: string;
+  offering: Record<string, number>;
+  requesting: Record<string, number>;
+}
+
+export type ExchangeAccepted = {
+  offerId: string;
+  fromPlayerId: string;
+}
+
 
