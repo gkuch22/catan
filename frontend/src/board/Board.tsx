@@ -32,11 +32,10 @@ import {
 } from "../control_pannel/GameConfig.ts";
 import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMoveRobberRequest.ts";
 
-import houseSmallRed from "../assets/house/small/house-small-red.png";
 import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
 import type {TurnPhase} from "../GeneralTypes.ts";
-import type {Resource} from "./types.ts";
+import type {Player, Resource} from "./types.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
 import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
@@ -68,9 +67,10 @@ const UPGRADE_PRICE: PriceItem[] = [
 
 interface BoardProps {
   client: Client | null;
+  players: Record<string, Player>;
 }
 
-export default function Board({ client }: BoardProps) {
+export default function Board({ client, players }: BoardProps) {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const boardSize = useElementSize(boardRef);
   const board = useBoard(client);
@@ -537,7 +537,7 @@ export default function Board({ client }: BoardProps) {
                               width={R * 0.24}
                               height={R * 0.06}
                               rx={R * 0.04}
-                              fill="#fd6758"
+                              fill={colorStringToColorHex.get(players[localStorage.getItem("playerId") ?? ""].color)}
                               stroke="#2b2a2d"
                               strokeWidth={Math.max(1, R * 0.015)}
                               style={{ pointerEvents: 'none' }}
@@ -615,7 +615,7 @@ export default function Board({ client }: BoardProps) {
                                     strokeWidth={Math.max(1, R * 0.02)}
                                 />
                                 <image
-                                    href={colorToBigHouseImage.get('RED')}
+                                    href={colorToBigHouseImage.get(players[localStorage.getItem("playerId") ?? ""].color)}
                                     x={cx - R * 0.13}
                                     y={cy - R * 0.32 - R * 0.13}
                                     width={R * 0.26}
@@ -671,7 +671,7 @@ export default function Board({ client }: BoardProps) {
                               strokeWidth={Math.max(1, R * 0.02)}
                             />
                             <image
-                              href={houseSmallRed}
+                              href={colorToSmallHouseImage.get(players[localStorage.getItem("playerId") ?? ""].color)}
                               x={cx - R * 0.13}
                               y={cy - R * 0.32 - R * 0.13}
                               width={R * 0.26}

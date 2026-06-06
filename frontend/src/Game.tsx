@@ -22,7 +22,7 @@ export default function Game() {
         </aside>
 
         <main className="game-layout__board" aria-label="Catan board">
-          <Board client={client} />
+          <Board client={client} players={players} />
         </main>
 
         <aside className="game-layout__right" aria-label="Game action panels">
