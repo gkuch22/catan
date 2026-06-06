@@ -1,6 +1,5 @@
 import type {Client} from "@stomp/stompjs";
 import {
-  getLocalPlayerForCurrentTurn,
   requestExchangePlayerCancel, requestExchangePlayerConfirm, useOutgoingOffers
 } from "../hooks.ts";
 import {colorStringToColorHex, resourceToResourceCardImage} from "../board/mappings.ts";
@@ -15,7 +14,7 @@ interface RequestingExchangePanelProps {
 export default function RequestingExchangePanel({ client, players }: RequestingExchangePanelProps) {
   const { offers, accepted } = useOutgoingOffers(client);
 
-  const myId = getLocalPlayerForCurrentTurn();
+  const myId = localStorage.getItem('playerId');
 
   if (offers.length === 0) return null;
   if (!myId) return null;

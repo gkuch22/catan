@@ -1,6 +1,7 @@
 package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.board_models.*;
+import com.catanteam.catan.model.board_models.message.ExchangeCancelResponse;
 import com.catanteam.catan.model.board_models.message.PlayerExchangeAcceptedResponse;
 import com.catanteam.catan.model.board_models.message.PlayerExchangeOffer;
 import com.catanteam.catan.model.game_models.GameState;
@@ -831,8 +832,8 @@ public class BoardService {
   }
 
   private void cancelOffer(String offerId) {
-    for (Player other : gameState.getPlayers().values()) {
-      messagingTemplate.convertAndSend("/topic/player/" + other.getId() + "/exchange-done", offerId);
+    for (Player player : gameState.getPlayers().values()) {
+      messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/exchange-done", new ExchangeCancelResponse(offerId));
     }
   }
 

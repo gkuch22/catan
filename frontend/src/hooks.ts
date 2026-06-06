@@ -379,7 +379,7 @@ export function useOutgoingOffers(client: Client | null) {
     });
 
     const doneSub = client.subscribe(`/topic/player/${playerId}/exchange-done`, (msg) => {
-      const offerId = JSON.parse(msg.body) as string;
+      const { offerId } = JSON.parse(msg.body) as { offerId: string };
       setOffers(prev => prev.filter(o => o.offerId !== offerId));
       setAccepted(prev => {
         const next = { ...prev };
@@ -413,7 +413,7 @@ export function useIncomingOffers(client: Client | null) {
     });
 
     const doneSub = client.subscribe(`/topic/player/${playerId}/exchange-done`, (msg) => {
-      const offerId = JSON.parse(msg.body) as string;
+      const { offerId } = JSON.parse(msg.body) as { offerId: string };
       setOffers(prev => prev.filter(o => o.offerId !== offerId));
     });
 
