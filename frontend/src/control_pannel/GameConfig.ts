@@ -20,3 +20,6 @@ export const GAME_KNIGHT_TAKE_RESOURCE: string = '/app/game.devcard.knight.takeR
 export const GAME_DEV_CARDS: string = '/app/game.devcards'
 export const GAME_SYNC: string = '/app/game.sync'
 export const GAME_SCOREBOARD: string = '/app/game.scoreboard'
+export const GAME_LOGS: string = '/app/game.logs'
+export const GAME_LOG_TOPIC: string = '/topic/game/log'
+export const PLAYER_LOGS_TOPIC_SUFFIX: string = '/logs'

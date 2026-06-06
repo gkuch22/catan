@@ -3,10 +3,19 @@ import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
 import type {Board} from "./board/types.ts";
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
-import {GAME_DEV_CARDS, GAME_SCOREBOARD, GAME_SYNC, GAME_USER_QUEUE_URL} from "./control_pannel/GameConfig.ts";
+import {
+  GAME_DEV_CARDS,
+  GAME_LOG_TOPIC,
+  GAME_LOGS,
+  GAME_SCOREBOARD,
+  GAME_SYNC,
+  GAME_USER_QUEUE_URL,
+  PLAYER_LOGS_TOPIC_SUFFIX,
+} from "./control_pannel/GameConfig.ts";
 import { getTurnRequestMetadata, reloadOnTurnDelay } from "./turnSnapshot.ts";
 import type { AbstractResponse } from "./control_pannel/messages/responses/abstract_response.ts";
 import type { PlayerGameStat } from "./scoreboard-panel/player_game_stats.ts";
+import type { GameLogEntry } from "./logger-panel/game_log_entry.ts";
 
 
 export function useStompClient(): Client | null {
@@ -160,6 +169,59 @@ export function useScoreboard(client: Client | null): PlayerGameStat[] {
   }, [client]);
 
   return players;
+}
+
+function mergeLogs(current: GameLogEntry[], incoming: GameLogEntry[]): GameLogEntry[] {
+  const logsBySequence = new Map<number, GameLogEntry>();
+  for (const log of current) {
+    logsBySequence.set(log.sequence, log);
+  }
+  for (const log of incoming) {
+    logsBySequence.set(log.sequence, log);
+  }
+
+  return Array.from(logsBySequence.values())
+    .sort((a, b) => a.sequence - b.sequence)
+    .slice(-200);
+}
+
+export function useGameLogs(client: Client | null): GameLogEntry[] {
+  const [logs, setLogs] = useState<GameLogEntry[]>([]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem('playerId');
+    if (!playerId) return;
+
+    const liveSubscription = client.subscribe(
+      GAME_LOG_TOPIC,
+      (msg) => {
+        const entry = JSON.parse(msg.body) as GameLogEntry;
+        setLogs((current) => mergeLogs(current, [entry]));
+      }
+    );
+
+    const historySubscription = client.subscribe(
+      `/topic/player/${playerId}${PLAYER_LOGS_TOPIC_SUFFIX}`,
+      (msg) => {
+        const history = JSON.parse(msg.body) as GameLogEntry[];
+        setLogs((current) => mergeLogs(current, history));
+      }
+    );
+
+    client.publish({
+      destination: GAME_LOGS,
+      body: JSON.stringify({ playerId }),
+    });
+
+    return () => {
+      liveSubscription.unsubscribe();
+      historySubscription.unsubscribe();
+    };
+  }, [client]);
+
+  return logs;
 }
 
 function getLocalPlayerForCurrentTurn(): string | null {

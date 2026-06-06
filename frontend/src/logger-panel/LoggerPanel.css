@@ -1,0 +1,92 @@
+.logger-panel {
+    width: 260px;
+    max-height: min(320px, calc(100vh - 196px));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92));
+    box-shadow: 0 12px 28px rgba(16, 24, 32, 0.22);
+    padding: 8px;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+}
+
+.logger-panel__title {
+    color: #5f321c;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.logger-panel__list {
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    gap: 6px;
+    padding-right: 2px;
+}
+
+.logger-panel__entry {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr);
+    gap: 7px;
+    padding: 7px;
+    border: 1px solid rgba(95, 50, 28, 0.12);
+    border-radius: 6px;
+    background: rgba(220, 216, 207, 0.72);
+}
+
+.logger-panel__dot {
+    width: 9px;
+    height: 9px;
+    margin-top: 4px;
+    border: 1px solid rgba(95, 50, 28, 0.22);
+    border-radius: 50%;
+    background: #7a6f61;
+}
+
+.logger-panel__dot--red {
+    background: #dc2626;
+}
+
+.logger-panel__dot--green {
+    background: #16a34a;
+}
+
+.logger-panel__dot--blue {
+    background: #2563eb;
+}
+
+.logger-panel__dot--yellow {
+    background: #eab308;
+}
+
+.logger-panel__body {
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+}
+
+.logger-panel__message {
+    color: #3f2a1d;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.logger-panel__meta {
+    color: #7a421f;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+    .logger-panel {
+        width: min(260px, calc(100vw - 32px));
+        max-height: 220px;
+    }
+}

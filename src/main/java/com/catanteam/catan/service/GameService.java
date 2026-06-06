@@ -57,6 +57,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Supplier;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
@@ -77,6 +78,7 @@ public class GameService {
     private final SimpMessagingTemplate simpMessagingTemplate;
     private final DevCardOrginizer devCardOrginizer;
     private final DevBank devCardBank;
+    private final GameLogService gameLogService;
 
     private final BlockingQueue<GameCommand> commandQueue = new LinkedBlockingQueue<>();
     private final Set<String> readyPlayers;
@@ -84,15 +86,18 @@ public class GameService {
     // private final
     private volatile Thread gameLoopThread;
 
+    @Autowired
     public GameService(
         SimpMessagingTemplate simpMessagingTemplate,
         GameState state, BoardService boardService,
-        DevCardOrginizer orginizer
+        DevCardOrginizer orginizer,
+        GameLogService gameLogService
     ) {
         this.gameState = state;
         this.boardService = boardService;
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
+        this.gameLogService = gameLogService;
         this.readyPlayers = new HashSet<>();
         this.gameLoopThread = null;
         this.devCardOrginizer = orginizer;
@@ -107,9 +112,18 @@ public class GameService {
         this.gameState.setCurrentTurn(new TurnState(this.turnEvents));
     }
 
+    public GameService(
+        SimpMessagingTemplate simpMessagingTemplate,
+        GameState state,
+        BoardService boardService,
+        DevCardOrginizer orginizer
+    ) {
+        this(simpMessagingTemplate, state, boardService, orginizer, new GameLogService(simpMessagingTemplate, state));
+    }
+
     private GameContext getGameContext(){
         return new GameContext(this.gameState, simpMessagingTemplate, this.boardService,
-            this.achievements, new GameCommandSink() {
+            this.gameLogService, this.achievements, new GameCommandSink() {
             @Override
             public void submitEventTimeout(int turnId, int eventIndex) {
                 GameService.this.submitEventTimeout(turnId, eventIndex);
@@ -164,6 +178,7 @@ public class GameService {
             playerMap.put(player.getId(), newPlayer);
         }
         this.gameState.setPlayers(playerMap);
+        this.gameLogService.clear();
 
         List<String> playerOrder = new ArrayList<>(playerMap.keySet());
         Collections.shuffle(playerOrder);
@@ -470,6 +485,11 @@ public class GameService {
         );
         publishScoreboards();
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
+        gameLogService.record(
+            "TURN_ADVANCED",
+            gameLogService.playerName(this.getCurrentPlayerId()) + "'s turn started",
+            this.getCurrentPlayerId()
+        );
     }
 
     public synchronized CompletableFuture<AdvanceTurnResponseType> submitEndCurrentEvent(String playerId, int turnId, TurnPhase eventPhase) {
@@ -1091,6 +1111,11 @@ public class GameService {
         GameFinishedResponse response = buildGameFinishedResponse();
         publishScoreboards();
         this.simpMessagingTemplate.convertAndSend("/topic/game", response);
+        this.gameLogService.record(
+            "GAME_FINISHED",
+            winningPlayer.getName() + " won the game",
+            winningPlayer.getId()
+        );
         log.info("game finished: winner={}, totalPoints={}", winningPlayer.getName(), getTotalPoints(winningPlayer));
 
         Thread loopThread = this.gameLoopThread;
@@ -1243,6 +1268,7 @@ public class GameService {
 
         boardService.publishResources(player);
         publishDevCards(player);
+        gameLogService.record("DEV_CARD_BOUGHT", player.getName() + " bought a development card", playerId);
         checkGameFinished();
         publishScoreboards();
         return AdvanceTurnResponseType.OK;

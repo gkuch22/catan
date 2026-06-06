@@ -52,6 +52,12 @@ public class DiceAction extends EventAction{
             state.getCurrentColor()
         );
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
+        ctx.getGameLogService().record(
+            "DICE_ROLLED",
+            ctx.getGameLogService().playerName(state.getCurrentPlayerId())
+                + " rolled " + firstDie + " + " + secondDie + " = " + response.getTotal(),
+            state.getCurrentPlayerId()
+        );
 
         int total = firstDie + secondDie;
         if (total == 7) {
@@ -91,6 +97,7 @@ public class DiceAction extends EventAction{
             ctx.getGameState(),
             ctx.getMessagingTemplate(),
             ctx.getBoardService(),
+            ctx.getGameLogService(),
             ctx.getAchievemnts(),
             ctx.getCommandSink()
         );

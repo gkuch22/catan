@@ -9,6 +9,7 @@ import org.springframework.messaging.simp.SimpMessageType;
 import com.catanteam.catan.model.game_models.messages.requests.NextEventRequest;
 import com.catanteam.catan.model.game_models.messages.requests.GameReadyRequest;
 import com.catanteam.catan.service.GameService;
+import com.catanteam.catan.service.GameLogService;
 import com.catanteam.catan.service.LobbyService;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse ;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
@@ -34,11 +35,13 @@ import lombok.extern.slf4j.Slf4j;
 @RestController
 public class GameController {
     private final GameService gameService;
+    private final GameLogService gameLogService;
     private final LobbyService lobbyService;
     private final SimpMessagingTemplate simpMessagingTemplate;
 
-    public GameController(GameService gameService, LobbyService lobbyService ,SimpMessagingTemplate simpMessagingTemplate) {
+    public GameController(GameService gameService, GameLogService gameLogService, LobbyService lobbyService ,SimpMessagingTemplate simpMessagingTemplate) {
         this.gameService = gameService;
+        this.gameLogService = gameLogService;
         this.simpMessagingTemplate = simpMessagingTemplate;
         this.lobbyService = lobbyService;
     }
@@ -244,6 +247,15 @@ public class GameController {
         }
         log.info("publishing scoreboard for player {}", req.getPlayerId());
         this.gameService.publishScoreboard(req.getPlayerId());
+    }
+
+    @MessageMapping("/game.logs")
+    public synchronized void logs(GameReadyRequest req){
+        if (req == null || req.getPlayerId() == null) {
+            return;
+        }
+        log.info("publishing logs for player {}", req.getPlayerId());
+        this.gameLogService.publishHistory(req.getPlayerId());
     }
 
     @MessageMapping("/game.sync")

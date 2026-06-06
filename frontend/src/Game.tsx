@@ -4,6 +4,7 @@ import {useStompClient} from "./hooks.ts";
 import ResourcePanel from "./resource-panel/ResourcePanel.tsx";
 import DevPanel from "./dev-panel/DevPanel.tsx";
 import ScoreboardPanel from "./scoreboard-panel/ScoreboardPanel.tsx";
+import LoggerPanel from "./logger-panel/LoggerPanel.tsx";
 
 export default function Game() {
   const client = useStompClient();
@@ -37,8 +38,13 @@ export default function Game() {
           position: 'absolute',
           top: 16,
           right: 16,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          gap: 12,
         }}>
           <DevPanel client={client} />
+          <LoggerPanel client={client} />
         </div>
 
         <div style={{
