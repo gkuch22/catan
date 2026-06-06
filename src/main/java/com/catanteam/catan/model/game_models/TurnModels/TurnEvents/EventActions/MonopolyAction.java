@@ -83,8 +83,17 @@ public class MonopolyAction extends EventAction {
 
         if (totalTaken > 0) {
             currentPlayer.giveResource(resource, totalTaken);
+            ctx.getGameLogService().record(
+                "MONOPOLY",
+                currentPlayer.getName() + " took " + totalTaken + " " + formatResource(resource) + " with Monopoly",
+                currentPlayer.getId()
+            );
         }
         ctx.getMessagingTemplate().convertAndSend("/topic/player/" + currentPlayer.getId() + "/resources", currentPlayer.getResources());
+    }
+
+    private String formatResource(Resource resource) {
+        return resource.name().toLowerCase();
     }
 
     @Override

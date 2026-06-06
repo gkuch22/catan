@@ -6,35 +6,29 @@ import DevPanel from "./dev-panel/DevPanel.tsx";
 import ExchangePanel from "./exchange-panel/ExchangePanel.tsx";
 import RequestingExchangePanel from "./exchange-panel/RequestingExchangePanel.tsx";
 import RequestedExchangePanel from "./exchange-panel/RequestedExchangePanel.tsx";
+import ScoreboardPanel from "./scoreboard-panel/ScoreboardPanel.tsx";
+import LoggerPanel from "./logger-panel/LoggerPanel.tsx";
+import "./Game.css";
 
 export default function Game() {
   const client = useStompClient();
   const players = usePlayers(client);
 
   return (
-      <div style={{
-        width: '100vw',
-        height: '100vh',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        <Board client={client} />
-
-        <div style={{
-          position: 'absolute',
-          top: 16,
-          left: 16,
-        }}>
+      <div className="game-layout">
+        <aside className="game-layout__left" aria-label="Player panels">
           <ResourcePanel client={client} />
-        </div>
+          <ScoreboardPanel client={client} />
+        </aside>
 
-        <div style={{
-          position: 'absolute',
-          top: 16,
-          right: 16,
-        }}>
+        <main className="game-layout__board" aria-label="Catan board">
+          <Board client={client} />
+        </main>
+
+        <aside className="game-layout__right" aria-label="Game action panels">
           <DevPanel client={client} />
-        </div>
+          <LoggerPanel client={client} />
+        </aside>
 
         <div style={{ position: 'absolute', bottom: 90, right: 16 }}>
           <ExchangePanel client={client} />
@@ -48,14 +42,9 @@ export default function Game() {
           <RequestedExchangePanel client={client} players={players}/>
         </div>
 
-        <div style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-        }}>
+        <footer className="game-layout__controls">
           <ControlPanel />
-        </div>
+        </footer>
       </div>
   );
 }

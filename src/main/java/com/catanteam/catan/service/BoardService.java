@@ -5,13 +5,13 @@ import com.catanteam.catan.model.board_models.message.PlayerExchangeAcceptedResp
 import com.catanteam.catan.model.board_models.message.PlayerExchangeOffer;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
-import lombok.RequiredArgsConstructor;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.RoadAction;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +19,6 @@ import java.util.*;
 
 @Service
 @Slf4j
-@RequiredArgsConstructor
 public class BoardService {
   private static final List<Resource> RESOURCE_CARDS = List.of(
       Resource.WOOD,
@@ -31,12 +30,27 @@ public class BoardService {
 
   private final SimpMessagingTemplate messagingTemplate;
   private final GameState gameState;
+  private final GameLogService gameLogService;
+
+  @Autowired
+  public BoardService(SimpMessagingTemplate messagingTemplate, GameState gameState, GameLogService gameLogService) {
+    this.messagingTemplate = messagingTemplate;
+    this.gameState = gameState;
+    this.gameLogService = gameLogService;
+  }
+
+  public BoardService(SimpMessagingTemplate messagingTemplate, GameState gameState) {
+    this(messagingTemplate, gameState, new GameLogService(messagingTemplate, gameState));
+  }
 
   private Board board;
   public ResourceBank resourceBank;
 
   private final Map<String, PlayerExchangeOffer> activeOffers = new HashMap<>();
 
+  public Board getBoard() {
+    return this.board;
+  }
 
   private void publishBoard(){
     messagingTemplate.convertAndSend("/topic/board", this.board);
@@ -133,11 +147,11 @@ public class BoardService {
     return new ArrayList<>(ownerIds);
   }
 
-  public void stealRandomResourceFromPlayer(String fromPlayerId, String toPlayerId) {
+  public boolean stealRandomResourceFromPlayer(String fromPlayerId, String toPlayerId) {
     Player fromPlayer = this.gameState.getPlayers().get(fromPlayerId);
     Player toPlayer = this.gameState.getPlayers().get(toPlayerId);
     if(fromPlayer == null || toPlayer == null || fromPlayer.getId().equals(toPlayer.getId())){
-      return;
+      return false;
     }
 
     List<Resource> availableResources = new ArrayList<>();
@@ -149,7 +163,7 @@ public class BoardService {
     }
 
     if(availableResources.isEmpty()){
-      return;
+      return false;
     }
 
     Resource resource = availableResources.get(new Random().nextInt(availableResources.size()));
@@ -157,6 +171,7 @@ public class BoardService {
     toPlayer.giveResource(resource, 1);
     publishResources(fromPlayer);
     publishResources(toPlayer);
+    return true;
   }
 
   public List<String> getPlayerIdsWithAtLeastResourceCards(int minCards) {
@@ -273,6 +288,11 @@ public class BoardService {
       }
     }
     publishResources(player);
+    gameLogService.record(
+        "DROP_CARDS",
+        player.getName() + " dropped " + resources.size() + " resources",
+        player.getId()
+    );
   }
 
   private Player getCurrentTurnPlayer(String playerId) {
@@ -301,6 +321,7 @@ public class BoardService {
   public void distributeResources(int diceNumber){
     log.info("distributeResources: dice received {}",  diceNumber);
     Map<String, Player> players = gameState.getPlayers();
+    Map<String, Map<Resource, Integer>> gainedResourcesByPlayer = new HashMap<>();
 
     Map<Resource, Map<String, Integer>> resourceMap = getPendingResources(diceNumber);
     for(Resource resource : resourceMap.keySet()){
@@ -314,6 +335,7 @@ public class BoardService {
           int count = playerCounts.get(playerId);
           resourceBank.takeResource(resource, count);
           players.get(playerId).giveResource(resource, count);
+          addGainedResource(gainedResourcesByPlayer, playerId, resource, count);
         }
 
       }else if(playerCounts.size() == 1){
@@ -321,12 +343,14 @@ public class BoardService {
         int count = Math.min(entry.getValue(), available);
         resourceBank.takeResource(resource, count);
         players.get(entry.getKey()).giveResource(resource, count);
+        addGainedResource(gainedResourcesByPlayer, entry.getKey(), resource, count);
       }
     }
 
     for(Player player : players.values()){
       publishResources(player);
     }
+    logResourceGains(gainedResourcesByPlayer);
   }
 
   private Map<Resource, Map<String, Integer>> getPendingResources(int diceNumber){
@@ -417,6 +441,7 @@ public class BoardService {
     }
 
     Map<Resource, Integer> pendingResources = new HashMap<>();
+    Map<String, Map<Resource, Integer>> gainedResourcesByPlayer = new HashMap<>();
     Hex[][] hexes = this.board.getHexMatrix();
 
     for(Hex[] hexRow : hexes){
@@ -440,9 +465,11 @@ public class BoardService {
 
       resourceBank.takeResource(resource, count);
       player.giveResource(resource, count);
+      addGainedResource(gainedResourcesByPlayer, player.getId(), resource, count);
     }
 
     publishResources(player);
+    logResourceGains(gainedResourcesByPlayer);
   }
 
   public boolean canTakeResourcesFromBank(List<Resource> resources) {
@@ -467,24 +494,27 @@ public class BoardService {
     return true;
   }
 
-  public void takeResourcesFromBankForPlayer(String playerId, List<Resource> resources) {
+  public int takeResourcesFromBankForPlayer(String playerId, List<Resource> resources) {
     Player player = getCurrentTurnPlayer(playerId);
     if(player == null || !canTakeResourcesFromBank(resources)){
-      return;
+      return 0;
     }
 
+    int takenCount = 0;
     for(Resource resource : resources){
       resourceBank.takeResource(resource, 1);
       player.giveResource(resource, 1);
+      takenCount++;
     }
 
     publishResources(player);
+    return takenCount;
   }
 
-  public void takeRandomResourcesFromBankForPlayer(String playerId, int count) {
+  public int takeRandomResourcesFromBankForPlayer(String playerId, int count) {
     Player player = getCurrentTurnPlayer(playerId);
     if(player == null || resourceBank == null || count <= 0){
-      return;
+      return 0;
     }
 
     List<Resource> selectedResources = new ArrayList<>();
@@ -510,6 +540,7 @@ public class BoardService {
     if(!selectedResources.isEmpty()){
       publishResources(player);
     }
+    return selectedResources.size();
   }
 
   public void exchangeBank(Map<Resource, Integer> offering, Map<Resource, Integer> requesting, String playerId){
@@ -863,6 +894,8 @@ public class BoardService {
       if(ans){
         House newHouse = new House(row, col, player, House.HouseType.SMALL);
         vertex.setHouse(newHouse);
+        player.incPoints(1);
+        gameLogService.record("HOUSE_BUILT", player.getName() + " placed a settlement", player.getId());
       }
       publishBoard();
       return;
@@ -871,7 +904,9 @@ public class BoardService {
     log.info("house built on vertex[{}][{}] by player {}", row, col, playerId);
     House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
+    player.incPoints(1);
     publishBoard();
+    gameLogService.record("HOUSE_BUILT", player.getName() + " built a settlement", player.getId());
   }
 
   public boolean canBuildHouse(int row, int col, String playerId) {
@@ -932,6 +967,8 @@ public class BoardService {
     Vertex randomVertex = possibleVertices.get(new Random().nextInt(possibleVertices.size()));
     House newHouse = new House(randomVertex.getRow(), randomVertex.getCol(), player, House.HouseType.SMALL);
     randomVertex.setHouse(newHouse);
+    player.incPoints(1);
+    gameLogService.record("HOUSE_BUILT", player.getName() + " placed a settlement", player.getId());
 
     return new HouseAction.RandomHouseData(this.board, randomVertex.getRow(), randomVertex.getCol());
   }
@@ -975,7 +1012,9 @@ public class BoardService {
     Vertex vertex = this.board.getVertexAt(row, col);
     House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
     vertex.setHouse(newHouse);
+    player.incPoints(1);
     publishBoard();
+    gameLogService.record("HOUSE_UPGRADED", player.getName() + " upgraded a settlement to a city", player.getId());
   }
 
   public boolean canUpgradeHouse(int row, int col, String playerId) {
@@ -1020,6 +1059,7 @@ public class BoardService {
     Road newRoad = new Road(row, col, player);
     edge.setRoad(newRoad);
     publishBoard();
+    gameLogService.record("ROAD_BUILT", player.getName() + " built a road", player.getId());
   }
 
   public boolean canBuildRoad(int row, int col, String playerId) {
@@ -1068,6 +1108,7 @@ public class BoardService {
     Edge randomEdge = possibleEdges.get(new Random().nextInt(possibleEdges.size()));
     Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), player);
     randomEdge.setRoad(newRoad);
+    gameLogService.record("ROAD_BUILT", player.getName() + " placed a road", player.getId());
 
     return this.board;
   }
@@ -1099,6 +1140,72 @@ public class BoardService {
     randomEdge.setRoad(newRoad);
 
     return this.board;
+  }
+
+  private void addGainedResource(
+      Map<String, Map<Resource, Integer>> gainedResourcesByPlayer,
+      String playerId,
+      Resource resource,
+      int count
+  ) {
+    if(playerId == null || resource == null || count <= 0){
+      return;
+    }
+
+    Map<Resource, Integer> resources = gainedResourcesByPlayer.computeIfAbsent(playerId, key -> new HashMap<>());
+    resources.put(resource, resources.getOrDefault(resource, 0) + count);
+  }
+
+  private void logResourceGains(Map<String, Map<Resource, Integer>> gainedResourcesByPlayer) {
+    if(gainedResourcesByPlayer.isEmpty()){
+      return;
+    }
+
+    List<String> gains = new ArrayList<>();
+    for(String playerId : sortedPlayerIds(gainedResourcesByPlayer)){
+      Player player = gameState.getPlayers().get(playerId);
+      if(player == null){
+        continue;
+      }
+
+      String resourceText = formatResources(gainedResourcesByPlayer.get(playerId));
+      if(resourceText.isBlank()){
+        continue;
+      }
+      gains.add(player.getName() + " received " + resourceText);
+    }
+
+    if(gains.isEmpty()){
+      return;
+    }
+    gameLogService.record(
+        "RESOURCE_GAINED",
+        String.join("; ", gains)
+    );
+  }
+
+  private List<String> sortedPlayerIds(Map<String, Map<Resource, Integer>> gainedResourcesByPlayer) {
+    List<String> playerIds = new ArrayList<>(gainedResourcesByPlayer.keySet());
+    playerIds.sort(Comparator.comparing(playerId -> {
+      Player player = gameState.getPlayers().get(playerId);
+      return player == null ? playerId : player.getName();
+    }));
+    return playerIds;
+  }
+
+  private String formatResources(Map<Resource, Integer> resources) {
+    List<String> parts = new ArrayList<>();
+    for(Resource resource : List.of(Resource.WOOD, Resource.BRICK, Resource.WHEAT, Resource.SHEEP, Resource.STONE)){
+      int count = resources.getOrDefault(resource, 0);
+      if(count > 0){
+        parts.add(count + " " + formatResource(resource));
+      }
+    }
+    return String.join(", ", parts);
+  }
+
+  private String formatResource(Resource resource) {
+    return resource.name().toLowerCase();
   }
 
   public boolean edgeIsNearVertex(int edgeRow, int edgeCol, int vertexRow, int vertexCol) {

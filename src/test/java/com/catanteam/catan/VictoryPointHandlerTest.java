@@ -20,10 +20,10 @@ class VictoryPointHandlerTest {
     GameState gameState = new GameState(Map.of("p1", player), List.of("p1"));
     gameState.setCurrentPlayerIndex(0);
 
-    GameContext ctx = new GameContext(gameState, null, null, null);
+    GameContext ctx = new GameContext(gameState, null, null, null, null);
 
     new VictoryPointHandler().handleDev(ctx);
 
-    assertEquals(1, player.getPoint());
+    assertEquals(1, player.getVictoryPoints());
   }
 }

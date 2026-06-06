@@ -37,7 +37,7 @@ class MonopolyHandlerTest {
 
     SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
     GameCommandSink commandSink = mock(GameCommandSink.class);
-    GameContext ctx = new GameContext(gameState, messagingTemplate, null, commandSink);
+    GameContext ctx = new GameContext(gameState, messagingTemplate, null, null, commandSink);
     TurnEvent turnEvent = new TurnEvent(5_000L, List.of(new PlayAction()), ctx);
     gameState.setCurrentTurn(new TurnState(List.of(turnEvent)));
 

@@ -23,14 +23,20 @@ public class Player {
   private final AtomicInteger knightsUsed;
   private final Color color;
   private int lastDevCardUseTurnId = -1;
+  private int longestRoad;
+  private boolean hasLongesRoad;
+  private boolean hasLargestArmy;
 
   public Player(String name, String id, Color color){
     this.name = name;
     this.id = id;
     this.color = color;
-    this.points = new AtomicInteger(0);
+    this.points = new AtomicInteger(6);
     this.victoryPoints = new AtomicInteger(0);
     this.knightsUsed = new AtomicInteger(0);
+    this.longestRoad = 0;
+    this.hasLargestArmy = false;
+    this.hasLongesRoad = false;
     initializeDevCards();
   }
 
@@ -46,7 +52,7 @@ public class Player {
 
   private void initializeDevCards() {
     for (DevCard devCard : DevCard.values()) {
-      giveDevCard(devCard, 2);
+      giveDevCard(devCard, 3);
     }
   }
 
@@ -91,6 +97,18 @@ public class Player {
     return counts;
   }
 
+  public int getUnusedBoughtDevCardCount() {
+    int count = 0;
+    for (List<OwnedDevCard> cards : this.devCardInventory.values()) {
+      for (OwnedDevCard card : cards) {
+        if (card.getBoughtTurnId() >= 0 && (!card.isUsed() || card.getType() == DevCard.VICTORY_POINT)) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
   public void giveDevCard(DevCard devCard, int count, int boughtTurnId){
     giveDevCard(devCard, count, boughtTurnId, false);
   }
@@ -103,7 +121,7 @@ public class Player {
   }
 
   public void giveDevCard(DevCard devCard, int count){
-    giveDevCard(devCard, count, -1);
+    giveDevCard(devCard, count, 0);
   }
 
   public boolean hasPlayableDevCard(DevCard devCard, int currentTurnId) {
@@ -153,8 +171,9 @@ public class Player {
     return this.points.get();
   }
 
-  public int incPoint(){
-    return this.points.incrementAndGet();
+  public int incPoints(int value){
+    this.points.set(this.getPoint()+value);
+    return this.points.get();
   }
 
   public int getVictoryPoints(){

@@ -45,7 +45,14 @@ public class KnightMoveRobberAction extends EventAction {
     @Override
     public void onComplete(GameContext ctx, EventCompletionReason reason, StepMetaData metaData) {
         if (metaData instanceof KnightMoveRobberMetaData moveData) {
-            ctx.getBoardService().moveRobber(moveData.getRow(), moveData.getCol());
+            if (ctx.getBoardService().moveRobber(moveData.getRow(), moveData.getCol())) {
+                GameState state = ctx.getGameState();
+                ctx.getGameLogService().record(
+                    "ROBBER_MOVED",
+                    ctx.getGameLogService().playerName(state.getCurrentPlayerId()) + " moved the robber",
+                    state.getCurrentPlayerId()
+                );
+            }
             return;
         }
 

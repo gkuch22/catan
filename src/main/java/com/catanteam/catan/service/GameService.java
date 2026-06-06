@@ -2,12 +2,18 @@ package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.board_models.Color;
+import com.catanteam.catan.model.board_models.Edge;
+import com.catanteam.catan.model.board_models.House;
 import com.catanteam.catan.model.board_models.Resource;
 import com.catanteam.catan.model.board_models.ResourceBank;
+import com.catanteam.catan.model.board_models.Road;
+import com.catanteam.catan.model.board_models.Vertex;
 import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
+import com.catanteam.catan.model.game_models.PlayerFinishStats;
+import com.catanteam.catan.model.game_models.PlayerGameStats;
 import com.catanteam.catan.model.game_models.Shop;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
@@ -17,6 +23,11 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.EventAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.PlayAction;
+import com.catanteam.catan.model.game_models.achievements.Achievement;
+import com.catanteam.catan.model.game_models.achievements.AchievementType;
+import com.catanteam.catan.model.game_models.achievements.LargestArmyAchievement;
+import com.catanteam.catan.model.game_models.achievements.LongestRoadAchievement;
+import com.catanteam.catan.model.game_models.achievements.LongestRoadAchievement.LongestRoadTriggerType;
 import com.catanteam.catan.model.game_models.devcards.DevCard;
 import com.catanteam.catan.model.game_models.devcards.DevCardOrginizer;
 import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
@@ -26,6 +37,7 @@ import com.catanteam.catan.model.game_models.devcards.OwnedDevCard;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
+import com.catanteam.catan.model.game_models.messages.responses.GameFinishedResponse;
 import com.catanteam.catan.model.game_models.messages.responses.GameSyncResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
@@ -36,6 +48,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -44,6 +58,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.function.Supplier;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
@@ -52,6 +67,8 @@ import static com.catanteam.catan.model.board_models.BoardConstants.PLAYER_COLOR
 @Slf4j
 @Service
 public class GameService {
+    private static final String SCOREBOARD_TOPIC_PREFIX = "/game/scoreboard/";
+
     private interface GameCommand {
         void execute();
     }
@@ -62,33 +79,52 @@ public class GameService {
     private final SimpMessagingTemplate simpMessagingTemplate;
     private final DevCardOrginizer devCardOrginizer;
     private final DevBank devCardBank;
+    private final GameLogService gameLogService;
 
     private final BlockingQueue<GameCommand> commandQueue = new LinkedBlockingQueue<>();
     private final Set<String> readyPlayers;
+    private final Map<AchievementType,Achievement> achievements;
     // private final
     private volatile Thread gameLoopThread;
 
+    @Autowired
     public GameService(
         SimpMessagingTemplate simpMessagingTemplate,
         GameState state, BoardService boardService,
-        DevCardOrginizer orginizer
+        DevCardOrginizer orginizer,
+        GameLogService gameLogService
     ) {
         this.gameState = state;
         this.boardService = boardService;
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
+        this.gameLogService = gameLogService;
         this.readyPlayers = new HashSet<>();
         this.gameLoopThread = null;
         this.devCardOrginizer = orginizer;
         this.devCardBank = new DevBank();
+        this.achievements = new HashMap<>(Map.of(
+            AchievementType.LARGEST_ARMY, new LargestArmyAchievement(),
+            AchievementType.LONGEST_ROAD, new LongestRoadAchievement()
+        ));
 
         // turnId is initialised to 1 in the AtomicInteger field declaration
         this.gameState.setCurrentPlayerIndex(-1);
         this.gameState.setCurrentTurn(new TurnState(this.turnEvents));
     }
 
+    public GameService(
+        SimpMessagingTemplate simpMessagingTemplate,
+        GameState state,
+        BoardService boardService,
+        DevCardOrginizer orginizer
+    ) {
+        this(simpMessagingTemplate, state, boardService, orginizer, new GameLogService(simpMessagingTemplate, state));
+    }
+
     private GameContext getGameContext(){
-        return new GameContext(this.gameState, simpMessagingTemplate, this.boardService, new GameCommandSink() {
+        return new GameContext(this.gameState, simpMessagingTemplate, this.boardService,
+            this.gameLogService, this.achievements, new GameCommandSink() {
             @Override
             public void submitEventTimeout(int turnId, int eventIndex) {
                 GameService.this.submitEventTimeout(turnId, eventIndex);
@@ -143,11 +179,15 @@ public class GameService {
             playerMap.put(player.getId(), newPlayer);
         }
         this.gameState.setPlayers(playerMap);
+        this.gameLogService.clear();
 
         List<String> playerOrder = new ArrayList<>(playerMap.keySet());
         Collections.shuffle(playerOrder);
         this.gameState.setPlayerOrder(playerOrder);
         this.gameState.setCurrentPlayerIndex(0);
+        this.gameState.setFinished(false);
+        this.gameState.setWinnerPlayerId(null);
+        this.gameState.setFinishedAtMs(0L);
         log.info("players copied to game state in order {}", playerOrder);
     }
 
@@ -200,7 +240,14 @@ public class GameService {
             try {
                 advanceTurn();
                 while (!Thread.currentThread().isInterrupted()) {
+                    if (gameState.isFinished()) {
+                        break;
+                    }
+
                     processPendingCommands();
+                    if (gameState.isFinished()) {
+                        break;
+                    }
 
                     TurnState turn = gameState.getCurrentTurn();
                     if (turn == null) break;
@@ -249,6 +296,10 @@ public class GameService {
 
     private void waitForEventToFinish(int expectedTurnId, int expectedEventIndex) throws InterruptedException {
         while (!Thread.currentThread().isInterrupted()) {
+            if (gameState.isFinished()) {
+                return;
+            }
+
             if (hasMovedPastEvent(expectedTurnId, expectedEventIndex)) {
                 return;
             }
@@ -294,6 +345,11 @@ public class GameService {
     }
 
     private AdvanceTurnResponseType validateCurrentTurnAndPhase(int turnId, TurnPhase eventPhase) {
+        if (gameState.isFinished()) {
+            log.error("turn request violated game-finished rule");
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
         if (!gameLoopOn()) {
             log.error("turn request violated game-loop rule: game loop is not running");
             return AdvanceTurnResponseType.PHASE_MISMATCH;
@@ -353,6 +409,10 @@ public class GameService {
     }
 
     private void finishEventIfStillCurrent(int expectedTurnId, int expectedEventIndex) {
+        if (gameState.isFinished()) {
+            return;
+        }
+
         if (gameState.getTurnId() != expectedTurnId) {
             return;
         }
@@ -378,6 +438,10 @@ public class GameService {
     }
 
     private synchronized void advanceTurn() {
+        if (gameState.isFinished()) {
+            return;
+        }
+
         int next = (gameState.getCurrentPlayerIndex() + 1) % gameState.getPlayerOrder().size();
         gameState.setCurrentPlayerIndex(next);
         gameState.incTurnId();
@@ -420,7 +484,13 @@ public class GameService {
             this.gameState.getCurrentColor(),
             this.getCurrentPhase()
         );
+        publishScoreboards();
         simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
+        gameLogService.record(
+            "TURN_ADVANCED",
+            gameLogService.playerName(this.getCurrentPlayerId()) + "'s turn started",
+            this.getCurrentPlayerId()
+        );
     }
 
     public synchronized CompletableFuture<AdvanceTurnResponseType> submitEndCurrentEvent(String playerId, int turnId, TurnPhase eventPhase) {
@@ -472,6 +542,10 @@ public class GameService {
     }
 
     private AdvanceTurnResponseType endCurrentEventInternal(String playerId, int turnId,TurnPhase eventPhase, StepMetaData metaData) {
+        if (gameState.isFinished()) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
         if (turnId != gameState.getTurnId()) {
             log.error(
                 "cannot end current event due to turn-id mismatch: requestedTurnId={}, currentTurnId={}",
@@ -497,6 +571,7 @@ public class GameService {
             return AdvanceTurnResponseType.PHASE_MISMATCH;
         }
         turn.endCurrentEvent(new GameStep(eventPhase, metaData));
+        checkGameFinished();
         return AdvanceTurnResponseType.OK;
     }
 
@@ -607,6 +682,10 @@ public class GameService {
     }
 
     private void completeCurrentEventOnTimeout(int turnId, int eventIndex) {
+        if (gameState.isFinished()) {
+            return;
+        }
+
         if (gameState.getTurnId() != turnId) {
             return;
         }
@@ -622,9 +701,15 @@ public class GameService {
         }
 
         events.get(eventIndex).completeOnTimeout();
+        checkGameFinished();
+        publishScoreboards();
     }
 
     public synchronized AdvanceTurnResponseType submitBuildHouse(int row, int col, String playerId, int turnId,TurnPhase phase) {
+        if (gameState.isFinished()) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
         AdvanceTurnResponseType preflight = validateBuildHouseRequest(row, col, playerId, turnId, phase);
         if (preflight != AdvanceTurnResponseType.OK) {
             return preflight;
@@ -634,6 +719,10 @@ public class GameService {
     }
 
     public synchronized AdvanceTurnResponseType submitUpgradeHouse(int row, int col, String playerId, int turnId,TurnPhase phase) {
+        if (gameState.isFinished()) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
         AdvanceTurnResponseType preflight = validateUpgradeHouseRequest(row, col, playerId, turnId, phase);
         if (preflight != AdvanceTurnResponseType.OK) {
             return preflight;
@@ -643,6 +732,10 @@ public class GameService {
     }
 
     public synchronized AdvanceTurnResponseType submitBuildRoad(int row, int col, String playerId, int turnId,TurnPhase phase) {
+        if (gameState.isFinished()) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
         AdvanceTurnResponseType preflight = validateBuildRoadRequest(row, col, playerId, turnId, phase);
         if (preflight != AdvanceTurnResponseType.OK) {
             return preflight;
@@ -717,6 +810,10 @@ public class GameService {
     }
 
     private void buildHouseIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        if (gameState.isFinished()) {
+            return;
+        }
+
         AdvanceTurnResponseType validation = validateBuildHouseRequest(row, col, playerId, turnId, phase);
         if (validation != AdvanceTurnResponseType.OK) {
             log.error("queued build house command rejected with result {}", validation);
@@ -725,6 +822,9 @@ public class GameService {
 
         if (this.gameState.getCycle() < 2){
             boardService.buildHouse(row, col, playerId);
+            triggerLongestRoadAchievementIfHouseBuilt(playerId, row, col);
+            checkGameFinished();
+            publishScoreboards();
             return;
         }
 
@@ -741,10 +841,17 @@ public class GameService {
         player.dropResources(Shop.HOUSE_PRICE);
 
         boardService.buildHouse(row, col, playerId);
+        triggerLongestRoadAchievementIfHouseBuilt(playerId, row, col);
         boardService.publishResources(player);
+        checkGameFinished();
+        publishScoreboards();
     }
 
     private void upgradeHouseIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        if (gameState.isFinished()) {
+            return;
+        }
+
         AdvanceTurnResponseType validation = validateUpgradeHouseRequest(row, col, playerId, turnId, phase);
         if (validation != AdvanceTurnResponseType.OK) {
             log.error("queued upgrade house command rejected with result {}", validation);
@@ -764,9 +871,15 @@ public class GameService {
 
         boardService.upgradeHouse(row, col, playerId);
         boardService.publishResources(player);
+        checkGameFinished();
+        publishScoreboards();
     }
 
     private void buildRoadIfValid(int row, int col, String playerId, int turnId, TurnPhase phase) {
+        if (gameState.isFinished()) {
+            return;
+        }
+
         AdvanceTurnResponseType validation = validateBuildRoadRequest(row, col, playerId, turnId, phase);
         if (validation != AdvanceTurnResponseType.OK) {
             log.error("queued build road command rejected with result {}", validation);
@@ -775,6 +888,9 @@ public class GameService {
 
         if (this.getCurrentPhase()==TurnPhase.ROAD_ACTION){
             boardService.buildRoad(row, col, playerId);
+            triggerLongestRoadAchievementIfRoadBuilt(playerId, row, col);
+            checkGameFinished();
+            publishScoreboards();
             return;
         }
 
@@ -790,7 +906,78 @@ public class GameService {
         player.dropResources(Shop.ROAD_PRICE);
 
         boardService.buildRoad(row, col, playerId);
+        triggerLongestRoadAchievementIfRoadBuilt(playerId, row, col);
         boardService.publishResources(player);
+        checkGameFinished();
+        publishScoreboards();
+    }
+
+    private void triggerLongestRoadAchievementIfHouseBuilt(String playerId, int row, int col) {
+        if (!playerOwnsHouseAt(playerId, row, col)) {
+            return;
+        }
+
+        triggerLongestRoadAchievement(playerId, LongestRoadTriggerType.HOUSE_BUILT, row, col);
+    }
+
+    private void triggerLongestRoadAchievementIfRoadBuilt(String playerId, int row, int col) {
+        if (!playerOwnsRoadAt(playerId, row, col)) {
+            return;
+        }
+
+        triggerLongestRoadAchievement(playerId, LongestRoadTriggerType.ROAD_BUILT, row, col);
+    }
+
+    private boolean playerOwnsHouseAt(String playerId, int row, int col) {
+        if (this.boardService.getBoard() == null) {
+            return false;
+        }
+
+        Vertex vertex = this.boardService.getBoard().getVertexAt(row, col);
+        if (vertex == null) {
+            return false;
+        }
+
+        House house = vertex.getHouse();
+        return house != null
+            && house.getOwner() != null
+            && playerId.equals(house.getOwner().getId());
+    }
+
+    private boolean playerOwnsRoadAt(String playerId, int row, int col) {
+        if (this.boardService.getBoard() == null) {
+            return false;
+        }
+
+        Edge edge = this.boardService.getBoard().getEdgeAt(row, col);
+        if (edge == null) {
+            return false;
+        }
+
+        Road road = edge.getRoad();
+        return road != null
+            && road.getOwner() != null
+            && playerId.equals(road.getOwner().getId());
+    }
+
+    private void triggerLongestRoadAchievement(
+        String playerId,
+        LongestRoadTriggerType triggerType,
+        int row,
+        int col
+    ) {
+        Achievement achievement = this.achievements.get(AchievementType.LONGEST_ROAD);
+        if (achievement == null) {
+            return;
+        }
+
+        achievement.acheive(new LongestRoadAchievement.LongestRoadData(
+            getGameContext(),
+            playerId,
+            triggerType,
+            row,
+            col
+        ));
     }
 
     public synchronized AdvanceTurnResponseType submitExchangeBank(
@@ -940,6 +1127,141 @@ public class GameService {
         return this.gameState.getCurrentColor();
     }
 
+    private int getTotalPoints(Player player) {
+        return player.getPoint() + player.getVictoryPoints();
+    }
+
+    private List<String> getPlayerAchievements(Player player) {
+        List<String> playerAchievements = new ArrayList<>();
+        if (player.isHasLongesRoad()) {
+            playerAchievements.add("Longest Road");
+        }
+        if (player.isHasLargestArmy()) {
+            playerAchievements.add("Largest Army");
+        }
+        return playerAchievements;
+    }
+
+    private PlayerGameStats toPlayerGameStats(Player player, boolean revealVictoryPoints) {
+        String color = player.getColor() == null ? null : player.getColor().name();
+        int victoryPoints = revealVictoryPoints ? player.getVictoryPoints() : 0;
+        return new PlayerGameStats(
+            player.getId(),
+            player.getName(),
+            color,
+            player.getPoint(),
+            victoryPoints,
+            player.getPoint() + victoryPoints,
+            player.isHasLongesRoad(),
+            player.isHasLargestArmy(),
+            player.getUnusedBoughtDevCardCount(),
+            player.getKnightsUsed(),
+            player.getLongestRoad(),
+            player.getId().equals(this.gameState.getCurrentPlayerId()),
+            getPlayerAchievements(player)
+        );
+    }
+
+    private PlayerFinishStats toFinishedPlayer(Player player) {
+        String color = player.getColor() == null ? null : player.getColor().name();
+        return new PlayerFinishStats(
+            player.getId(),
+            player.getName(),
+            color,
+            player.getPoint(),
+            player.getVictoryPoints(),
+            getTotalPoints(player),
+            player.isHasLongesRoad(),
+            player.isHasLargestArmy()
+        );
+    }
+
+    public List<PlayerFinishStats> getPlayerFinishStats() {
+        return this.gameState.getPlayers().values().stream()
+            .map(this::toFinishedPlayer)
+            .sorted(Comparator
+                .comparingInt(PlayerFinishStats::getTotalPoints)
+                .thenComparingInt(PlayerFinishStats::getVisiblePoints)
+                .reversed())
+            .toList();
+    }
+
+    public synchronized void publishScoreboard(String playerId) {
+        GameCommand command = () -> publishScoreboardInternal(playerId);
+        if (!gameLoopOn() || Thread.currentThread() == gameLoopThread) {
+            executeCommand(command);
+        } else {
+            commandQueue.offer(command);
+        }
+    }
+
+    private void publishScoreboardInternal(String playerId) {
+        if (playerId == null || !this.gameState.getPlayers().containsKey(playerId)) {
+            return;
+        }
+
+        List<PlayerGameStats> stats = this.gameState.getPlayerOrder().stream()
+            .map(this.gameState.getPlayers()::get)
+            .filter(player -> player != null)
+            .map(player -> toPlayerGameStats(player, playerId.equals(player.getId())))
+            .toList();
+
+        this.simpMessagingTemplate.convertAndSend(SCOREBOARD_TOPIC_PREFIX + playerId, stats);
+    }
+
+    private void publishScoreboards() {
+        for (String playerId : this.gameState.getPlayers().keySet()) {
+            publishScoreboardInternal(playerId);
+        }
+    }
+
+    private GameFinishedResponse buildGameFinishedResponse() {
+        return new GameFinishedResponse(
+            "ok",
+            this.gameState.getCurrentPlayerId(),
+            this.gameState.getTurnId(),
+            this.gameState.getCurrentPhase()
+        );
+    }
+
+    private boolean checkGameFinished() {
+        if (this.gameState.isFinished()) {
+            return true;
+        }
+
+        Optional<Player> winner = this.gameState.getPlayers().values().stream()
+            .filter(player -> getTotalPoints(player) >= 10)
+            .max(Comparator
+                .comparingInt(this::getTotalPoints)
+                .thenComparingInt(Player::getPoint));
+
+        if (winner.isEmpty()) {
+            return false;
+        }
+
+        Player winningPlayer = winner.get();
+        this.gameState.setFinished(true);
+        this.gameState.setWinnerPlayerId(winningPlayer.getId());
+        this.gameState.setFinishedAtMs(System.currentTimeMillis());
+
+        GameFinishedResponse response = buildGameFinishedResponse();
+        publishScoreboards();
+        this.simpMessagingTemplate.convertAndSend("/topic/game", response);
+        this.gameLogService.record(
+            "GAME_FINISHED",
+            winningPlayer.getName() + " won the game",
+            winningPlayer.getId()
+        );
+        log.info("game finished: winner={}, totalPoints={}", winningPlayer.getName(), getTotalPoints(winningPlayer));
+
+        Thread loopThread = this.gameLoopThread;
+        if (loopThread != null) {
+            loopThread.interrupt();
+        }
+
+        return true;
+    }
+
 
     public synchronized void submitSyncGame(String playerId) {
         if(!this.gameState.getPlayers().containsKey(playerId)){
@@ -957,6 +1279,14 @@ public class GameService {
     public void syncGameInternal(String playerId){
         Player player = this.gameState.getPlayers().get(playerId);
         if (player == null) {
+            return;
+        }
+
+        if (this.gameState.isFinished()) {
+            this.simpMessagingTemplate.convertAndSend(
+                "/topic/player/" + playerId + "/sync",
+                buildGameFinishedResponse()
+            );
             return;
         }
 
@@ -988,6 +1318,7 @@ public class GameService {
             player.getResources()
         );
         publishDevCards(player);
+        publishScoreboardInternal(playerId);
     }
 
     public synchronized CompletableFuture<DevCardUseResult> submitUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
@@ -1030,6 +1361,10 @@ public class GameService {
     }
 
     private AdvanceTurnResponseType buyDevCardInternal(String playerId, int turnId, TurnPhase turnPhase) {
+        if (gameState.isFinished()) {
+            return AdvanceTurnResponseType.PHASE_MISMATCH;
+        }
+
         AdvanceTurnResponseType validation = validateBuyDevCard(playerId, turnId, turnPhase);
         if (validation != AdvanceTurnResponseType.OK) {
             return validation;
@@ -1069,6 +1404,9 @@ public class GameService {
 
         boardService.publishResources(player);
         publishDevCards(player);
+        gameLogService.record("DEV_CARD_BOUGHT", player.getName() + " bought a development card", playerId);
+        checkGameFinished();
+        publishScoreboards();
         return AdvanceTurnResponseType.OK;
     }
 
@@ -1191,6 +1529,8 @@ public class GameService {
         player.removeDevCard(ownedCard.get());
         player.markDevCardUsedOnTurn(currentTurnId);
         publishDevCards(player);
+        checkGameFinished();
+        publishScoreboards();
         log.info("player {} dev cards after use: {}", playerId, player.getDevCards());
         return DevCardUseResult.OK;
     }
@@ -1202,6 +1542,7 @@ public class GameService {
         }
         player.giveDevCard(card, 1, this.gameState.getTurnId());
         publishDevCards(player);
+        publishScoreboards();
     }
 
     public void publishPlayerDevCards(String playerId) {

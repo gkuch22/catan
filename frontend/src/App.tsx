@@ -6,6 +6,7 @@ import DevPanel from './dev-panel/DevPanel.tsx'
 import ControlPanel from './control_pannel/controll_panel'
 import Game from "./Game.tsx"
 import { useStompClient } from './hooks.ts'
+import FinishPage from './game_finished/finish_page.tsx'
 
 function BoardRoute() {
   const client = useStompClient()
@@ -26,6 +27,7 @@ function App() {
         <Route path="/board" element={<BoardRoute />} />
         <Route path="/game/control" element={<ControlPanel />} />
         <Route path="/game/devcards" element={<DevPanel client={client} />} />
+        <Route path="/finish" element={ <FinishPage /> } />
         <Route path="*" element={<Navigate to="/Lobby" replace />} />
       </Routes>
     </BrowserRouter>

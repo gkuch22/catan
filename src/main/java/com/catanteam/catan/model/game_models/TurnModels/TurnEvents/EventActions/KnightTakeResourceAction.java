@@ -107,10 +107,20 @@ public class KnightTakeResourceAction extends EventAction {
             targetPlayerId = targetPlayerIds.get(new Random().nextInt(targetPlayerIds.size()));
         }
 
-        ctx.getBoardService().stealRandomResourceFromPlayer(
+        boolean stolen = ctx.getBoardService().stealRandomResourceFromPlayer(
             targetPlayerId,
             ctx.getGameState().getCurrentPlayerId()
         );
+        if (stolen) {
+            String currentPlayerId = ctx.getGameState().getCurrentPlayerId();
+            ctx.getGameLogService().record(
+                "ROBBER_STEAL",
+                ctx.getGameLogService().playerName(currentPlayerId)
+                    + " stole 1 resource from "
+                    + ctx.getGameLogService().playerName(targetPlayerId),
+                currentPlayerId
+            );
+        }
     }
 
     @Override

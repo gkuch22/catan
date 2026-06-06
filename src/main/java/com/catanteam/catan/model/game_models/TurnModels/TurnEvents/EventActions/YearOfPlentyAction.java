@@ -49,11 +49,10 @@ public class YearOfPlentyAction extends EventAction {
 
     @Override
     public void onComplete(GameContext ctx, EventCompletionReason reason, StepMetaData metaData) {
+        String playerId = ctx.getGameState().getCurrentPlayerId();
         if (reason == EventCompletionReason.NATURAL_END) {
-            ctx.getBoardService().takeRandomResourcesFromBankForPlayer(
-                ctx.getGameState().getCurrentPlayerId(),
-                2
-            );
+            int gainedCount = ctx.getBoardService().takeRandomResourcesFromBankForPlayer(playerId, 2);
+            logYearOfPlenty(ctx, playerId, gainedCount);
             return;
         }
 
@@ -61,9 +60,22 @@ public class YearOfPlentyAction extends EventAction {
             return;
         }
 
-        ctx.getBoardService().takeResourcesFromBankForPlayer(
-            ctx.getGameState().getCurrentPlayerId(),
+        int gainedCount = ctx.getBoardService().takeResourcesFromBankForPlayer(
+            playerId,
             yearOfPlentyData.getResources()
+        );
+        logYearOfPlenty(ctx, playerId, gainedCount);
+    }
+
+    private void logYearOfPlenty(GameContext ctx, String playerId, int gainedCount) {
+        if (gainedCount <= 0) {
+            return;
+        }
+
+        ctx.getGameLogService().record(
+            "YEAR_OF_PLENTY",
+            ctx.getGameLogService().playerName(playerId) + " gained " + gainedCount + " resources from Year of Plenty",
+            playerId
         );
     }
 

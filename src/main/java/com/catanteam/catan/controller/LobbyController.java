@@ -86,7 +86,7 @@ public class LobbyController {
                 );
             }
         } catch (IllegalArgumentException e) {
-            log.error("error joining lobby for player {}", message.getPlayerName(), e);
+            log.error("error joining lobby for player {}, error: {}", message.getPlayerName(), e.getMessage());
             if (senderSessionId != null) {
                 simpMessagingTemplate.convertAndSendToUser(
                     senderSessionId,

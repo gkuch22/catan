@@ -1,12 +1,18 @@
 package com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions;
 
 import com.catanteam.catan.model.board_models.Board;
+import com.catanteam.catan.model.board_models.Edge;
+import com.catanteam.catan.model.board_models.Road;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventCompletionReason;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.StepMetaData;
+import com.catanteam.catan.model.game_models.achievements.Achievement;
+import com.catanteam.catan.model.game_models.achievements.AchievementType;
+import com.catanteam.catan.model.game_models.achievements.LongestRoadAchievement;
+import com.catanteam.catan.model.game_models.achievements.LongestRoadAchievement.LongestRoadTriggerType;
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 
@@ -35,10 +41,54 @@ public class RoadBuildingRoadAction extends EventAction {
             return;
         }
 
-        Board board = ctx.getBoardService().buildRoadAtRandomContinuation(
-            ctx.getGameState().getCurrentPlayerId()
-        );
+        String playerId = ctx.getGameState().getCurrentPlayerId();
+        int roadCountBefore = countOwnedRoads(ctx.getBoardService().getBoard(), playerId);
+        Board board = ctx.getBoardService().buildRoadAtRandomContinuation(playerId);
         ctx.getMessagingTemplate().convertAndSend("/topic/board", board);
+        if (countOwnedRoads(board, playerId) > roadCountBefore) {
+            ctx.getGameLogService().record(
+                "ROAD_BUILT",
+                ctx.getGameLogService().playerName(playerId) + " built a road with Road Building",
+                playerId
+            );
+        }
+        triggerLongestRoadAchievement(ctx);
+    }
+
+    private int countOwnedRoads(Board board, String playerId) {
+        if (board == null || playerId == null) {
+            return 0;
+        }
+
+        int count = 0;
+        for (Edge[] edgeRow : board.getEdgeMatrix()) {
+            for (Edge edge : edgeRow) {
+                Road road = edge.getRoad();
+                if (road != null && road.getOwner() != null && playerId.equals(road.getOwner().getId())) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    private void triggerLongestRoadAchievement(GameContext ctx) {
+        if (ctx.getAchievemnts() == null) {
+            return;
+        }
+
+        Achievement achievement = ctx.getAchievemnts().get(AchievementType.LONGEST_ROAD);
+        if (achievement == null) {
+            return;
+        }
+
+        achievement.acheive(new LongestRoadAchievement.LongestRoadData(
+            ctx,
+            ctx.getGameState().getCurrentPlayerId(),
+            LongestRoadTriggerType.ROAD_BUILT,
+            -1,
+            -1
+        ));
     }
 
     @Override

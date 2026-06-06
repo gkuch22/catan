@@ -40,7 +40,7 @@ class RoadBuildingHandlerTest {
     when(boardService.canBuildRoad(eq(0), eq(0), anyString())).thenReturn(true);
     when(boardService.canBuildRoad(eq(0), eq(1), anyString())).thenReturn(true);
     GameCommandSink commandSink = mock(GameCommandSink.class);
-    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, commandSink);
+    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, null, commandSink);
     TurnEvent turnEvent = new TurnEvent(5_000L, List.of(new PlayAction()), ctx);
     gameState.setCurrentTurn(new TurnState(List.of(turnEvent)));
 
