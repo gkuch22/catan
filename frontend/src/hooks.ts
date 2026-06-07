@@ -10,6 +10,7 @@ import type { DevCard as DevCardType } from "./GeneralTypes.ts";
 import { TurnPhase } from "./GeneralTypes.ts";
 import {
   GAME_BANK,
+  GAME_BUILDING_BANK,
   GAME_DEV_CARDS,
   GAME_LOG_TOPIC,
   GAME_LOGS,
@@ -22,6 +23,7 @@ import { getTurnRequestMetadata, reloadOnTurnDelay } from "./turnSnapshot.ts";
 import type { AbstractResponse } from "./control_pannel/messages/responses/abstract_response.ts";
 import type { PlayerGameStat } from "./scoreboard-panel/player_game_stats.ts";
 import type { GameLogEntry } from "./logger-panel/game_log_entry.ts";
+import type { Color } from "./board/types.ts";
 
 export function useStompClient(): Client | null {
   const [connected, setConnected] = useState(false);
@@ -137,6 +139,55 @@ export function useBank(client: Client | null): BankState {
   }, [client]);
 
   return bank;
+}
+
+export type BuildingBankState = {
+  roads: number;
+  houses: number;
+  upgrades: number;
+  color: Color | null;
+};
+
+type BuildingBankMessage = Partial<BuildingBankState>;
+
+export function useBuildingBank(client: Client | null): BuildingBankState {
+  const [buildingBank, setBuildingBank] = useState<BuildingBankState>({
+    roads: 0,
+    houses: 0,
+    upgrades: 0,
+    color: null,
+  });
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId");
+    if (!playerId) return;
+
+    const buildingBankSubscription = client.subscribe(
+      `/game/buildingbank/${playerId}`,
+      (msg) => {
+        const nextBuildingBank = JSON.parse(msg.body) as BuildingBankMessage;
+        setBuildingBank((current) => ({
+          roads: nextBuildingBank.roads ?? current.roads,
+          houses: nextBuildingBank.houses ?? current.houses,
+          upgrades: nextBuildingBank.upgrades ?? current.upgrades,
+          color: nextBuildingBank.color ?? current.color,
+        }));
+      },
+    );
+
+    client.publish({
+      destination: GAME_BUILDING_BANK,
+      body: JSON.stringify({ playerId }),
+    });
+
+    return () => {
+      buildingBankSubscription.unsubscribe();
+    };
+  }, [client]);
+
+  return buildingBank;
 }
 
 export function useDevCards(client: Client | null): DevCards {

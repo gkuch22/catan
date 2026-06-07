@@ -11,6 +11,7 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.RoadAction;
 import com.catanteam.catan.model.game_models.messages.responses.BankStateResponse;
+import com.catanteam.catan.model.game_models.messages.responses.BuildingBankResponse;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +61,13 @@ public class BoardService {
 
   public void publishResources(Player player){
     messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/resources", player.getResources());
+  }
+
+  public void publishBuildingBank(Player player) {
+    if(player == null){
+      return;
+    }
+    messagingTemplate.convertAndSend("/game/buildingbank/" + player.getId(), new BuildingBankResponse(player));
   }
 
   public Map<Resource, Integer> getResourceBankSnapshot() {
@@ -1002,6 +1010,7 @@ public class BoardService {
           log.error("player {} has no settlements left", playerId);
           return;
         }
+        publishBuildingBank(player);
         House newHouse = new House(row, col, player, House.HouseType.SMALL);
         vertex.setHouse(newHouse);
         player.incPoints(1);
@@ -1016,6 +1025,7 @@ public class BoardService {
       log.error("player {} has no settlements left", playerId);
       return;
     }
+    publishBuildingBank(player);
     House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
     player.incPoints(1);
@@ -1091,6 +1101,7 @@ public class BoardService {
       log.error("player {} has no settlements left", playerId);
       return new HouseAction.RandomHouseData(this.board, -1, -1);
     }
+    publishBuildingBank(player);
     House newHouse = new House(randomVertex.getRow(), randomVertex.getCol(), player, House.HouseType.SMALL);
     randomVertex.setHouse(newHouse);
     player.incPoints(1);
@@ -1140,6 +1151,7 @@ public class BoardService {
       log.error("player {} has no city upgrades left", playerId);
       return;
     }
+    publishBuildingBank(player);
     House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
     vertex.setHouse(newHouse);
     player.incPoints(1);
@@ -1190,6 +1202,7 @@ public class BoardService {
       log.error("player {} has no roads left", playerId);
       return;
     }
+    publishBuildingBank(player);
     Edge edge = this.board.getEdgeAt(row, col);
     Road newRoad = new Road(row, col, player);
     edge.setRoad(newRoad);
@@ -1254,6 +1267,7 @@ public class BoardService {
       log.error("player {} has no roads left", playerId);
       return this.board;
     }
+    publishBuildingBank(player);
     Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), player);
     randomEdge.setRoad(newRoad);
     gameLogService.record("ROAD_BUILT", player.getName() + " placed a road", player.getId());
@@ -1292,6 +1306,7 @@ public class BoardService {
       log.error("player {} has no roads left", playerId);
       return this.board;
     }
+    publishBuildingBank(player);
     Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), player);
     randomEdge.setRoad(newRoad);
 

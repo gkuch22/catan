@@ -1594,6 +1594,24 @@ public class GameService {
         publishDevCards(player);
     }
 
+    public synchronized void publishBuildingBank(String playerId) {
+        GameCommand command = () -> publishBuildingBankInternal(playerId);
+        if (!gameLoopOn() || Thread.currentThread() == gameLoopThread) {
+            executeCommand(command);
+        } else {
+            commandQueue.offer(command);
+        }
+    }
+
+    private void publishBuildingBankInternal(String playerId) {
+        Player player = this.gameState.getPlayers().get(playerId);
+        if (player == null) {
+            return;
+        }
+
+        boardService.publishBuildingBank(player);
+    }
+
     private void publishDevCards(Player player) {
         this.simpMessagingTemplate.convertAndSend(
             "/topic/player/" + player.getId() + "/devcards",

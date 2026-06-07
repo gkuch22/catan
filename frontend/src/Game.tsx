@@ -10,6 +10,7 @@ import RequestedExchangePanel from "./exchange-panel/RequestedExchangePanel.tsx"
 import ScoreboardPanel from "./scoreboard-panel/ScoreboardPanel.tsx";
 import LoggerPanel from "./logger-panel/LoggerPanel.tsx";
 import BankPanel from "./bank-panel/BankPanel.tsx";
+import BuildingBankPanel from "./building_bank_panel/buildingbank.tsx";
 import "./Game.css";
 
 export default function Game() {
@@ -65,6 +66,7 @@ export default function Game() {
 
         <footer className={`game-layout__bottom-panel${resourcesOpen ? " game-layout__bottom-panel--open" : ""}`}>
           <section className="game-layout__owned-panel" aria-label="Owned resources and development cards">
+            <BuildingBankPanel client={client} />
             <ResourcePanel client={client} />
             <DevPanel client={client} />
             <ExchangePanel client={client} />

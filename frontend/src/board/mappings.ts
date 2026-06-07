@@ -17,6 +17,10 @@ import houseBigGreen from '../assets/house/big/house-big-green.png';
 import houseBigBlue from '../assets/house/big/house-big-blue.png';
 import houseBigYellow from '../assets/house/big/house-big-yellow.png';
 
+import roadRed from "../assets/roads/road_red.svg";
+import roadGreen from "../assets/roads/road_green.svg";
+import roadBlue from "../assets/roads/road_blue.svg";
+import roadYellow from "../assets/roads/road_yellow.svg";
 
 import woodShip from "../assets/port/wood-ship.png";
 import stoneShip from "../assets/port/stone-ship.png";
@@ -52,6 +56,13 @@ export const colorToBigHouseImage = new Map<string, string>([
   ['GREEN', houseBigGreen],
   ['BLUE', houseBigBlue],
   ['YELLOW', houseBigYellow],
+]);
+
+export const colorToRoadImage = new Map<Color, string>([
+  ['RED', roadRed],
+  ['GREEN', roadGreen],
+  ['BLUE', roadBlue],
+  ['YELLOW', roadYellow],
 ]);
 
 export const colorStringToColorHex = new Map<Color, string>([
@@ -105,4 +116,3 @@ export const resourceToResourceCardImage = new Map<Resource, string>([
   ["WHEAT", wheatCard],
   ["SHEEP", sheepCard]
 ]);
-

@@ -1,0 +1,57 @@
+.building-bank-panel {
+    height: 76px;
+    display: grid;
+    grid-template-columns: repeat(3, 54px);
+    align-items: center;
+    gap: 4px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    background: rgba(34, 60, 52, 0.42);
+    box-shadow: 0 2px 8px rgba(20, 31, 29, 0.18);
+}
+
+.building-bank-panel__slot {
+    position: relative;
+    width: 54px;
+    height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.building-bank-panel__image {
+    max-width: 44px;
+    max-height: 44px;
+    object-fit: contain;
+    display: block;
+}
+
+.building-bank-panel__slot--roads .building-bank-panel__image {
+    width: 50px;
+    max-width: 50px;
+}
+
+.building-bank-panel__count {
+    position: absolute;
+    right: 4px;
+    bottom: 2px;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 30%;
+    background: linear-gradient(180deg, rgba(255, 251, 241, 0.96), rgba(238, 226, 202, 0.94));
+    color: #6f3e13;
+    font-family: Monaco, "Courier New", monospace;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+@media (max-width: 760px) {
+    .building-bank-panel {
+        width: max-content;
+        min-width: max-content;
+        flex: 0 0 auto;
+    }
+}
