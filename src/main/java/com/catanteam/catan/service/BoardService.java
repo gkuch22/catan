@@ -856,6 +856,14 @@ public class BoardService {
     activeOffers.remove(offerId);
   }
 
+  public void cancelAllOffers(){
+    log.info("clearing all active exchange player offers");
+    for (String offerId : activeOffers.keySet()) {
+      cancelOffer(offerId);
+    }
+    activeOffers.clear();
+  }
+
   private void cancelOffer(String offerId) {
     for (Player player : gameState.getPlayers().values()) {
       messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/exchange-done", new ExchangeCancelResponse(offerId));

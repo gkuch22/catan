@@ -159,7 +159,7 @@ public class GameService {
         gamecontext = this.getGameContext();
         List<EventAction> playTimeActions = new ArrayList<>();
         playTimeActions.add(new PlayAction());
-        this.turnEvents.add(new TurnEvent(100000, playTimeActions, gamecontext));
+        this.turnEvents.add(new TurnEvent(90000, playTimeActions, gamecontext));
         
 
     }
@@ -441,6 +441,7 @@ public class GameService {
         if (gameState.isFinished()) {
             return;
         }
+        boardService.cancelAllOffers();
 
         int next = (gameState.getCurrentPlayerIndex() + 1) % gameState.getPlayerOrder().size();
         gameState.setCurrentPlayerIndex(next);
