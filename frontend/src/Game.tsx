@@ -1,3 +1,4 @@
+import {useState} from "react";
 import Board from "./board/Board.tsx";
 import ControlPanel from "./control_pannel/controll_panel.tsx";
 import {usePlayers, useStompClient} from "./hooks.ts";
@@ -8,42 +9,67 @@ import RequestingExchangePanel from "./exchange-panel/RequestingExchangePanel.ts
 import RequestedExchangePanel from "./exchange-panel/RequestedExchangePanel.tsx";
 import ScoreboardPanel from "./scoreboard-panel/ScoreboardPanel.tsx";
 import LoggerPanel from "./logger-panel/LoggerPanel.tsx";
+import BankPanel from "./bank-panel/BankPanel.tsx";
 import "./Game.css";
 
 export default function Game() {
   const client = useStompClient();
   const players = usePlayers(client);
+  const [rightPanelOpen, setRightPanelOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
 
   return (
       <div className="game-layout">
-        <aside className="game-layout__left" aria-label="Player panels">
-          <ResourcePanel client={client} />
-          <ScoreboardPanel client={client} />
-        </aside>
-
         <main className="game-layout__board" aria-label="Catan board">
           <Board client={client} />
         </main>
 
-        <aside className="game-layout__right" aria-label="Game action panels">
-          <DevPanel client={client} />
+        <button
+          type="button"
+          className="game-layout__right-panel-toggle"
+          aria-label={rightPanelOpen ? "Hide game panel" : "Show game panel"}
+          aria-expanded={rightPanelOpen}
+          onClick={() => setRightPanelOpen((open) => !open)}
+        >
+          <span className="game-layout__right-panel-toggle-line" />
+          <span className="game-layout__right-panel-toggle-line" />
+          <span className="game-layout__right-panel-toggle-line" />
+        </button>
+
+        <aside
+          className={`game-layout__right-panel${rightPanelOpen ? " game-layout__right-panel--open" : ""}`}
+          aria-label="Scoreboard and game log"
+        >
+          <ScoreboardPanel client={client} />
           <LoggerPanel client={client} />
+          <BankPanel client={client} />
         </aside>
 
-        <div style={{ position: 'absolute', bottom: 90, right: 16 }}>
-          <ExchangePanel client={client} />
-        </div>
-
-        <div style={{ position: 'absolute', bottom: 90, left: 16 }}>
+        <div className="game-layout__trade-offers" aria-label="Trade offers">
           <RequestingExchangePanel client={client} players={players}/>
-        </div>
-
-        <div style={{ position: 'absolute', bottom: 90, left: 16 }}>
           <RequestedExchangePanel client={client} players={players}/>
         </div>
 
-        <footer className="game-layout__controls">
+        <div className="game-layout__floating-controls" aria-label="Turn controls">
           <ControlPanel />
+        </div>
+
+        <button
+          type="button"
+          className="game-layout__resources-toggle"
+          aria-label={resourcesOpen ? "Hide player cards" : "Show player cards"}
+          aria-expanded={resourcesOpen}
+          onClick={() => setResourcesOpen((open) => !open)}
+        >
+          Cards
+        </button>
+
+        <footer className={`game-layout__bottom-panel${resourcesOpen ? " game-layout__bottom-panel--open" : ""}`}>
+          <section className="game-layout__owned-panel" aria-label="Owned resources and development cards">
+            <ResourcePanel client={client} />
+            <DevPanel client={client} />
+            <ExchangePanel client={client} />
+          </section>
         </footer>
       </div>
   );

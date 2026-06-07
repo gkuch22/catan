@@ -1,21 +1,29 @@
 .resource-panel {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92));
-    box-shadow: 0 12px 28px rgba(16, 24, 32, 0.22);
-
-    border-radius: 14px;
-
-    padding: 8px;
+    width: max-content;
+    height: auto;
+    max-width: none;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.resource-panel::-webkit-scrollbar {
+    display: none;
 }
 
 .resource-slot {
     position: relative;
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
 }
 
 .resource-image {
@@ -44,4 +52,25 @@
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+@media (max-width: 860px) {
+    .resource-panel {
+        width: 100%;
+        height: auto;
+        padding: 0;
+        justify-content: center;
+    }
+
+    .resource-slot {
+        width: 42px;
+        height: 42px;
+        flex-basis: 42px;
+    }
+}
+
+@media (max-width: 390px) {
+    .resource-panel {
+        justify-content: flex-start;
+    }
 }

@@ -9,6 +9,7 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.GameStep;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.HouseAction;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.EventActions.RoadAction;
+import com.catanteam.catan.model.game_models.messages.responses.BankStateResponse;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +59,17 @@ public class BoardService {
 
   public void publishResources(Player player){
     messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/resources", player.getResources());
+  }
+
+  public Map<Resource, Integer> getResourceBankSnapshot() {
+    if(resourceBank == null){
+      return Map.of();
+    }
+    return resourceBank.getResources();
+  }
+
+  public void publishBankResources() {
+    messagingTemplate.convertAndSend("/game/bank", new BankStateResponse(getResourceBankSnapshot(), null));
   }
 
   public Robber getRobber() {
@@ -288,6 +300,7 @@ public class BoardService {
       }
     }
     publishResources(player);
+    publishBankResources();
     gameLogService.record(
         "DROP_CARDS",
         player.getName() + " dropped " + resources.size() + " resources",
@@ -350,6 +363,7 @@ public class BoardService {
     for(Player player : players.values()){
       publishResources(player);
     }
+    publishBankResources();
     logResourceGains(gainedResourcesByPlayer);
   }
 
@@ -469,6 +483,7 @@ public class BoardService {
     }
 
     publishResources(player);
+    publishBankResources();
     logResourceGains(gainedResourcesByPlayer);
   }
 
@@ -508,6 +523,7 @@ public class BoardService {
     }
 
     publishResources(player);
+    publishBankResources();
     return takenCount;
   }
 
@@ -539,6 +555,7 @@ public class BoardService {
 
     if(!selectedResources.isEmpty()){
       publishResources(player);
+      publishBankResources();
     }
     return selectedResources.size();
   }
@@ -600,6 +617,7 @@ public class BoardService {
     }
 
     publishResources(player);
+    publishBankResources();
   }
 
   public void exchangePort(Map<Resource, Integer> offering, Map<Resource, Integer> requesting, String playerId){
@@ -689,6 +707,7 @@ public class BoardService {
     }
 
     publishResources(player);
+    publishBankResources();
   }
 
 
@@ -1391,6 +1410,7 @@ public class BoardService {
   public void initBoard(){
     if(this.board != null){
       publishBoard();
+      publishBankResources();
       return;
     }
     Vertex[][] vertices = buildVertexMatrix();
@@ -1402,6 +1422,7 @@ public class BoardService {
     this.board = new Board(vertices, edges, hexes);
     publishBoard();
     this.resourceBank = new ResourceBank(BoardConstants.INITIAL_RESOURCE_BANK);
+    publishBankResources();
   }
 
   private Vertex[][] buildVertexMatrix() {

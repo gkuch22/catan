@@ -1,5 +1,6 @@
 import type {Client} from "@stomp/stompjs";
 import {useEffect, useState} from "react";
+import type {CSSProperties, MouseEvent} from "react";
 import "./DevPanel.css";
 import {useDevCards, useResources} from "../hooks.ts";
 import {DevCard} from "../GeneralTypes.ts";
@@ -77,6 +78,7 @@ export default function DevPanel({ client }: DevPanelProps) {
   const devCards = useDevCards(client);
   const resources = useResources(client);
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType | null>(null);
+  const [devCardConfirmPosition, setDevCardConfirmPosition] = useState<{ left: number; top: number } | null>(null);
   const [monopolyPromptOpen, setMonopolyPromptOpen] = useState(false);
   const [yearOfPlentyPromptOpen, setYearOfPlentyPromptOpen] = useState(false);
   const [yearOfPlentyResources, setYearOfPlentyResources] = useState<Resource[]>([]);
@@ -102,6 +104,7 @@ export default function DevPanel({ client }: DevPanelProps) {
 
   const closeActionPrompts = () => {
     setSelectedDevCard(null);
+    setDevCardConfirmPosition(null);
     setMonopolyPromptOpen(false);
     setYearOfPlentyPromptOpen(false);
     setYearOfPlentyResources([]);
@@ -112,6 +115,7 @@ export default function DevPanel({ client }: DevPanelProps) {
 
   const closePromptsExcept = (turnPhase: TurnPhase | null | undefined) => {
     setSelectedDevCard(null);
+    setDevCardConfirmPosition(null);
 
     if (turnPhase !== "MONOPOLY_ACTION") {
       setMonopolyPromptOpen(false);
@@ -342,12 +346,14 @@ export default function DevPanel({ client }: DevPanelProps) {
 
   const rejectDevCardUse = () => {
     setSelectedDevCard(null);
+    setDevCardConfirmPosition(null);
   };
 
   const acceptDevCardUse = () => {
     if (!client || !selectedDevCard) return;
     if (selectedDevCard === DevCard.VICTORY_POINT) {
       setSelectedDevCard(null);
+      setDevCardConfirmPosition(null);
       return;
     }
 
@@ -361,6 +367,18 @@ export default function DevPanel({ client }: DevPanelProps) {
     });
 
     setSelectedDevCard(null);
+    setDevCardConfirmPosition(null);
+  };
+
+  const selectDevCardForUse = (event: MouseEvent<HTMLButtonElement>, devCard: DevCardType) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const confirmHalfWidth = 36;
+
+    setSelectedDevCard(devCard);
+    setDevCardConfirmPosition({
+      left: Math.min(Math.max(rect.left + rect.width / 2, confirmHalfWidth + 8), window.innerWidth - confirmHalfWidth - 8),
+      top: Math.max(rect.top - 8, 8),
+    });
   };
 
   const buyDevCard = () => {
@@ -656,39 +674,53 @@ export default function DevPanel({ client }: DevPanelProps) {
         )}
 
         {(filteredDevCards.length > 0 || client) && (
-          <div className="dev-panel">
-            <div className="dev-card-item dev-card-price-anchor">
-              <button className="dev-card-slot" type="button" onClick={buyDevCard}>
-                <span className="dev-card-name">BUY DEV CARD</span>
-              </button>
-              <PricePopover price={DEV_CARD_PRICE} />
-            </div>
+          <>
+            {filteredDevCards.length > 0 && (
+              <div className="dev-panel">
+                {filteredDevCards.map(([devCard, count]) => (
+                  <div key={devCard} className="dev-card-item">
+                    <button
+                        className="dev-card-slot"
+                        type="button"
+                        disabled={devCard === DevCard.VICTORY_POINT}
+                        onClick={(event) => selectDevCardForUse(event, devCard)}
+                    >
+                        <span className="dev-card-name">{devCard}</span>
+                        <span className="dev-card-count">{count}</span>
+                    </button>
 
-            {filteredDevCards.map(([devCard, count]) => (
-              <div key={devCard} className="dev-card-item">
-                <button
-                    className="dev-card-slot"
-                    type="button"
-                    disabled={devCard === DevCard.VICTORY_POINT}
-                    onClick={() => setSelectedDevCard(devCard)}
-                >
-                    <span className="dev-card-name">{devCard}</span>
-                    <span className="dev-card-count">{count}</span>
-                </button>
-
-                {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && (
-                    <div className="dev-card-confirm" role="group" aria-label={`Use ${devCard}`}>
-                      <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
-                        X
-                      </button>
-                      <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
-                        v
-                      </button>
-                    </div>
-                )}
+                    {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && (
+                        <div
+                          className="dev-card-confirm"
+                          style={devCardConfirmPosition ? ({
+                            left: devCardConfirmPosition.left,
+                            top: devCardConfirmPosition.top,
+                          } satisfies CSSProperties) : undefined}
+                          role="group"
+                          aria-label={`Use ${devCard}`}
+                        >
+                          <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
+                            X
+                          </button>
+                          <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
+                            v
+                          </button>
+                        </div>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )}
+
+            {client && (
+              <div className="dev-card-item dev-card-price-anchor">
+                <button className="dev-card-slot" type="button" onClick={buyDevCard}>
+                  <span className="dev-card-name">BUY DEV CARD</span>
+                </button>
+                <PricePopover price={DEV_CARD_PRICE} />
+              </div>
+            )}
+          </>
         )}
       </div>
     </>

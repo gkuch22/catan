@@ -23,6 +23,10 @@ public class ResourceBank {
     return resources.get(resource);
   }
 
+  public Map<Resource, Integer> getResources() {
+    return new HashMap<>(resources);
+  }
+
   public void addResource(Resource resource, int count){
     resources.put(resource, resources.get(resource) + count);
   }

@@ -36,6 +36,7 @@ import com.catanteam.catan.model.game_models.devcards.DevBank;
 import com.catanteam.catan.model.game_models.devcards.OwnedDevCard;
 import com.catanteam.catan.model.game_models.AdvanceTurnResponseType;
 import com.catanteam.catan.model.game_models.messages.responses.AdvanceTurnResponse;
+import com.catanteam.catan.model.game_models.messages.responses.BankStateResponse;
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 import com.catanteam.catan.model.game_models.messages.responses.GameFinishedResponse;
 import com.catanteam.catan.model.game_models.messages.responses.GameSyncResponse;
@@ -844,6 +845,7 @@ public class GameService {
         boardService.buildHouse(row, col, playerId);
         triggerLongestRoadAchievementIfHouseBuilt(playerId, row, col);
         boardService.publishResources(player);
+        publishBankInternal();
         checkGameFinished();
         publishScoreboards();
     }
@@ -872,6 +874,7 @@ public class GameService {
 
         boardService.upgradeHouse(row, col, playerId);
         boardService.publishResources(player);
+        publishBankInternal();
         checkGameFinished();
         publishScoreboards();
     }
@@ -909,6 +912,7 @@ public class GameService {
         boardService.buildRoad(row, col, playerId);
         triggerLongestRoadAchievementIfRoadBuilt(playerId, row, col);
         boardService.publishResources(player);
+        publishBankInternal();
         checkGameFinished();
         publishScoreboards();
     }
@@ -1321,6 +1325,7 @@ public class GameService {
         );
         publishDevCards(player);
         publishScoreboardInternal(playerId);
+        publishBankInternal();
     }
 
     public synchronized CompletableFuture<DevCardUseResult> submitUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {
@@ -1406,6 +1411,7 @@ public class GameService {
 
         boardService.publishResources(player);
         publishDevCards(player);
+        publishBankInternal();
         gameLogService.record("DEV_CARD_BOUGHT", player.getName() + " bought a development card", playerId);
         checkGameFinished();
         publishScoreboards();
@@ -1569,6 +1575,22 @@ public class GameService {
         this.simpMessagingTemplate.convertAndSend(
             "/topic/player/" + player.getId() + "/devcards",
             player.getDevCards()
+        );
+    }
+
+    public synchronized void publishBank() {
+        GameCommand command = () -> publishBankInternal();
+        if (!gameLoopOn() || Thread.currentThread() == gameLoopThread) {
+            executeCommand(command);
+        } else {
+            commandQueue.offer(command);
+        }
+    }
+
+    private void publishBankInternal() {
+        this.simpMessagingTemplate.convertAndSend(
+            "/game/bank",
+            new BankStateResponse(boardService.getResourceBankSnapshot(), this.devCardBank.size())
         );
     }
 

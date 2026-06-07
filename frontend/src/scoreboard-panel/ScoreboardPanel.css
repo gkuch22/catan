@@ -1,10 +1,10 @@
 .scoreboard-panel {
-    width: 260px;
+    width: 100%;
     border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 8px;
+    border-radius: 4px;
     background: linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92));
     box-shadow: 0 12px 28px rgba(16, 24, 32, 0.22);
-    padding: 8px;
+    padding: 6px;
     display: grid;
     gap: 8px;
 }
@@ -23,12 +23,12 @@
 }
 
 .scoreboard-panel__row {
-    min-height: 54px;
+    min-height: 44px;
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr) 42px;
     align-items: center;
-    gap: 8px;
-    padding: 7px;
+    gap: 6px;
+    padding: 5px;
     border: 1px solid rgba(95, 50, 28, 0.12);
     border-radius: 6px;
     background: rgba(220, 216, 207, 0.72);
@@ -82,7 +82,7 @@
 
 .scoreboard-panel__name {
     color: #3f2a1d;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 900;
     overflow-wrap: anywhere;
 }
@@ -114,7 +114,7 @@
 }
 
 .scoreboard-panel__points strong {
-    font-size: 22px;
+    font-size: 19px;
     line-height: 1;
 }
 
@@ -127,6 +127,52 @@
 
 @media (max-width: 760px) {
     .scoreboard-panel {
-        width: min(260px, calc(100vw - 32px));
+        width: 100%;
+        max-height: none;
+        overflow: visible;
+        padding: 6px;
+        gap: 6px;
+    }
+
+    .scoreboard-panel__title {
+        display: block;
+    }
+
+    .scoreboard-panel__list {
+        display: grid;
+        gap: 6px;
+        overflow: visible;
+    }
+
+    .scoreboard-panel__row {
+        min-height: 44px;
+        width: 100%;
+        grid-template-columns: 14px minmax(0, 1fr) 42px;
+        gap: 5px;
+        padding: 5px;
+    }
+
+    .scoreboard-panel__color {
+        width: 12px;
+        height: 12px;
+    }
+
+    .scoreboard-panel__name {
+        font-size: 11px;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    .scoreboard-panel__badges {
+        display: flex;
+    }
+
+    .scoreboard-panel__points strong {
+        font-size: 18px;
+    }
+
+    .scoreboard-panel__points span {
+        display: block;
     }
 }

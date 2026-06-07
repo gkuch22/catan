@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import type {PointerEvent, TouchEvent} from 'react';
 import {MapInteractionCSS} from 'react-map-interaction';
 import "./Board.css";
 import {
@@ -66,6 +67,10 @@ const UPGRADE_PRICE: PriceItem[] = [
   { resource: "STONE", count: 3 },
 ];
 
+function stopBoardGesture(event: PointerEvent<SVGElement> | TouchEvent<SVGElement>) {
+  event.stopPropagation();
+}
+
 interface BoardProps {
   client: Client | null;
 }
@@ -75,6 +80,7 @@ export default function Board({ client }: BoardProps) {
   const boardSize = useElementSize(boardRef);
   const board = useBoard(client);
   const R = computeR(boardSize.width, boardSize.height) * 0.92;
+  const [isPhoneLayout, setIsPhoneLayout] = useState(false);
   const [mapValue, setMapValue] = useState({
     scale: 1,
     translation: { x: 0, y: 0 },
@@ -83,6 +89,18 @@ export default function Board({ client }: BoardProps) {
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
   const [knightMoveRobberActive, setKnightMoveRobberActive] = useState(false);
   const [hoveredPriceButton, setHoveredPriceButton] = useState<string | null>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const updateLayout = () => setIsPhoneLayout(media.matches);
+
+    updateLayout();
+    media.addEventListener("change", updateLayout);
+
+    return () => {
+      media.removeEventListener("change", updateLayout);
+    };
+  }, []);
 
   useEffect(() => {
     if (!client) return;
@@ -214,20 +232,8 @@ export default function Board({ client }: BoardProps) {
     );
   };
 
-  return (
-      <div ref={boardRef} className="board-panel">
-        <MapInteractionCSS
-          value={mapValue}
-          onChange={setMapValue}
-          minScale={0.72}
-          maxScale={2.7}
-          showControls
-          plusBtnContents="+"
-          minusBtnContents="-"
-          controlsClass="board-map-controls"
-          btnClass="board-map-control-button"
-        >
-          <svg
+  const boardSvg = (
+    <svg
               width={SVG_W}
               height={SVG_H}
               onClick={(e) => {
@@ -301,6 +307,8 @@ export default function Board({ client }: BoardProps) {
                             <polygon
                                 points={hitAreaPoints}
                                 fill="transparent"
+                                onPointerDown={stopBoardGesture}
+                                onTouchStart={stopBoardGesture}
                                 style={{ pointerEvents: 'all' }}
                             />
                         )}
@@ -518,6 +526,8 @@ export default function Board({ client }: BoardProps) {
                         strokeWidth={Math.max(1, R * 0.025)}
                         transform={`rotate(${angle}, ${mx}, ${my})`}
                         style={{ cursor: 'pointer' }}
+                        onPointerDown={stopBoardGesture}
+                        onTouchStart={stopBoardGesture}
                         onClick={(e) => {
                           if (e.defaultPrevented) return;
                           e.stopPropagation();
@@ -530,6 +540,8 @@ export default function Board({ client }: BoardProps) {
                         <>
                           <g
                             style={{ cursor: 'pointer' }}
+                            onPointerDown={stopBoardGesture}
+                            onTouchStart={stopBoardGesture}
                             onMouseEnter={() => setHoveredPriceButton(roadPriceKey)}
                             onMouseLeave={() => setHoveredPriceButton(null)}
                             onClick={(e) => {
@@ -601,6 +613,8 @@ export default function Board({ client }: BoardProps) {
                             userSelect: 'none',
                             cursor: !isSmall ? 'default' : 'pointer'
                           }}
+                          onPointerDown={isSmall ? stopBoardGesture : undefined}
+                          onTouchStart={isSmall ? stopBoardGesture : undefined}
                           onClick={(e) => {
                             if (e.defaultPrevented) return;
                             if(!isSmall) return;
@@ -613,6 +627,8 @@ export default function Board({ client }: BoardProps) {
                             <>
                               <g
                                   style={{ cursor: 'pointer' }}
+                                  onPointerDown={stopBoardGesture}
+                                  onTouchStart={stopBoardGesture}
                                   onMouseEnter={() => setHoveredPriceButton(upgradePriceKey)}
                                   onMouseLeave={() => setHoveredPriceButton(null)}
                                   onClick={(e) => {
@@ -657,6 +673,8 @@ export default function Board({ client }: BoardProps) {
                         stroke="white"
                         strokeWidth={Math.max(1, R * 0.025)}
                         style={{ cursor: 'pointer' }}
+                        onPointerDown={stopBoardGesture}
+                        onTouchStart={stopBoardGesture}
                         onClick={(e) => {
                           if (e.defaultPrevented) return;
                           e.stopPropagation();
@@ -669,6 +687,8 @@ export default function Board({ client }: BoardProps) {
                         <>
                           <g
                             style={{ cursor: 'pointer' }}
+                            onPointerDown={stopBoardGesture}
+                            onTouchStart={stopBoardGesture}
                             onMouseEnter={() => setHoveredPriceButton(housePriceKey)}
                             onMouseLeave={() => setHoveredPriceButton(null)}
                             onClick={(e) => {
@@ -704,8 +724,26 @@ export default function Board({ client }: BoardProps) {
             )}
 
           </g>
-          </svg>
+    </svg>
+  );
+
+  return (
+      <div ref={boardRef} className="board-panel">
+        {isPhoneLayout ? boardSvg : (
+          <MapInteractionCSS
+            value={mapValue}
+            onChange={setMapValue}
+            minScale={0.72}
+            maxScale={2.7}
+            showControls
+            plusBtnContents="+"
+            minusBtnContents="-"
+            controlsClass="board-map-controls"
+            btnClass="board-map-control-button"
+          >
+            {boardSvg}
         </MapInteractionCSS>
+        )}
       </div>
   );
 }

@@ -21,12 +21,14 @@
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: linear-gradient(180deg, rgba(255, 251, 241, 0.97), rgba(238, 226, 202, 0.95));
     box-shadow: 0 12px 40px rgba(16, 24, 32, 0.32);
-    border-radius: 18px;
+    border-radius: 8px;
     padding: 14px 18px 18px;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    width: 340px;
+    width: min(340px, calc(100vw - 24px));
+    max-height: calc(100svh - 32px);
+    overflow-y: auto;
 }
 
 .exchange-header {
@@ -60,6 +62,7 @@
     display: flex;
     gap: 6px;
     justify-content: center;
+    min-width: 0;
 }
 
 .exchange-divider {
@@ -126,4 +129,32 @@
     user-select: none;
     display: block;
     flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+    .exchange-toggle {
+        width: 40px;
+        height: 40px;
+    }
+
+    .exchange-overlay {
+        align-items: flex-end;
+        padding: 6px;
+        box-sizing: border-box;
+    }
+
+    .exchange-panel {
+        width: 100%;
+        max-height: min(78svh, 620px);
+        padding: 10px 10px 14px;
+    }
+
+    .exchange-row {
+        gap: 4px;
+    }
+
+    .exchange-slot {
+        width: clamp(40px, 12vw, 52px);
+        height: clamp(40px, 12vw, 52px);
+    }
 }

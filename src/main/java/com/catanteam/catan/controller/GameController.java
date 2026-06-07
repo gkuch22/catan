@@ -249,6 +249,15 @@ public class GameController {
         this.gameService.publishScoreboard(req.getPlayerId());
     }
 
+    @MessageMapping("/game.bank")
+    public synchronized void bank(GameReadyRequest req){
+        if (req == null || req.getPlayerId() == null) {
+            return;
+        }
+        log.info("publishing bank for player {}", req.getPlayerId());
+        this.gameService.publishBank();
+    }
+
     @MessageMapping("/game.logs")
     public synchronized void logs(GameReadyRequest req){
         if (req == null || req.getPlayerId() == null) {

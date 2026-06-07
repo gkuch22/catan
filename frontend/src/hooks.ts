@@ -5,6 +5,7 @@ import type {Board, ExchangeAccepted, Player, PlayerExchangeOffer} from "./board
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
 import { TurnPhase } from "./GeneralTypes.ts";
 import {
+  GAME_BANK,
   GAME_DEV_CARDS,
   GAME_LOG_TOPIC,
   GAME_LOGS,
@@ -87,6 +88,49 @@ export function useResources(client: Client | null): Resources {
 }
 
 type DevCards = Partial<Record<DevCardType, number>>;
+
+export type BankState = {
+  resources: Resources;
+  devCardsLeft: number | null;
+};
+
+type BankStateMessage = {
+  resources?: Resources;
+  devCardsLeft?: number | null;
+};
+
+export function useBank(client: Client | null): BankState {
+  const [bank, setBank] = useState<BankState>({
+    resources: {},
+    devCardsLeft: null,
+  });
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem('playerId');
+    if (!playerId) return;
+
+    const bankSubscription = client.subscribe('/game/bank', (msg) => {
+      const nextBank = JSON.parse(msg.body) as BankStateMessage;
+      setBank((current) => ({
+        resources: nextBank.resources ?? current.resources,
+        devCardsLeft: nextBank.devCardsLeft ?? current.devCardsLeft,
+      }));
+    });
+
+    client.publish({
+      destination: GAME_BANK,
+      body: JSON.stringify({ playerId }),
+    });
+
+    return () => {
+      bankSubscription.unsubscribe();
+    };
+  }, [client]);
+
+  return bank;
+}
 
 export function useDevCards(client: Client | null): DevCards {
   const [devCards, setDevCards] = useState<DevCards>({});

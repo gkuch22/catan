@@ -1,11 +1,12 @@
 .logger-panel {
-    width: 260px;
-    max-height: min(320px, calc(100vh - 196px));
+    width: 100%;
+    max-height: none;
+    min-height: 0;
     border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 8px;
+    border-radius: 4px;
     background: linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92));
     box-shadow: 0 12px 28px rgba(16, 24, 32, 0.22);
-    padding: 8px;
+    padding: 6px;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 8px;
@@ -86,7 +87,7 @@
 
 @media (max-width: 760px) {
     .logger-panel {
-        width: min(260px, calc(100vw - 32px));
-        max-height: 220px;
+        width: 100%;
+        max-height: 150px;
     }
 }

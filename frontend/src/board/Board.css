@@ -36,3 +36,11 @@
     cursor: default;
     opacity: 0.52;
 }
+
+@media (max-width: 760px) {
+    .board-map-controls {
+        left: 10px;
+        right: auto;
+        top: 10px;
+    }
+}

@@ -1,6 +1,7 @@
 
 
 .reqd-panel {
+    width: min(280px, 100%);
     max-width: 280px;
     max-height: 60vh;
     display: flex;
@@ -21,12 +22,32 @@
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: linear-gradient(180deg, rgba(255, 251, 241, 0.97), rgba(238, 226, 202, 0.95));
     box-shadow: 0 8px 24px rgba(16, 24, 32, 0.28);
-    border-radius: 14px;
+    border-radius: 8px;
     padding: 10px 14px 12px;
     display: flex;
     flex-direction: column;
     gap: 6px;
     align-items: center;
+}
+
+@media (max-width: 860px) {
+    .reqd-panel {
+        width: auto;
+        max-width: none;
+        max-height: none;
+        flex: 0 0 min(280px, calc(100vw - 24px));
+    }
+
+    .reqd-panel__scroll {
+        overflow: visible;
+        padding-right: 0;
+    }
+}
+
+@media (max-width: 560px) {
+    .reqd-offer {
+        padding: 8px 10px 10px;
+    }
 }
 .reqd-offer__header {
     display: flex;
@@ -131,4 +152,3 @@
     box-shadow: 0 0 12px rgba(0, 0, 0, 0.4);
     filter: brightness(1.1);
 }
-
