@@ -132,3 +132,16 @@
     filter: brightness(1.1);
 }
 
+.reqd-offer__btn--selected {
+    filter: brightness(1.2) saturate(1.3);
+    box-shadow: 0 0 0 2px white, 0 4px 16px rgba(0, 0, 0, 0.5);
+    transform: translateY(-2px);
+}
+
+.reqd-offer__actions:has(.reqd-offer__btn--selected) .reqd-offer__btn:not(.reqd-offer__btn--selected) {
+    opacity: 0.35;
+    filter: saturate(0.4);
+}
+
+
+

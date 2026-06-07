@@ -1,6 +1,6 @@
 import Board from "./board/Board.tsx";
 import ControlPanel from "./control_pannel/controll_panel.tsx";
-import {usePlayers, useStompClient} from "./hooks.ts";
+import {useStompClient} from "./hooks.ts";
 import ResourcePanel from "./resource-panel/ResourcePanel.tsx";
 import DevPanel from "./dev-panel/DevPanel.tsx";
 import ExchangePanel from "./exchange-panel/ExchangePanel.tsx";
@@ -12,7 +12,6 @@ import "./Game.css";
 
 export default function Game() {
   const client = useStompClient();
-  const players = usePlayers(client);
 
   return (
       <div className="game-layout">
@@ -35,11 +34,11 @@ export default function Game() {
         </div>
 
         <div style={{ position: 'absolute', bottom: 90, left: 16 }}>
-          <RequestingExchangePanel client={client} players={players}/>
+          <RequestingExchangePanel client={client} />
         </div>
 
         <div style={{ position: 'absolute', bottom: 90, left: 16 }}>
-          <RequestedExchangePanel client={client} players={players}/>
+          <RequestedExchangePanel client={client} />
         </div>
 
         <footer className="game-layout__controls">

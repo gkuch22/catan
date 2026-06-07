@@ -5,7 +5,13 @@ import buttonExchange from '../assets/exchange/button-exchange.png';
 import portExchange from '../assets/exchange/port-exchange.png';
 import bankExchange from '../assets/exchange/bank-exchange.png';
 import playerExchange from '../assets/exchange/player-exchange.png';
-import {requestExchangeBank, requestExchangePlayer, requestExchangePort, useResources} from "../hooks.ts";
+import {
+  requestExchangeBank,
+  requestExchangePlayer,
+  requestExchangePort,
+  useResources,
+  useScoreboard
+} from "../hooks.ts";
 import {EXCHANGE_RESOURCES, type ExchangeResource, type Resource} from "../board/types.ts";
 import './ExchangePanel.css';
 
@@ -50,6 +56,10 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
   const [offering, setOffering] = useState<Record<ExchangeResource, number>>(EMPTY);
   const [requesting, setRequesting] = useState<Record<ExchangeResource, number>>(EMPTY);
 
+  const players = useScoreboard(client);
+  const localPlayerId = localStorage.getItem("playerId") ?? "";
+  const isMyTurn = players.some(p => p.id === localPlayerId && p.currentTurn);
+
   function handleOpen() {
     setOffering({ ...EMPTY });
     setRequesting({ ...EMPTY });
@@ -81,7 +91,7 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
         <img
             src={buttonExchange}
             alt="exchange"
-            onClick={handleOpen}
+            onClick={isMyTurn ? handleOpen : undefined}
             className="exchange-toggle"
         />
 
