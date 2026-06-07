@@ -7,6 +7,10 @@ export default defineConfig({
   define: {
     global: 'globalThis',
   },
+  build: {
+    outDir: '../src/main/resources/static',
+    emptyOutDir: true,
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,
