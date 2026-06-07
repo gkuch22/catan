@@ -51,6 +51,12 @@ public class DiceAction extends EventAction{
             secondDie,
             state.getCurrentColor()
         );
+        state.setLastDiceRoll(new GameState.DiceRoll(
+            firstDie,
+            secondDie,
+            response.getTotal(),
+            state.getCurrentColor()
+        ));
         ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
         ctx.getGameLogService().record(
             "DICE_ROLLED",

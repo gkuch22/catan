@@ -17,12 +17,22 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 @Component
 public class GameState {
+    @Data
+    @AllArgsConstructor
+    public static class DiceRoll {
+        private int firstDie;
+        private int secondDie;
+        private int total;
+        private String playerColor;
+    }
+
     private Map<String, Player> players;
     private List<String> playerOrder;
     private int playerOrderDir = 1;
     private AtomicInteger currentPlayerIndex = new AtomicInteger(0);
     private AtomicInteger turnId = new AtomicInteger(-1);
     private TurnState currentTurn;
+    private DiceRoll lastDiceRoll;
     private boolean finished = false;
     private String winnerPlayerId;
     private long finishedAtMs;

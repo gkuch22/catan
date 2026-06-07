@@ -18,6 +18,14 @@ export type TurnEventSyncData = {
   actionData?: ActionSyncData | null
 }
 
+export type DiceRollSyncData = {
+  firstDie?: number
+  secondDie?: number
+  total?: number
+  playerColor?: string | null
+}
+
 export class GameSyncResponse extends AbstractResponse {
   syncData?: TurnEventSyncData | null
+  diceRoll?: DiceRollSyncData | null
 }

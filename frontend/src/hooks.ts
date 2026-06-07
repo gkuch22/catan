@@ -1,8 +1,13 @@
-import {Client} from "@stomp/stompjs";
-import {useEffect, useRef, useState} from "react";
+import { Client } from "@stomp/stompjs";
+import { useEffect, useRef, useState } from "react";
 import SockJS from "sockjs-client";
-import type {Board, ExchangeAccepted, PlayerExchangeOffer} from "./board/types.ts";
-import type {DevCard as DevCardType} from "./GeneralTypes.ts";
+import type {
+  Board,
+  ExchangeAccepted,
+  PlayerExchangeOffer,
+} from "./board/types.ts";
+import type { DevCard as DevCardType } from "./GeneralTypes.ts";
+import { TurnPhase } from "./GeneralTypes.ts";
 import {
   GAME_DEV_CARDS,
   GAME_LOG_TOPIC,
@@ -17,23 +22,22 @@ import type { AbstractResponse } from "./control_pannel/messages/responses/abstr
 import type { PlayerGameStat } from "./scoreboard-panel/player_game_stats.ts";
 import type { GameLogEntry } from "./logger-panel/game_log_entry.ts";
 
-
 export function useStompClient(): Client | null {
   const [connected, setConnected] = useState(false);
   const clientRef = useRef<Client | null>(null);
 
   useEffect(() => {
     const client = new Client({
-      webSocketFactory: () => new SockJS('/ws'),
+      webSocketFactory: () => new SockJS("/ws"),
       reconnectDelay: 5000,
       onConnect: () => {
         client.subscribe(GAME_USER_QUEUE_URL, (msg) => {
-          reloadOnTurnDelay(JSON.parse(msg.body) as AbstractResponse)
+          reloadOnTurnDelay(JSON.parse(msg.body) as AbstractResponse);
         });
-        const playerId = localStorage.getItem('playerId') ?? '';
+        const playerId = localStorage.getItem("playerId") ?? "";
         if (playerId) {
           client.publish({
-            destination: '/app/init-board',
+            destination: "/app/init-board",
             body: JSON.stringify({
               playerId,
               ...getTurnRequestMetadata(),
@@ -48,13 +52,15 @@ export function useStompClient(): Client | null {
             body: JSON.stringify({ playerId }),
           });
         }
-        setConnected(true)
+        setConnected(true);
       },
-      onStompError: (frame) => console.error('STOMP error', frame),
+      onStompError: (frame) => console.error("STOMP error", frame),
     });
     client.activate();
     clientRef.current = client;
-    return () => { client.deactivate(); };
+    return () => {
+      client.deactivate();
+    };
   }, []);
 
   return connected ? clientRef.current : null;
@@ -68,13 +74,15 @@ export function useResources(client: Client | null): Resources {
   useEffect(() => {
     if (!client) return;
 
-    const playerId = localStorage.getItem('playerId');
+    const playerId = localStorage.getItem("playerId");
 
     if (!playerId) return;
 
     const resourcesSubscription = client.subscribe(
-        `/topic/player/${playerId}/resources`,
-        (msg) => { setResources(JSON.parse(msg.body) as Resources); }
+      `/topic/player/${playerId}/resources`,
+      (msg) => {
+        setResources(JSON.parse(msg.body) as Resources);
+      },
     );
 
     return () => {
@@ -93,13 +101,15 @@ export function useDevCards(client: Client | null): DevCards {
   useEffect(() => {
     if (!client) return;
 
-    const playerId = localStorage.getItem('playerId');
+    const playerId = localStorage.getItem("playerId");
 
     if (!playerId) return;
 
     const resourcesSubscription = client.subscribe(
-        `/topic/player/${playerId}/devcards`,
-        (msg) => { setDevCards(JSON.parse(msg.body) as DevCards); }
+      `/topic/player/${playerId}/devcards`,
+      (msg) => {
+        setDevCards(JSON.parse(msg.body) as DevCards);
+      },
     );
 
     client.publish({
@@ -112,11 +122,8 @@ export function useDevCards(client: Client | null): DevCards {
     };
   }, [client]);
 
-
-
   return devCards;
 }
-
 
 export function useBoard(client: Client | null): Board | null {
   const [board, setBoard] = useState<Board | null>(null);
@@ -124,14 +131,14 @@ export function useBoard(client: Client | null): Board | null {
   useEffect(() => {
     if (!client) return;
 
-    const boardSubscription = client.subscribe('/topic/board', (msg) => {
+    const boardSubscription = client.subscribe("/topic/board", (msg) => {
       setBoard(JSON.parse(msg.body) as Board);
     });
 
     client.publish({
-      destination: '/app/init-board',
+      destination: "/app/init-board",
       body: JSON.stringify({
-        playerId: localStorage.getItem('playerId') ?? '',
+        playerId: localStorage.getItem("playerId") ?? "",
         ...getTurnRequestMetadata(),
       }),
     });
@@ -150,12 +157,14 @@ export function useScoreboard(client: Client | null): PlayerGameStat[] {
   useEffect(() => {
     if (!client) return;
 
-    const playerId = localStorage.getItem('playerId');
+    const playerId = localStorage.getItem("playerId");
     if (!playerId) return;
 
     const scoreboardSubscription = client.subscribe(
       `/game/scoreboard/${playerId}`,
-      (msg) => { setPlayers(JSON.parse(msg.body) as PlayerGameStat[]); }
+      (msg) => {
+        setPlayers(JSON.parse(msg.body) as PlayerGameStat[]);
+      },
     );
 
     client.publish({
@@ -171,7 +180,10 @@ export function useScoreboard(client: Client | null): PlayerGameStat[] {
   return players;
 }
 
-function mergeLogs(current: GameLogEntry[], incoming: GameLogEntry[]): GameLogEntry[] {
+function mergeLogs(
+  current: GameLogEntry[],
+  incoming: GameLogEntry[],
+): GameLogEntry[] {
   const logsBySequence = new Map<number, GameLogEntry>();
   for (const log of current) {
     logsBySequence.set(log.sequence, log);
@@ -191,23 +203,20 @@ export function useGameLogs(client: Client | null): GameLogEntry[] {
   useEffect(() => {
     if (!client) return;
 
-    const playerId = localStorage.getItem('playerId');
+    const playerId = localStorage.getItem("playerId");
     if (!playerId) return;
 
-    const liveSubscription = client.subscribe(
-      GAME_LOG_TOPIC,
-      (msg) => {
-        const entry = JSON.parse(msg.body) as GameLogEntry;
-        setLogs((current) => mergeLogs(current, [entry]));
-      }
-    );
+    const liveSubscription = client.subscribe(GAME_LOG_TOPIC, (msg) => {
+      const entry = JSON.parse(msg.body) as GameLogEntry;
+      setLogs((current) => mergeLogs(current, [entry]));
+    });
 
     const historySubscription = client.subscribe(
       `/topic/player/${playerId}${PLAYER_LOGS_TOPIC_SUFFIX}`,
       (msg) => {
         const history = JSON.parse(msg.body) as GameLogEntry[];
         setLogs((current) => mergeLogs(current, history));
-      }
+      },
     );
 
     client.publish({
@@ -225,8 +234,8 @@ export function useGameLogs(client: Client | null): GameLogEntry[] {
 }
 
 export function getLocalPlayerForCurrentTurn(): string | null {
-  const playerId = localStorage.getItem('playerId');
-  const currentPlayerId = localStorage.getItem('currentPlayer');
+  const playerId = localStorage.getItem("playerId");
+  const currentPlayerId = localStorage.getItem("currentPlayer");
 
   if (!playerId || playerId !== currentPlayerId) {
     return null;
@@ -235,7 +244,11 @@ export function getLocalPlayerForCurrentTurn(): string | null {
   return playerId;
 }
 
-export function requestBuildHouse(client: Client | null, row: number, col: number) {
+export function requestBuildHouse(
+  client: Client | null,
+  row: number,
+  col: number,
+) {
   if (!client) return;
 
   const playerId = getLocalPlayerForCurrentTurn();
@@ -245,12 +258,16 @@ export function requestBuildHouse(client: Client | null, row: number, col: numbe
   if (!turnMetadata.turnPhase) return;
 
   client.publish({
-    destination: '/app/build-house',
+    destination: "/app/build-house",
     body: JSON.stringify({ row, col, playerId, ...turnMetadata }),
   });
 }
 
-export function requestUpgradeHouse(client: Client | null, row: number, col: number) {
+export function requestUpgradeHouse(
+  client: Client | null,
+  row: number,
+  col: number,
+) {
   if (!client) return;
 
   const playerId = getLocalPlayerForCurrentTurn();
@@ -260,12 +277,16 @@ export function requestUpgradeHouse(client: Client | null, row: number, col: num
   if (!turnMetadata.turnPhase) return;
 
   client.publish({
-    destination: '/app/upgrade-house',
+    destination: "/app/upgrade-house",
     body: JSON.stringify({ row, col, playerId, ...turnMetadata }),
   });
 }
 
-export function requestBuildRoad(client: Client | null, row: number, col: number) {
+export function requestBuildRoad(
+  client: Client | null,
+  row: number,
+  col: number,
+) {
   if (!client) return;
 
   const playerId = getLocalPlayerForCurrentTurn();
@@ -275,104 +296,124 @@ export function requestBuildRoad(client: Client | null, row: number, col: number
   if (!turnMetadata.turnPhase) return;
 
   client.publish({
-    destination: '/app/build-road',
+    destination: "/app/build-road",
     body: JSON.stringify({ row, col, playerId, ...turnMetadata }),
   });
 }
 
 export function requestExchangeBank(
-    client: Client | null,
-    offering: Record<string, number>,
-    requesting: Record<string, number>) {
+  client: Client | null,
+  offering: Record<string, number>,
+  requesting: Record<string, number>,
+) {
   if (!client) return;
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
-    destination: '/app/exchange-bank',
+    destination: "/app/exchange-bank",
     body: JSON.stringify({ offering, requesting, playerId, ...turnMetadata }),
   });
 }
-
 
 export function requestExchangePort(
-    client: Client | null,
-    offering: Record<string, number>,
-    requesting: Record<string, number>) {
+  client: Client | null,
+  offering: Record<string, number>,
+  requesting: Record<string, number>,
+) {
   if (!client) return;
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
-    destination: '/app/exchange-port',
+    destination: "/app/exchange-port",
     body: JSON.stringify({ offering, requesting, playerId, ...turnMetadata }),
   });
 }
 
-
 export function requestExchangePlayer(
-    client: Client | null,
-    offering: Record<string, number>,
-    requesting: Record<string, number>) {
+  client: Client | null,
+  offering: Record<string, number>,
+  requesting: Record<string, number>,
+) {
   if (!client) return;
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
-    destination: '/app/exchange-player',
+    destination: "/app/exchange-player",
     body: JSON.stringify({ offering, requesting, playerId, ...turnMetadata }),
   });
 }
 
 export function useOutgoingOffers(client: Client | null) {
   const [offers, setOffers] = useState<PlayerExchangeOffer[]>([]);
-  const [accepted, setAccepted] = useState<Record<string, ExchangeAccepted[]>>({});
+  const [accepted, setAccepted] = useState<Record<string, ExchangeAccepted[]>>(
+    {},
+  );
 
   useEffect(() => {
     if (!client) return;
 
-    const playerId = localStorage.getItem('playerId');
+    const playerId = localStorage.getItem("playerId");
     if (!playerId) return;
 
-    const sentSub = client.subscribe(`/topic/player/${playerId}/exchange-offer-sent`, (msg) => {
-      const offer = JSON.parse(msg.body) as PlayerExchangeOffer;
-      setOffers(prev => [...prev, offer]);
-    });
+    const sentSub = client.subscribe(
+      `/topic/player/${playerId}/exchange-offer-sent`,
+      (msg) => {
+        const offer = JSON.parse(msg.body) as PlayerExchangeOffer;
+        setOffers((prev) => [...prev, offer]);
+      },
+    );
 
-    const acceptedSub = client.subscribe(`/topic/player/${playerId}/exchange-accepted`, (msg) => {
-      const exchangeAccepted = JSON.parse(msg.body) as ExchangeAccepted;
-      setAccepted(prev => ({
-        ...prev,
-        [exchangeAccepted.offerId]: [...(prev[exchangeAccepted.offerId] ?? []), exchangeAccepted]
-      }));
-    });
+    const acceptedSub = client.subscribe(
+      `/topic/player/${playerId}/exchange-accepted`,
+      (msg) => {
+        const exchangeAccepted = JSON.parse(msg.body) as ExchangeAccepted;
+        setAccepted((prev) => ({
+          ...prev,
+          [exchangeAccepted.offerId]: [
+            ...(prev[exchangeAccepted.offerId] ?? []),
+            exchangeAccepted,
+          ],
+        }));
+      },
+    );
 
-    const declinedSub = client.subscribe(`/topic/player/${playerId}/exchange-declined`, (msg) => {
-      const exchangeDeclined = JSON.parse(msg.body) as ExchangeAccepted;
-      setAccepted(prev => ({
-        ...prev,
-        [exchangeDeclined.offerId]: (prev[exchangeDeclined.offerId] ?? []).filter(a => a.fromPlayerId !== exchangeDeclined.fromPlayerId)
-      }));
-    });
+    const declinedSub = client.subscribe(
+      `/topic/player/${playerId}/exchange-declined`,
+      (msg) => {
+        const exchangeDeclined = JSON.parse(msg.body) as ExchangeAccepted;
+        setAccepted((prev) => ({
+          ...prev,
+          [exchangeDeclined.offerId]: (
+            prev[exchangeDeclined.offerId] ?? []
+          ).filter((a) => a.fromPlayerId !== exchangeDeclined.fromPlayerId),
+        }));
+      },
+    );
 
-    const doneSub = client.subscribe(`/topic/player/${playerId}/exchange-done`, (msg) => {
-      const { offerId } = JSON.parse(msg.body) as { offerId: string };
-      setOffers(prev => prev.filter(o => o.offerId !== offerId));
-      setAccepted(prev => {
-        const next = { ...prev };
-        delete next[offerId];
-        return next;
-      });
-    });
+    const doneSub = client.subscribe(
+      `/topic/player/${playerId}/exchange-done`,
+      (msg) => {
+        const { offerId } = JSON.parse(msg.body) as { offerId: string };
+        setOffers((prev) => prev.filter((o) => o.offerId !== offerId));
+        setAccepted((prev) => {
+          const next = { ...prev };
+          delete next[offerId];
+          return next;
+        });
+      },
+    );
 
     return () => {
       sentSub.unsubscribe();
@@ -391,18 +432,24 @@ export function useIncomingOffers(client: Client | null) {
   useEffect(() => {
     if (!client) return;
 
-    const playerId = localStorage.getItem('playerId');
+    const playerId = localStorage.getItem("playerId");
     if (!playerId) return;
 
-    const offerSub = client.subscribe(`/topic/player/${playerId}/exchange-offer`, (msg) => {
-      const offer = JSON.parse(msg.body) as PlayerExchangeOffer;
-      setOffers(prev => [...prev, offer]);
-    });
+    const offerSub = client.subscribe(
+      `/topic/player/${playerId}/exchange-offer`,
+      (msg) => {
+        const offer = JSON.parse(msg.body) as PlayerExchangeOffer;
+        setOffers((prev) => [...prev, offer]);
+      },
+    );
 
-    const doneSub = client.subscribe(`/topic/player/${playerId}/exchange-done`, (msg) => {
-      const { offerId } = JSON.parse(msg.body) as { offerId: string };
-      setOffers(prev => prev.filter(o => o.offerId !== offerId));
-    });
+    const doneSub = client.subscribe(
+      `/topic/player/${playerId}/exchange-done`,
+      (msg) => {
+        const { offerId } = JSON.parse(msg.body) as { offerId: string };
+        setOffers((prev) => prev.filter((o) => o.offerId !== offerId));
+      },
+    );
 
     return () => {
       offerSub.unsubscribe();
@@ -413,62 +460,86 @@ export function useIncomingOffers(client: Client | null) {
   return offers;
 }
 
-
-export function requestExchangePlayerAccept(client: Client | null, offerId: string) {
+export function requestExchangePlayerAccept(
+  client: Client | null,
+  offerId: string,
+) {
   if (!client) return;
 
-  const playerId = localStorage.getItem('playerId');
+  const playerId = localStorage.getItem("playerId");
   if (!playerId) return;
 
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
-    destination: '/app/exchange-player-accept',
+    destination: "/app/exchange-player-accept",
     body: JSON.stringify({ offerId, playerId, ...turnMetadata }),
   });
 }
 
-
-export function requestExchangePlayerDecline(client: Client | null, offerId: string) {
+export function requestExchangePlayerDecline(
+  client: Client | null,
+  offerId: string,
+) {
   if (!client) return;
 
-  const playerId = localStorage.getItem('playerId');
+  const playerId = localStorage.getItem("playerId");
   if (!playerId) return;
 
   const turnMetadata = getTurnRequestMetadata();
   if (!turnMetadata.turnPhase) return;
 
   client.publish({
-    destination: '/app/exchange-player-decline',
+    destination: "/app/exchange-player-decline",
     body: JSON.stringify({ offerId, playerId, ...turnMetadata }),
   });
 }
 
-export function requestExchangePlayerConfirm(client: Client | null, offerId: string, acceptingPlayerId: string) {
+export function requestExchangePlayerConfirm(
+  client: Client | null,
+  offerId: string,
+  acceptingPlayerId: string,
+) {
   if (!client) return;
 
-  const playerId = localStorage.getItem('playerId');
+  const playerId = localStorage.getItem("playerId");
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
-    destination: '/app/exchange-player-confirm',
-    body: JSON.stringify({ offerId, playerId, acceptingPlayerId, ...turnMetadata }),
+    destination: "/app/exchange-player-confirm",
+    body: JSON.stringify({
+      offerId,
+      playerId,
+      acceptingPlayerId,
+      ...turnMetadata,
+    }),
   });
 }
 
-export function requestExchangePlayerCancel(client: Client | null, offerId: string) {
+export function requestExchangePlayerCancel(
+  client: Client | null,
+  offerId: string,
+) {
   if (!client) return;
 
   const playerId = getLocalPlayerForCurrentTurn();
   if (!playerId) return;
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
-    destination: '/app/exchange-player-cancel',
+    destination: "/app/exchange-player-cancel",
     body: JSON.stringify({ offerId, playerId, ...turnMetadata }),
   });
+}
+
+function getExchangeTurnMetadata() {
+  const turnMetadata = getTurnRequestMetadata();
+  if (turnMetadata.turnPhase !== TurnPhase.PLAYER_ACTION) {
+    return null;
+  }
+  return turnMetadata;
 }

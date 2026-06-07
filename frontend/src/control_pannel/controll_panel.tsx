@@ -120,8 +120,24 @@ export default function ControlPanel() {
     }
 
     const applySyncActionState = (event: GameSyncResponse) => {
+      const diceRoll = event.diceRoll
+      if (diceRoll) {
+        setDicePlayerColor(diceRoll.playerColor ?? null)
+        setDiceResult({
+          firstDie: Number(diceRoll.firstDie ?? 0),
+          secondDie: Number(diceRoll.secondDie ?? 0),
+          total: Number(diceRoll.total ?? 0),
+        })
+      } else {
+        setDiceResult(null)
+      }
+
       if (event.turnPhase === TurnPhase.DICE_ACTION) {
-        applyDicePrompt(event)
+        if (diceRoll) {
+          clearDicePrompt()
+        } else {
+          applyDicePrompt(event)
+        }
         return
       }
 

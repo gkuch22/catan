@@ -549,6 +549,9 @@ public class BoardService {
     if(player == null){
       return;
     }
+    if (!validExchangeResources(offering, requesting)) {
+      return;
+    }
 
     int totalOffered = 0;
     for (Map.Entry<Resource, Integer> entry : offering.entrySet()) {
@@ -581,14 +584,7 @@ public class BoardService {
       return;
     }
 
-    for(Map.Entry<Resource, Integer> entry : offering.entrySet()){
-      Resource resource = entry.getKey();
-      int count = entry.getValue();
-      if(count > 0 && requesting.get(resource) > 0){
-        log.error("offering and requesting same resource: {}", resource);
-        return;
-      }
-    }
+    if (exchangesSameResource(offering, requesting)) return;
 
     log.info("exchanging player resources with bank");
     for (Map.Entry<Resource, Integer> entry : offering.entrySet()) {
@@ -610,6 +606,9 @@ public class BoardService {
   public void exchangePort(Map<Resource, Integer> offering, Map<Resource, Integer> requesting, String playerId){
     Player player = getCurrentTurnPlayer(playerId);
     if(player == null){
+      return;
+    }
+    if (!validExchangeResources(offering, requesting)) {
       return;
     }
 
@@ -674,7 +673,7 @@ public class BoardService {
       return;
     }
 
-    if(requesting.get(offeringResource) > 0){
+    if(requesting.getOrDefault(offeringResource, 0) > 0){
       log.error("offering and requesting same resource: {} not allowed", offeringResource);
       return;
     }
@@ -699,6 +698,9 @@ public class BoardService {
     if(player == null){
       return;
     }
+    if (!validExchangeResources(offering, requesting)) {
+      return;
+    }
 
     for(Map.Entry<Resource, Integer> entry : offering.entrySet()){
       Resource resource = entry.getKey();
@@ -709,14 +711,7 @@ public class BoardService {
       }
     }
 
-    for(Map.Entry<Resource, Integer> entry : offering.entrySet()){
-      Resource resource = entry.getKey();
-      int count = entry.getValue();
-      if(count > 0 && requesting.get(resource) > 0){
-        log.error("offering and requesting same resource: {} not allowed", resource);
-        return;
-      }
-    }
+    if (exchangesSameResource(offering, requesting)) return;
 
     String offerId = UUID.randomUUID().toString();
     PlayerExchangeOffer offer = new PlayerExchangeOffer(offerId, player.getId(), offering, requesting);
@@ -868,6 +863,64 @@ public class BoardService {
     for (Player player : gameState.getPlayers().values()) {
       messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/exchange-done", new ExchangeCancelResponse(offerId));
     }
+  }
+
+  private boolean validExchangeResources(Map<Resource, Integer> offering, Map<Resource, Integer> requesting) {
+    if (offering == null || requesting == null) {
+      log.error("exchange resources cannot be null");
+      return false;
+    }
+
+    int totalOffered = totalExchangeCount(offering, "offering");
+    if (totalOffered < 0) {
+      return false;
+    }
+
+    int totalRequested = totalExchangeCount(requesting, "requesting");
+    if (totalRequested < 0) {
+      return false;
+    }
+
+    if (totalOffered == 0 || totalRequested == 0) {
+      log.error("exchange must include offered and requested resources");
+      return false;
+    }
+
+    return true;
+  }
+
+  private int totalExchangeCount(Map<Resource, Integer> resources, String side) {
+    int total = 0;
+    for (Map.Entry<Resource, Integer> entry : resources.entrySet()) {
+      Resource resource = entry.getKey();
+      Integer count = entry.getValue();
+      if (resource == null || count == null) {
+        log.error("exchange {} contains null resource or count", side);
+        return -1;
+      }
+      if (!RESOURCE_CARDS.contains(resource)) {
+        log.error("exchange {} contains non-tradable resource: {}", side, resource);
+        return -1;
+      }
+      if (count < 0) {
+        log.error("exchange {} contains negative count: resource {} - {} count", side, resource, count);
+        return -1;
+      }
+      total += count;
+    }
+    return total;
+  }
+
+  private boolean exchangesSameResource(Map<Resource, Integer> offering, Map<Resource, Integer> requesting) {
+    for(Map.Entry<Resource, Integer> entry : offering.entrySet()){
+      Resource resource = entry.getKey();
+      int count = entry.getValue();
+      if(count > 0 && requesting.getOrDefault(resource, 0) > 0){
+        log.error("offering and requesting same resource: {} not allowed", resource);
+        return true;
+      }
+    }
+    return false;
   }
 
   private int getPortRationForResource(Resource resource, Set<Port.PortType> playerPortTypes){
