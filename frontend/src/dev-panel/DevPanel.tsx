@@ -1,6 +1,7 @@
 import type {Client} from "@stomp/stompjs";
 import {useEffect, useState} from "react";
 import type {CSSProperties, MouseEvent} from "react";
+import {createPortal} from "react-dom";
 import "./DevPanel.css";
 import {useDevCards, useResources} from "../hooks.ts";
 import {DevCard} from "../GeneralTypes.ts";
@@ -499,7 +500,7 @@ export default function DevPanel({ client }: DevPanelProps) {
   return (
     <>
       <div className="dev-panel-shell">
-        {monopolyPromptOpen && (
+        {monopolyPromptOpen && createPortal(
           <div className="monopoly-resource-picker" role="dialog" aria-label="Choose Monopoly resource">
             {MONOPOLY_RESOURCES.map((resource) => (
               <button
@@ -517,10 +518,11 @@ export default function DevPanel({ client }: DevPanelProps) {
                 />
               </button>
             ))}
-          </div>
+          </div>,
+          document.body
         )}
 
-        {yearOfPlentyPromptOpen && (
+        {yearOfPlentyPromptOpen && createPortal(
           <div className="year-of-plenty-picker" role="dialog" aria-label="Choose Year of Plenty resources">
             <div className="resource-selection-stack">
               <div className="year-of-plenty-resource-grid">
@@ -577,10 +579,11 @@ export default function DevPanel({ client }: DevPanelProps) {
             >
               Submit
             </button>
-          </div>
+          </div>,
+          document.body
         )}
 
-        {dropCardsPromptOpen && totalResourceCards >= 8 && (
+        {dropCardsPromptOpen && totalResourceCards >= 8 && createPortal(
           <div className="year-of-plenty-picker" role="dialog" aria-label="Drop resource cards">
             <div className="resource-selection-stack">
               <div className="year-of-plenty-resource-grid">
@@ -652,10 +655,11 @@ export default function DevPanel({ client }: DevPanelProps) {
             >
               {dropCardsResources.length}/{dropCardsTargetCount}
             </button>
-          </div>
+          </div>,
+          document.body
         )}
 
-        {knightTargetPlayerIds.length > 0 && (
+        {knightTargetPlayerIds.length > 0 && createPortal(
           <div className="year-of-plenty-picker" role="dialog" aria-label="Choose Knight target">
             <div className="year-of-plenty-resource-grid">
               {knightTargetPlayerIds.map((targetPlayerId) => (
@@ -670,7 +674,8 @@ export default function DevPanel({ client }: DevPanelProps) {
                 </button>
               ))}
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {(filteredDevCards.length > 0 || client) && (
@@ -689,7 +694,7 @@ export default function DevPanel({ client }: DevPanelProps) {
                         <span className="dev-card-count">{count}</span>
                     </button>
 
-                    {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && (
+                    {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && createPortal(
                         <div
                           className="dev-card-confirm"
                           style={devCardConfirmPosition ? ({
@@ -705,7 +710,8 @@ export default function DevPanel({ client }: DevPanelProps) {
                           <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
                             v
                           </button>
-                        </div>
+                        </div>,
+                        document.body
                     )}
                   </div>
                 ))}

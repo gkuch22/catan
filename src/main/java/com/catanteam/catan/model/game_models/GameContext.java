@@ -10,6 +10,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import com.catanteam.catan.model.game_models.TurnModels.TurnEvents.TurnEvent;
 import com.catanteam.catan.model.game_models.achievements.Achievement;
 import com.catanteam.catan.model.game_models.achievements.AchievementType;
+import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 
 import lombok.Data;
 
@@ -62,6 +63,13 @@ public class GameContext {
 
     public SimpMessagingTemplate getMessagingTemplate() {
         return messagingTemplate;
+    }
+
+    public void publishPublicEvent(String destination, GeneralResponse response) {
+        if (response != null) {
+            response.setPublicEventSequence(gameState.nextPublicEventSequence());
+        }
+        messagingTemplate.convertAndSend(destination, response);
     }
 
     public void signalEventTimeout(int turnId, int eventIndex) {

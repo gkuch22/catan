@@ -4,6 +4,7 @@ import com.catanteam.catan.model.board_models.Color;
 import com.catanteam.catan.model.board_models.BoardConstants;
 import com.catanteam.catan.model.board_models.Resource;
 import com.catanteam.catan.model.board_models.ResourceBank;
+import com.catanteam.catan.model.LobbyModels.PlayerLobbyState;
 import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
 import com.catanteam.catan.model.game_models.GameState;
@@ -17,11 +18,15 @@ import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.devcards.DevCard;
 import com.catanteam.catan.model.game_models.devcards.DevCardOrginizer;
 import com.catanteam.catan.model.game_models.devcards.DevCardUseResult;
+import com.catanteam.catan.model.game_models.messages.responses.EventType;
+import com.catanteam.catan.model.game_models.messages.responses.GameSyncResponse;
+import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 import com.catanteam.catan.service.BoardService;
 import com.catanteam.catan.service.GameService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.mockito.ArgumentCaptor;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -31,7 +36,9 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 @SpringBootTest
 class GameServiceTest {
@@ -138,6 +145,40 @@ class GameServiceTest {
 
     assertEquals(6, player.getResources().get(Resource.WOOD));
     assertEquals(11, player.getResources().get(Resource.BRICK));
+  }
+
+  @Test
+  void publicEventSequenceIsAssignedReportedBySyncAndResetForNewGame() {
+    Player player = new Player("Player 1", "p1", Color.RED);
+    GameState gameState = new GameState(Map.of("p1", player), List.of("p1"));
+    gameState.setCurrentPlayerIndex(0);
+    SimpMessagingTemplate messagingTemplate = mock(SimpMessagingTemplate.class);
+    BoardService boardService = new BoardService(messagingTemplate, gameState);
+    GameContext ctx = new GameContext(gameState, messagingTemplate, boardService, null, mock(GameCommandSink.class));
+
+    GeneralResponse first = new GeneralResponse("ok", EventType.TIMER_STARTED.name(), "p1", 1, TurnPhase.DICE_ACTION);
+    GeneralResponse second = new GeneralResponse("ok", EventType.DICE_TOBE_ROLLED.name(), "p1", 1, TurnPhase.DICE_ACTION);
+
+    ctx.publishPublicEvent("/topic/game/event", first);
+    ctx.publishPublicEvent("/topic/game/event", second);
+
+    assertEquals(1L, first.getPublicEventSequence());
+    assertEquals(2L, second.getPublicEventSequence());
+    assertEquals(2L, gameState.getPublicEventSequence());
+
+    GameService gameService = new GameService(messagingTemplate, gameState, boardService, new DevCardOrginizer());
+    gameState.setCurrentPlayerIndex(0);
+    gameService.syncGameInternal("p1");
+
+    ArgumentCaptor<Object> syncCaptor = ArgumentCaptor.forClass(Object.class);
+    verify(messagingTemplate).convertAndSend(eq("/topic/player/p1/sync"), syncCaptor.capture());
+    GameSyncResponse syncResponse = (GameSyncResponse) syncCaptor.getValue();
+    assertEquals(2L, syncResponse.getPublicEventSequence());
+    assertEquals(2L, gameState.getPublicEventSequence());
+
+    gameService.copyPlayersToGameState(new PlayerLobbyState[] { new PlayerLobbyState("p1", "Player 1") });
+
+    assertEquals(0L, gameState.getPublicEventSequence());
   }
 
   private GameService createGameServiceWithPhase(TurnPhase phase) throws Exception {

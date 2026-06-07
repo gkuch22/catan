@@ -8,4 +8,5 @@ export abstract class AbstractResponse {
     currentTurnId!: number
     turnPhase!: TurnPhase
     createdAtMs!: number
+    publicEventSequence?: number
 }

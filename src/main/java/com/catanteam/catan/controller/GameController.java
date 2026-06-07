@@ -202,6 +202,7 @@ public class GameController {
     @MessageMapping("/game.devcard.knight.moveRobber")
     public synchronized void knightMoveRobber(KnightMoveRobberRequest req, SimpMessageHeaderAccessor headerAccessor){
         String user = headerAccessor.getSessionId();
+        log.info("knight action end {} {}",req.getTurnPhase(),this.gameService.getCurrentPhase());
         this.gameService
             .submitCurrentAction(
                 req.getPlayerId(),

@@ -33,6 +33,7 @@ import {
   GAME_KNIGHT_MOVE_ROBBER,
   GAME_TOPIC_URL,
   KNIGHT_MOVE_ROBBER_TOPIC_URL,
+  KNIGHT_TAKE_RESOURCE_TOPIC_SUFFIX,
   PLAYER_SYNC_TOPIC_SUFFIX
 } from "../control_pannel/GameConfig.ts";
 import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMoveRobberRequest.ts";
@@ -104,6 +105,7 @@ export default function Board({ client }: BoardProps) {
   const players = useScoreboard(client);
   const localPlayerId = localStorage.getItem("playerId") ?? "";
   const isMyTurn = players.some(p => p.id === localPlayerId && p.currentTurn);
+  const canUseBuildControls = isMyTurn && !knightMoveRobberActive;
   const myColor = players.find(p => p.id === localPlayerId)?.color as Color;
 
   const updateGestureStart = () => {
@@ -209,7 +211,25 @@ export default function Board({ client }: BoardProps) {
 
       applyTurnSnapshot(event);
 
+      setPendingVertex(null);
+      setPendingEdge(null);
+      setHoveredPriceButton(null);
       setKnightMoveRobberActive(true);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+
+    const playerId = localStorage.getItem("playerId") ?? "";
+    if (!playerId) return;
+
+    const subscription = client.subscribe(`/topic/player/${playerId}${KNIGHT_TAKE_RESOURCE_TOPIC_SUFFIX}`, () => {
+      setKnightMoveRobberActive(false);
     });
 
     return () => {
@@ -227,9 +247,13 @@ export default function Board({ client }: BoardProps) {
       const event = JSON.parse(msg.body) as GameSyncResponse;
       if (!applyTurnSnapshot(event)) return;
 
-      setKnightMoveRobberActive(
-        event.turnPhase === "KNIGHT_MOVE_ROBBER_ACTION" && event.currentPlayerId === playerId
-      );
+      const shouldMoveRobber = event.turnPhase === "KNIGHT_MOVE_ROBBER_ACTION" && event.currentPlayerId === playerId;
+      if (shouldMoveRobber) {
+        setPendingVertex(null);
+        setPendingEdge(null);
+        setHoveredPriceButton(null);
+      }
+      setKnightMoveRobberActive(shouldMoveRobber);
     });
 
     client.publish({
@@ -613,7 +637,7 @@ export default function Board({ client }: BoardProps) {
 
                   return (
                     <g key={`edge-${row}-${col}`}>
-                      {isMyTurn && (
+                      {canUseBuildControls && (
                           <rect
                             x={mx - halfLen}
                             y={my - halfThick}
@@ -636,7 +660,7 @@ export default function Board({ client }: BoardProps) {
                           />
                       )}
 
-                      {isPendingEdge && (
+                      {isPendingEdge && canUseBuildControls && (
                         <>
                           <g
                             style={{ cursor: 'pointer' }}
@@ -709,22 +733,22 @@ export default function Board({ client }: BoardProps) {
                           width={isSmall? R * 0.52: R * 0.65}
                           height={isSmall? R * 0.52: R * 0.65}
                           style={{
-                            pointerEvents: !isSmall ? 'none' : 'auto',
+                            pointerEvents: isSmall && canUseBuildControls ? 'auto' : 'none',
                             userSelect: 'none',
-                            cursor: !isSmall ? 'default' : 'pointer'
+                            cursor: isSmall && canUseBuildControls ? 'pointer' : 'default'
                           }}
-                          onPointerDown={isSmall ? stopBoardGesture : undefined}
-                          onTouchStart={isSmall ? stopBoardGesture : undefined}
+                          onPointerDown={isSmall && canUseBuildControls ? stopBoardGesture : undefined}
+                          onTouchStart={isSmall && canUseBuildControls ? stopBoardGesture : undefined}
                           onClick={(e) => {
                             if (e.defaultPrevented) return;
                             if(!isSmall) return;
-                            if(!isMyTurn) return;
+                            if(!canUseBuildControls) return;
                             e.stopPropagation();
                             setPendingVertex(isPending ? null : { row, col });
                             setPendingEdge(null);
                           }}
                         />
-                        {isPending && isSmall && (
+                        {isPending && isSmall && canUseBuildControls && (
                             <>
                               <g
                                   style={{ cursor: 'pointer' }}
@@ -766,7 +790,7 @@ export default function Board({ client }: BoardProps) {
 
                   return (
                     <g key={`vertex-${row}-${col}`}>
-                      {isMyTurn && (
+                      {canUseBuildControls && (
                           <circle
                             cx={cx}
                             cy={cy}
@@ -786,7 +810,7 @@ export default function Board({ client }: BoardProps) {
                           />
                       )}
 
-                      {isPending && (
+                      {isPending && canUseBuildControls && (
                         <>
                           <g
                             style={{ cursor: 'pointer' }}
@@ -822,6 +846,49 @@ export default function Board({ client }: BoardProps) {
                         </>
                       )}
                     </g>
+                  );
+                })
+            )}
+
+            {knightMoveRobberActive && hexMatrix.flatMap((hexRow, row) =>
+                hexRow.map((hex, col) => {
+                  if (hex.robber != null) {
+                    return null;
+                  }
+
+                  const { cx, cy } = getHexPixelCenter(HEX_DX, HEX_DY, hexRow.length, row, col);
+                  const hitAreaPoints = [
+                    `${cx},${cy - HEX_H / 2}`,
+                    `${cx + HEX_W / 2},${cy - HEX_H / 4}`,
+                    `${cx + HEX_W / 2},${cy + HEX_H / 4}`,
+                    `${cx},${cy + HEX_H / 2}`,
+                    `${cx - HEX_W / 2},${cy + HEX_H / 4}`,
+                    `${cx - HEX_W / 2},${cy - HEX_H / 4}`,
+                  ].join(' ');
+
+                  return (
+                    <polygon
+                      key={`robber-hit-${row}-${col}`}
+                      points={hitAreaPoints}
+                      fill="transparent"
+                      style={{ cursor: 'pointer', pointerEvents: 'all' }}
+                      onPointerDown={stopBoardGesture}
+                      onTouchStart={stopBoardGesture}
+                      onClick={(e) => {
+                        if (e.defaultPrevented || !client) return;
+
+                        e.stopPropagation();
+                        const playerId = localStorage.getItem("playerId") ?? "";
+                        const { turnId, turnPhase } = getTurnRequestMetadata();
+                        if (!turnPhase) return;
+
+                        client.publish({
+                          destination: GAME_KNIGHT_MOVE_ROBBER,
+                          body: JSON.stringify(new KnightMoveRobberRequest(playerId, turnId, turnPhase as TurnPhase, row, col)),
+                        });
+                        setKnightMoveRobberActive(false);
+                      }}
+                    />
                   );
                 })
             )}

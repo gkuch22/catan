@@ -144,7 +144,10 @@
 
 .dev-card-confirm {
     position: fixed;
-    transform: translate(-50%, -100%);
+    left: 8px !important;
+    top: auto !important;
+    bottom: calc(var(--bottom-panel-height, 86px) + 66px);
+    transform: none;
     z-index: 120;
     width: 72px;
     border: 1px solid rgba(167, 74, 20, 0.18);
@@ -236,7 +239,8 @@
 
 .monopoly-resource-picker {
     position: fixed;
-    right: calc(var(--right-panel-width, 0px) + 8px);
+    left: 8px;
+    right: auto;
     bottom: calc(var(--bottom-panel-height, 86px) + 66px);
     z-index: 85;
     width: 188px;
@@ -254,7 +258,8 @@
 
 .year-of-plenty-picker {
     position: fixed;
-    right: calc(var(--right-panel-width, 0px) + 8px);
+    left: 8px;
+    right: auto;
     bottom: calc(var(--bottom-panel-height, 86px) + 66px);
     z-index: 85;
     width: 188px;
@@ -270,13 +275,22 @@
 }
 
 @media (max-width: 760px) {
+    .dev-card-confirm {
+        left: 8px !important;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+        transform: none;
+        z-index: 1200;
+    }
+
     .monopoly-resource-picker,
     .year-of-plenty-picker {
-        left: 50%;
+        left: 8px;
         right: auto;
-        bottom: calc(var(--bottom-panel-height, 118px) + 70px);
-        transform: translateX(-50%);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+        transform: none;
         max-width: calc(100vw - 16px);
+        max-height: calc(100svh - 118px);
+        z-index: 1100;
     }
 
 }
@@ -284,9 +298,12 @@
 @media (max-width: 430px) {
     .monopoly-resource-picker,
     .year-of-plenty-picker {
-        bottom: calc(var(--bottom-panel-height, 108px) + 64px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
     }
 
+    .dev-card-confirm {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+    }
 }
 
 .year-of-plenty-resource-grid {

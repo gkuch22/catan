@@ -12,6 +12,7 @@ public class GeneralResponse {
     private int currentTurnId;
     private TurnPhase turnPhase;
     private long createdAtMs;
+    private long publicEventSequence;
 
     public GeneralResponse(String status, String type, String currentPlayerId, int currentTurnId, TurnPhase turnPhase) {
         this.status = status;
@@ -20,5 +21,6 @@ public class GeneralResponse {
         this.currentTurnId = currentTurnId;
         this.turnPhase = turnPhase;
         this.createdAtMs = System.currentTimeMillis();
+        this.publicEventSequence = 0L;
     }
 }

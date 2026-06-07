@@ -118,7 +118,7 @@ public class TurnEvent {
             this.duration,
             this.startTime
         );
-        ctx.getMessagingTemplate().convertAndSend("/topic/game/event", message);
+        ctx.publishPublicEvent("/topic/game/event", message);
     }
 
     public synchronized boolean endAction(GameStep step){

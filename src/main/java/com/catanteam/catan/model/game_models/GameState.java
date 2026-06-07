@@ -6,6 +6,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.stereotype.Component;
 
@@ -36,6 +37,7 @@ public class GameState {
     private boolean finished = false;
     private String winnerPlayerId;
     private long finishedAtMs;
+    private AtomicLong publicEventSequence = new AtomicLong(0L);
 
 
     public GameState(Map<String, Player> players, List<String> playerOrder) {
@@ -91,5 +93,17 @@ public class GameState {
 
     public int incTurnId(){
         return this.turnId.incrementAndGet();
+    }
+
+    public long nextPublicEventSequence() {
+        return this.publicEventSequence.incrementAndGet();
+    }
+
+    public long getPublicEventSequence() {
+        return this.publicEventSequence.get();
+    }
+
+    public void resetPublicEventSequence() {
+        this.publicEventSequence.set(0L);
     }
 }

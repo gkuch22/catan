@@ -38,9 +38,12 @@ const STALE_SNAPSHOT_EVENT_TYPES_TO_DROP = new Set<GameEventType>([
   EventType.GAME_SYNC,
 ])
 
+const EXPECTED_PUBLIC_EVENT_SEQUENCE_KEY = 'expectedPublicEventSequence'
+
 export class GameSocket {
   private client: Client | null = null
   private latestServerTurnId = 0
+  private expectedPublicEventSequence: number | null = null
   private readonly endpoint: string
 
   constructor(endpoint: string = GameConfig.GAME_SOCKET_URL) {
@@ -55,21 +58,32 @@ export class GameSocket {
         options.onConnected()
         options.onStatus('Connected')
 
-        const onMessage = (message: IMessage) => {
+        const onMessage = (message: IMessage, enforcePublicSequence = false) => {
           console.log('Received message from server:', message.body)
           const event: AbstractResponse = JSON.parse(message.body)
+          const eventType = event.type as GameEventType
+
+          if (eventType === EventType.GAME_SYNC) {
+            const syncSequence = Number(event.publicEventSequence ?? 0)
+            if (Number.isFinite(syncSequence) && syncSequence >= 0) {
+              this.rememberSyncPublicEventSequence(syncSequence)
+            }
+          }
+
+          if (enforcePublicSequence && !this.acceptPublicEventSequence(event)) {
+            return
+          }
+
           const incomingTurnId = Number(event.currentTurnId ?? 0)
 
           if (this.latestServerTurnId > 0 && incomingTurnId > 0 && incomingTurnId < this.latestServerTurnId) {
             return
           }
           this.latestServerTurnId = Math.max(this.latestServerTurnId, incomingTurnId)
-          // TODO: same check for version
 
           if (reloadOnTurnDelay(event)) {
             return
           }
-          const eventType = event.type as GameEventType
           if (!applyTurnSnapshot(event) && STALE_SNAPSHOT_EVENT_TYPES_TO_DROP.has(eventType)) {
             return
           }
@@ -77,7 +91,7 @@ export class GameSocket {
         }
 
         client.subscribe(GameConfig.GAME_TOPIC_URL, (message: IMessage) => {
-          onMessage(message)
+          onMessage(message, true)
         })
 
         client.subscribe(GameConfig.GAME_USER_QUEUE_URL, (message: IMessage) => {
@@ -85,7 +99,7 @@ export class GameSocket {
         })
 
         client.subscribe(GameConfig.EVENT_TOPIC_URL, (message: IMessage) => {
-          onMessage(message)
+          onMessage(message, true)
         })
 
         const playerId: string = localStorage.getItem('playerId') ?? ''
@@ -119,6 +133,63 @@ export class GameSocket {
   disconnect() {
     this.client?.deactivate()
     this.client = null
+  }
+
+  private acceptPublicEventSequence(event: AbstractResponse) {
+    const sequence = Number(event.publicEventSequence ?? 0)
+    if (!Number.isFinite(sequence) || sequence <= 0) {
+      return true
+    }
+
+    if (this.expectedPublicEventSequence == null) {
+      this.setExpectedPublicEventSequence(sequence + 1)
+      return true
+    }
+
+    if (sequence === this.expectedPublicEventSequence) {
+      this.setExpectedPublicEventSequence(this.expectedPublicEventSequence + 1)
+      return true
+    }
+
+    if (sequence < this.expectedPublicEventSequence) {
+      return false
+    }
+
+    console.warn('Public event sequence gap; reloading page to resync', {
+      expectedPublicEventSequence: this.expectedPublicEventSequence,
+      receivedPublicEventSequence: sequence,
+      eventType: event.type,
+      currentTurnId: event.currentTurnId,
+      turnPhase: event.turnPhase,
+    })
+    window.location.reload()
+    return false
+  }
+
+  private readStoredExpectedPublicEventSequence() {
+    const storedValue = Number(localStorage.getItem(EXPECTED_PUBLIC_EVENT_SEQUENCE_KEY) ?? 0)
+    return Number.isFinite(storedValue) && storedValue > 0 ? storedValue : null
+  }
+
+  private rememberSyncPublicEventSequence(sequence: number) {
+    const expectedSequence = sequence + 1
+    if (sequence === 0) {
+      this.setExpectedPublicEventSequence(expectedSequence)
+      return
+    }
+
+    const storedExpectedSequence = this.readStoredExpectedPublicEventSequence()
+    if (storedExpectedSequence == null || expectedSequence >= storedExpectedSequence) {
+      this.setExpectedPublicEventSequence(expectedSequence)
+      return
+    }
+
+    this.expectedPublicEventSequence = storedExpectedSequence
+  }
+
+  private setExpectedPublicEventSequence(sequence: number) {
+    this.expectedPublicEventSequence = sequence
+    localStorage.setItem(EXPECTED_PUBLIC_EVENT_SEQUENCE_KEY, String(sequence))
   }
 
   publish(destination: string, body: AbstractRequest) {

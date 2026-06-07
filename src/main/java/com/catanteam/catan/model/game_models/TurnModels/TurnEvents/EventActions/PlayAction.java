@@ -21,7 +21,7 @@ public class PlayAction extends EventAction{
             state.getTurnId(),
             TurnPhase.PLAYER_ACTION
         );
-        ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
+        ctx.publishPublicEvent("/topic/game/event", response);
     }
 
 

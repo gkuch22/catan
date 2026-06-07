@@ -34,7 +34,7 @@ public class DiceAction extends EventAction{
             0,
             state.getCurrentColor()
         );
-        ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
+        ctx.publishPublicEvent("/topic/game/event", response);
     }
 
     @Override
@@ -57,7 +57,7 @@ public class DiceAction extends EventAction{
             response.getTotal(),
             state.getCurrentColor()
         ));
-        ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);
+        ctx.publishPublicEvent("/topic/game/event", response);
         ctx.getGameLogService().record(
             "DICE_ROLLED",
             ctx.getGameLogService().playerName(state.getCurrentPlayerId())

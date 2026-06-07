@@ -62,7 +62,7 @@ public class RoadAction extends EventAction{
             state.getCurrentPlayerId(),
             state.getTurnId(),
             TurnPhase.ROAD_ACTION);
-        ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);  
+        ctx.publishPublicEvent("/topic/game/event", response);
     }
 
     @Override

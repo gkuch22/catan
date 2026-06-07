@@ -40,6 +40,7 @@ import com.catanteam.catan.model.game_models.messages.responses.BankStateRespons
 import com.catanteam.catan.model.game_models.messages.responses.EventType;
 import com.catanteam.catan.model.game_models.messages.responses.GameFinishedResponse;
 import com.catanteam.catan.model.game_models.messages.responses.GameSyncResponse;
+import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
@@ -172,6 +173,7 @@ public class GameService {
 
     public synchronized void copyPlayersToGameState(PlayerLobbyState[] players) {
         log.info("copying {} players to game state", players.length);
+        this.gameState.resetPublicEventSequence();
         Map<String, Player> playerMap = new ConcurrentHashMap<>();
         List<Color> colors = getPlayerColors(players.length);
         for (PlayerLobbyState player : players) {
@@ -488,7 +490,7 @@ public class GameService {
             this.getCurrentPhase()
         );
         publishScoreboards();
-        simpMessagingTemplate.convertAndSend("/topic/game", (Object) response);
+        publishPublicGameMessage(response);
         gameLogService.record(
             "TURN_ADVANCED",
             gameLogService.playerName(this.getCurrentPlayerId()) + "'s turn started",
@@ -1264,7 +1266,7 @@ public class GameService {
 
         GameFinishedResponse response = buildGameFinishedResponse();
         publishScoreboards();
-        this.simpMessagingTemplate.convertAndSend("/topic/game", response);
+        publishPublicGameMessage(response);
         this.gameLogService.record(
             "GAME_FINISHED",
             winningPlayer.getName() + " won the game",
@@ -1301,9 +1303,11 @@ public class GameService {
         }
 
         if (this.gameState.isFinished()) {
+            GameFinishedResponse response = buildGameFinishedResponse();
+            response.setPublicEventSequence(this.gameState.getPublicEventSequence());
             this.simpMessagingTemplate.convertAndSend(
                 "/topic/player/" + playerId + "/sync",
-                buildGameFinishedResponse()
+                response
             );
             return;
         }
@@ -1327,6 +1331,7 @@ public class GameService {
             syncData,
             this.gameState.getLastDiceRoll()
         );
+        response.setPublicEventSequence(this.gameState.getPublicEventSequence());
 
         this.simpMessagingTemplate.convertAndSend(
             "/topic/player/" + playerId + "/sync",
@@ -1339,6 +1344,11 @@ public class GameService {
         publishDevCards(player);
         publishScoreboardInternal(playerId);
         publishBankInternal();
+    }
+
+    private void publishPublicGameMessage(GeneralResponse response) {
+        response.setPublicEventSequence(this.gameState.nextPublicEventSequence());
+        this.simpMessagingTemplate.convertAndSend("/topic/game", response);
     }
 
     public synchronized CompletableFuture<DevCardUseResult> submitUseDevCard(DevCard card, String playerId, int turnId, TurnPhase turnPhase) {

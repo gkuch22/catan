@@ -56,7 +56,7 @@ public class HouseAction  extends EventAction{
             state.getTurnId(),
             EventType.HOUSE_TOBE_SETUP
         );
-        ctx.getMessagingTemplate().convertAndSend("/topic/game/event", response);  
+        ctx.publishPublicEvent("/topic/game/event", response);
     }
 
     private TurnEvent prepareRoadEvent(GameContext ctx,int row,int col){
