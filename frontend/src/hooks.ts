@@ -487,8 +487,8 @@ export function requestExchangePlayerDecline(
   const playerId = localStorage.getItem("playerId");
   if (!playerId) return;
 
-  const turnMetadata = getTurnRequestMetadata();
-  if (!turnMetadata.turnPhase) return;
+  const turnMetadata = getExchangeTurnMetadata();
+  if (!turnMetadata) return;
 
   client.publish({
     destination: "/app/exchange-player-decline",
