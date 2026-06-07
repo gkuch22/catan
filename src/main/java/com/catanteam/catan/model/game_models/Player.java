@@ -26,17 +26,19 @@ public class Player {
   private int longestRoad;
   private boolean hasLongesRoad;
   private boolean hasLargestArmy;
+  private final BuildingBank buildingBank;
 
   public Player(String name, String id, Color color){
     this.name = name;
     this.id = id;
     this.color = color;
-    this.points = new AtomicInteger(6);
+    this.points = new AtomicInteger(0);
     this.victoryPoints = new AtomicInteger(0);
     this.knightsUsed = new AtomicInteger(0);
     this.longestRoad = 0;
     this.hasLargestArmy = false;
     this.hasLongesRoad = false;
+    this.buildingBank = new BuildingBank();
     initializeDevCards();
   }
 

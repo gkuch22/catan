@@ -998,6 +998,10 @@ public class BoardService {
       );
       
       if(ans){
+        if(!player.getBuildingBank().takeHouse()){
+          log.error("player {} has no settlements left", playerId);
+          return;
+        }
         House newHouse = new House(row, col, player, House.HouseType.SMALL);
         vertex.setHouse(newHouse);
         player.incPoints(1);
@@ -1008,6 +1012,10 @@ public class BoardService {
     }
 
     log.info("house built on vertex[{}][{}] by player {}", row, col, playerId);
+    if(!player.getBuildingBank().takeHouse()){
+      log.error("player {} has no settlements left", playerId);
+      return;
+    }
     House newHouse = new House(row, col, player, House.HouseType.SMALL); // TODO
     vertex.setHouse(newHouse);
     player.incPoints(1);
@@ -1043,6 +1051,10 @@ public class BoardService {
       if(logErrors) log.error("does not own road around vertex[{}][{}]", row, col);
       return false;
     }
+    if(!player.getBuildingBank().hasHouse()){
+      if(logErrors) log.error("player {} has no settlements left", playerId);
+      return false;
+    }
 
     return true;
   }
@@ -1069,8 +1081,16 @@ public class BoardService {
       log.error("no available random location for house");
       return new HouseAction.RandomHouseData(this.board, -1, -1);
     }
+    if(!player.getBuildingBank().hasHouse()){
+      log.error("player {} has no settlements left", playerId);
+      return new HouseAction.RandomHouseData(this.board, -1, -1);
+    }
 
     Vertex randomVertex = possibleVertices.get(new Random().nextInt(possibleVertices.size()));
+    if(!player.getBuildingBank().takeHouse()){
+      log.error("player {} has no settlements left", playerId);
+      return new HouseAction.RandomHouseData(this.board, -1, -1);
+    }
     House newHouse = new House(randomVertex.getRow(), randomVertex.getCol(), player, House.HouseType.SMALL);
     randomVertex.setHouse(newHouse);
     player.incPoints(1);
@@ -1116,6 +1136,10 @@ public class BoardService {
     }
 
     Vertex vertex = this.board.getVertexAt(row, col);
+    if(!player.getBuildingBank().takeUpgradeAndReturnHouse()){
+      log.error("player {} has no city upgrades left", playerId);
+      return;
+    }
     House newHouse = new House(row, col, vertex.getHouse().getOwner(), House.HouseType.BIG); // TODO
     vertex.setHouse(newHouse);
     player.incPoints(1);
@@ -1136,7 +1160,8 @@ public class BoardService {
     Vertex vertex = this.board.getVertexAt(row, col);
     return vertex.getHouse() != null
         && player.getId().equals(vertex.getHouse().getOwner().getId())
-        && vertex.getHouse().getHouseType() == House.HouseType.SMALL;
+        && vertex.getHouse().getHouseType() == House.HouseType.SMALL
+        && player.getBuildingBank().hasUpgrade();
   }
 
 
@@ -1161,6 +1186,10 @@ public class BoardService {
     }
 
     log.info("road built on edge[{}][{}] by player {}", row, col, playerId);
+    if(!player.getBuildingBank().takeRoad()){
+      log.error("player {} has no roads left", playerId);
+      return;
+    }
     Edge edge = this.board.getEdgeAt(row, col);
     Road newRoad = new Road(row, col, player);
     edge.setRoad(newRoad);
@@ -1187,6 +1216,11 @@ public class BoardService {
       if(logErrors) log.error("does not own house or road around edge[{}][{}]", row, col);
       return false;
     }
+    Player player = gameState.getPlayers().get(playerId);
+    if(player == null || !player.getBuildingBank().hasRoad()){
+      if(logErrors) log.error("player {} has no roads left", playerId);
+      return false;
+    }
 
     return true;
   }
@@ -1210,8 +1244,16 @@ public class BoardService {
       log.error("no available random road location near vertex[{}][{}]", vertexRow, vertexCol);
       return this.board;
     }
+    if(!player.getBuildingBank().hasRoad()){
+      log.error("player {} has no roads left", playerId);
+      return this.board;
+    }
 
     Edge randomEdge = possibleEdges.get(new Random().nextInt(possibleEdges.size()));
+    if(!player.getBuildingBank().takeRoad()){
+      log.error("player {} has no roads left", playerId);
+      return this.board;
+    }
     Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), player);
     randomEdge.setRoad(newRoad);
     gameLogService.record("ROAD_BUILT", player.getName() + " placed a road", player.getId());
@@ -1240,8 +1282,16 @@ public class BoardService {
       log.error("no available random road continuation for player {}", playerId);
       return this.board;
     }
+    if(!player.getBuildingBank().hasRoad()){
+      log.error("player {} has no roads left", playerId);
+      return this.board;
+    }
 
     Edge randomEdge = possibleEdges.get(new Random().nextInt(possibleEdges.size()));
+    if(!player.getBuildingBank().takeRoad()){
+      log.error("player {} has no roads left", playerId);
+      return this.board;
+    }
     Road newRoad = new Road(randomEdge.getRow(), randomEdge.getCol(), player);
     randomEdge.setRoad(newRoad);
 
