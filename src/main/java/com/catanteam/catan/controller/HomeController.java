@@ -5,8 +5,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 public class HomeController {
-    @GetMapping("/")
+    @GetMapping(value = {
+        "/",
+        "/Lobby",
+        "/game",
+        "/board",
+        "/game/control",
+        "/game/devcards",
+        "/finish"
+    })
     public String home() {
-        return "forward:/lobby.html";
+        return "forward:/index.html";
     }
 }
