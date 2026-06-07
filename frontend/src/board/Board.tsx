@@ -1,6 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
 import type {PointerEvent, TouchEvent} from 'react';
-import {MapInteractionCSS} from 'react-map-interaction';
 import "./Board.css";
 import {
   colorToBigHouseImage, colorStringToColorHex,
@@ -81,10 +80,18 @@ interface BoardProps {
 
 export default function Board({ client }: BoardProps) {
   const boardRef = useRef<HTMLDivElement | null>(null);
+  const suppressNextBoardClickRef = useRef(false);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const gestureRef = useRef<{
+    pointerCount: number;
+    startPointers: { x: number; y: number }[];
+    startScale: number;
+    startTranslation: { x: number; y: number };
+    dragging: boolean;
+  } | null>(null);
   const boardSize = useElementSize(boardRef);
   const board = useBoard(client);
   const R = computeR(boardSize.width, boardSize.height) * 0.92;
-  const [isPhoneLayout, setIsPhoneLayout] = useState(false);
   const [mapValue, setMapValue] = useState({
     scale: 1,
     translation: { x: 0, y: 0 },
@@ -99,18 +106,95 @@ export default function Board({ client }: BoardProps) {
   const isMyTurn = players.some(p => p.id === localPlayerId && p.currentTurn);
   const myColor = players.find(p => p.id === localPlayerId)?.color as Color;
 
-
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 760px)");
-    const updateLayout = () => setIsPhoneLayout(media.matches);
-
-    updateLayout();
-    media.addEventListener("change", updateLayout);
-
-    return () => {
-      media.removeEventListener("change", updateLayout);
+  const updateGestureStart = () => {
+    gestureRef.current = {
+      pointerCount: pointersRef.current.size,
+      startPointers: Array.from(pointersRef.current.values()),
+      startScale: mapValue.scale,
+      startTranslation: mapValue.translation,
+      dragging: false,
     };
-  }, []);
+  };
+
+  const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot(a.x - b.x, a.y - b.y);
+
+  const midpoint = (a: { x: number; y: number }, b: { x: number; y: number }) => ({
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+  });
+
+  const zoomBy = (delta: number) => {
+    setMapValue((current) => ({
+      ...current,
+      scale: Math.min(2.7, Math.max(0.72, current.scale + delta)),
+    }));
+  };
+
+  const handlePanZoomPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    updateGestureStart();
+  };
+
+  const handlePanZoomPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(event.pointerId)) {
+      return;
+    }
+
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const gesture = gestureRef.current;
+    if (!gesture) {
+      return;
+    }
+
+    const pointers = Array.from(pointersRef.current.values());
+    if (pointers.length >= 2 && gesture.startPointers.length >= 2) {
+      const startMidpoint = midpoint(gesture.startPointers[0], gesture.startPointers[1]);
+      const currentMidpoint = midpoint(pointers[0], pointers[1]);
+      const startDistance = Math.max(1, distance(gesture.startPointers[0], gesture.startPointers[1]));
+      const currentDistance = distance(pointers[0], pointers[1]);
+      const nextScale = Math.min(2.7, Math.max(0.72, gesture.startScale * (currentDistance / startDistance)));
+
+      gesture.dragging = true;
+      setMapValue({
+        scale: nextScale,
+        translation: {
+          x: gesture.startTranslation.x + currentMidpoint.x - startMidpoint.x,
+          y: gesture.startTranslation.y + currentMidpoint.y - startMidpoint.y,
+        },
+      });
+      return;
+    }
+
+    if (pointers.length === 1 && gesture.startPointers.length === 1) {
+      const dx = pointers[0].x - gesture.startPointers[0].x;
+      const dy = pointers[0].y - gesture.startPointers[0].y;
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+        gesture.dragging = true;
+      }
+
+      setMapValue({
+        scale: gesture.startScale,
+        translation: {
+          x: gesture.startTranslation.x + dx,
+          y: gesture.startTranslation.y + dy,
+        },
+      });
+    }
+  };
+
+  const handlePanZoomPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (gestureRef.current?.dragging) {
+      suppressNextBoardClickRef.current = true;
+    }
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size === 0) {
+      gestureRef.current = null;
+      return;
+    }
+    updateGestureStart();
+  };
 
   useEffect(() => {
     if (!client) return;
@@ -247,6 +331,10 @@ export default function Board({ client }: BoardProps) {
               width={SVG_W}
               height={SVG_H}
               onClick={(e) => {
+                if (suppressNextBoardClickRef.current) {
+                  suppressNextBoardClickRef.current = false;
+                  return;
+                }
                 if (e.defaultPrevented) return;
                 setPendingVertex(null);
                 setPendingEdge(null);
@@ -744,21 +832,41 @@ export default function Board({ client }: BoardProps) {
 
   return (
       <div ref={boardRef} className="board-panel">
-        {isPhoneLayout ? boardSvg : (
-          <MapInteractionCSS
-            value={mapValue}
-            onChange={setMapValue}
-            minScale={0.72}
-            maxScale={2.7}
-            showControls
-            plusBtnContents="+"
-            minusBtnContents="-"
-            controlsClass="board-map-controls"
-            btnClass="board-map-control-button"
+        <div
+          className="board-panzoom"
+          onPointerDown={handlePanZoomPointerDown}
+          onPointerMove={handlePanZoomPointerMove}
+          onPointerUp={handlePanZoomPointerEnd}
+          onPointerCancel={handlePanZoomPointerEnd}
+        >
+          <div
+            className="board-panzoom__content"
+            style={{
+              transform: `translate(${mapValue.translation.x}px, ${mapValue.translation.y}px) scale(${mapValue.scale})`,
+            }}
           >
             {boardSvg}
-        </MapInteractionCSS>
-        )}
+          </div>
+        </div>
+
+        <div className="board-map-controls">
+          <button
+            type="button"
+            className="board-map-control-button"
+            onClick={() => zoomBy(0.18)}
+            disabled={mapValue.scale >= 2.7}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="board-map-control-button"
+            onClick={() => zoomBy(-0.18)}
+            disabled={mapValue.scale <= 0.72}
+          >
+            -
+          </button>
+        </div>
       </div>
   );
 }
