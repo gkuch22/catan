@@ -39,11 +39,20 @@ const STALE_SNAPSHOT_EVENT_TYPES_TO_DROP = new Set<GameEventType>([
 ])
 
 const EXPECTED_PUBLIC_EVENT_SEQUENCE_KEY = 'expectedPublicEventSequence'
+const PUBLIC_SEQUENCE_GAP_RESYNC_MS = 750
+
+type PendingPublicEvent = {
+  event: AbstractResponse
+  eventType: GameEventType
+}
 
 export class GameSocket {
   private client: Client | null = null
   private latestServerTurnId = 0
   private expectedPublicEventSequence: number | null = null
+  private expectedPublicEventSequenceFromStorage = false
+  private pendingPublicEvents = new Map<number, PendingPublicEvent>()
+  private publicSequenceGapTimer: ReturnType<typeof setTimeout> | null = null
   private readonly endpoint: string
 
   constructor(endpoint: string = GameConfig.GAME_SOCKET_URL) {
@@ -70,24 +79,12 @@ export class GameSocket {
             }
           }
 
-          if (enforcePublicSequence && !this.acceptPublicEventSequence(event)) {
+          if (enforcePublicSequence) {
+            this.handlePublicEvent(event, eventType, options)
             return
           }
 
-          const incomingTurnId = Number(event.currentTurnId ?? 0)
-
-          if (this.latestServerTurnId > 0 && incomingTurnId > 0 && incomingTurnId < this.latestServerTurnId) {
-            return
-          }
-          this.latestServerTurnId = Math.max(this.latestServerTurnId, incomingTurnId)
-
-          if (reloadOnTurnDelay(event)) {
-            return
-          }
-          if (!applyTurnSnapshot(event) && STALE_SNAPSHOT_EVENT_TYPES_TO_DROP.has(eventType)) {
-            return
-          }
-          options.onEvent({ type: eventType, response: event })
+          this.processEvent(event, eventType, options)
         }
 
         client.subscribe(GameConfig.GAME_TOPIC_URL, (message: IMessage) => {
@@ -133,37 +130,118 @@ export class GameSocket {
   disconnect() {
     this.client?.deactivate()
     this.client = null
+    this.clearPublicSequenceGapTimer()
   }
 
-  private acceptPublicEventSequence(event: AbstractResponse) {
-    const sequence = Number(event.publicEventSequence ?? 0)
-    if (!Number.isFinite(sequence) || sequence <= 0) {
-      return true
+  private handlePublicEvent(event: AbstractResponse, eventType: GameEventType, options: GameSocketOptions) {
+    const sequence = this.readPublicEventSequence(event)
+    if (sequence == null) {
+      this.processEvent(event, eventType, options)
+      return
     }
 
+    this.initializeExpectedPublicEventSequence(sequence)
     if (this.expectedPublicEventSequence == null) {
-      this.setExpectedPublicEventSequence(sequence + 1)
-      return true
-    }
-
-    if (sequence === this.expectedPublicEventSequence) {
-      this.setExpectedPublicEventSequence(this.expectedPublicEventSequence + 1)
-      return true
+      this.processEvent(event, eventType, options)
+      return
     }
 
     if (sequence < this.expectedPublicEventSequence) {
-      return false
+      return
     }
 
-    console.warn('Public event sequence gap; reloading page to resync', {
-      expectedPublicEventSequence: this.expectedPublicEventSequence,
-      receivedPublicEventSequence: sequence,
-      eventType: event.type,
-      currentTurnId: event.currentTurnId,
-      turnPhase: event.turnPhase,
-    })
-    window.location.reload()
-    return false
+    this.pendingPublicEvents.set(sequence, { event, eventType })
+    this.drainPendingPublicEvents(options)
+
+    if (this.pendingPublicEvents.size > 0) {
+      this.schedulePublicSequenceGapResync()
+    }
+  }
+
+  private processEvent(event: AbstractResponse, eventType: GameEventType, options: GameSocketOptions) {
+    const incomingTurnId = Number(event.currentTurnId ?? 0)
+
+    if (this.latestServerTurnId > 0 && incomingTurnId > 0 && incomingTurnId < this.latestServerTurnId) {
+      return
+    }
+    this.latestServerTurnId = Math.max(this.latestServerTurnId, incomingTurnId)
+
+    if (reloadOnTurnDelay(event)) {
+      return
+    }
+    if (!applyTurnSnapshot(event) && STALE_SNAPSHOT_EVENT_TYPES_TO_DROP.has(eventType)) {
+      return
+    }
+    options.onEvent({ type: eventType, response: event })
+  }
+
+  private readPublicEventSequence(event: AbstractResponse) {
+    const sequence = Number(event.publicEventSequence ?? 0)
+    if (!Number.isFinite(sequence) || sequence <= 0) {
+      return null
+    }
+
+    return sequence
+  }
+
+  private initializeExpectedPublicEventSequence(sequence: number) {
+    if (this.expectedPublicEventSequence == null) {
+      const storedSequence = this.readStoredExpectedPublicEventSequence()
+      if (storedSequence != null) {
+        this.expectedPublicEventSequence = storedSequence
+        this.expectedPublicEventSequenceFromStorage = true
+        return
+      }
+
+      this.expectedPublicEventSequence = sequence
+    }
+  }
+
+  private drainPendingPublicEvents(options: GameSocketOptions) {
+    while (this.expectedPublicEventSequence != null) {
+      const pending = this.pendingPublicEvents.get(this.expectedPublicEventSequence)
+      if (pending == null) {
+        break
+      }
+
+      this.pendingPublicEvents.delete(this.expectedPublicEventSequence)
+      this.setExpectedPublicEventSequence(this.expectedPublicEventSequence + 1)
+      this.processEvent(pending.event, pending.eventType, options)
+    }
+
+    if (this.pendingPublicEvents.size === 0) {
+      this.clearPublicSequenceGapTimer()
+    }
+  }
+
+  private schedulePublicSequenceGapResync() {
+    if (this.publicSequenceGapTimer != null) {
+      return
+    }
+
+    this.publicSequenceGapTimer = setTimeout(() => {
+      this.publicSequenceGapTimer = null
+
+      if (this.pendingPublicEvents.size === 0) {
+        return
+      }
+
+      console.warn('Public event sequence gap; requesting sync', {
+        expectedPublicEventSequence: this.expectedPublicEventSequence,
+        pendingPublicEventSequences: Array.from(this.pendingPublicEvents.keys()).sort((a, b) => a - b),
+      })
+      this.pendingPublicEvents.clear()
+      this.requestGameSync()
+    }, PUBLIC_SEQUENCE_GAP_RESYNC_MS)
+  }
+
+  private clearPublicSequenceGapTimer() {
+    if (this.publicSequenceGapTimer == null) {
+      return
+    }
+
+    clearTimeout(this.publicSequenceGapTimer)
+    this.publicSequenceGapTimer = null
   }
 
   private readStoredExpectedPublicEventSequence() {
@@ -173,23 +251,49 @@ export class GameSocket {
 
   private rememberSyncPublicEventSequence(sequence: number) {
     const expectedSequence = sequence + 1
-    if (sequence === 0) {
+    if (
+      sequence === 0 ||
+      this.expectedPublicEventSequence == null ||
+      this.expectedPublicEventSequenceFromStorage ||
+      expectedSequence >= this.expectedPublicEventSequence
+    ) {
       this.setExpectedPublicEventSequence(expectedSequence)
+      this.dropStalePendingPublicEvents()
       return
     }
 
-    const storedExpectedSequence = this.readStoredExpectedPublicEventSequence()
-    if (storedExpectedSequence == null || expectedSequence >= storedExpectedSequence) {
-      this.setExpectedPublicEventSequence(expectedSequence)
-      return
-    }
-
-    this.expectedPublicEventSequence = storedExpectedSequence
+    this.dropStalePendingPublicEvents()
   }
 
   private setExpectedPublicEventSequence(sequence: number) {
     this.expectedPublicEventSequence = sequence
+    this.expectedPublicEventSequenceFromStorage = false
     localStorage.setItem(EXPECTED_PUBLIC_EVENT_SEQUENCE_KEY, String(sequence))
+  }
+
+  private dropStalePendingPublicEvents() {
+    if (this.expectedPublicEventSequence == null) {
+      return
+    }
+
+    for (const sequence of this.pendingPublicEvents.keys()) {
+      if (sequence < this.expectedPublicEventSequence) {
+        this.pendingPublicEvents.delete(sequence)
+      }
+    }
+
+    if (this.pendingPublicEvents.size === 0) {
+      this.clearPublicSequenceGapTimer()
+    }
+  }
+
+  private requestGameSync() {
+    const playerId: string = localStorage.getItem('playerId') ?? ''
+    if (!playerId || !this.client?.connected) {
+      return
+    }
+
+    this.client.publish({ destination: GameConfig.GAME_SYNC, body: JSON.stringify(new GameReadyRequest(playerId)) })
   }
 
   publish(destination: string, body: AbstractRequest) {
