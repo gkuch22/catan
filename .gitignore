@@ -40,3 +40,6 @@ out/
 .vscode/
 *.agents
 *.codex
+
+jre/
+src/main/resources/static/

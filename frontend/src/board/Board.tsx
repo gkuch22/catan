@@ -22,7 +22,12 @@ import {
   computeR,
   useElementSize
 } from "./geometry.ts";
-import {requestBuildHouse, requestBuildRoad, requestUpgradeHouse, useBoard} from "../hooks.ts";
+import {
+  requestBuildHouse,
+  requestBuildRoad,
+  requestUpgradeHouse,
+  useBoard, useScoreboard
+} from "../hooks.ts";
 import {
   EVENT_TOPIC_URL,
   GAME_SYNC,
@@ -33,11 +38,10 @@ import {
 } from "../control_pannel/GameConfig.ts";
 import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMoveRobberRequest.ts";
 
-import houseSmallRed from "../assets/house/small/house-small-red.png";
 import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
 import type {TurnPhase} from "../GeneralTypes.ts";
-import type {Resource} from "./types.ts";
+import type {Color, Resource} from "./types.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
 import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
@@ -89,6 +93,12 @@ export default function Board({ client }: BoardProps) {
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
   const [knightMoveRobberActive, setKnightMoveRobberActive] = useState(false);
   const [hoveredPriceButton, setHoveredPriceButton] = useState<string | null>(null);
+
+  const players = useScoreboard(client);
+  const localPlayerId = localStorage.getItem("playerId") ?? "";
+  const isMyTurn = players.some(p => p.id === localPlayerId && p.currentTurn);
+  const myColor = players.find(p => p.id === localPlayerId)?.color as Color;
+
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 760px)");
@@ -515,26 +525,28 @@ export default function Board({ client }: BoardProps) {
 
                   return (
                     <g key={`edge-${row}-${col}`}>
-                      <rect
-                        x={mx - halfLen}
-                        y={my - halfThick}
-                        width={halfLen * 2}
-                        height={halfThick * 2}
-                        rx={halfThick}
-                        fill="transparent"
-                        stroke="white"
-                        strokeWidth={Math.max(1, R * 0.025)}
-                        transform={`rotate(${angle}, ${mx}, ${my})`}
-                        style={{ cursor: 'pointer' }}
-                        onPointerDown={stopBoardGesture}
-                        onTouchStart={stopBoardGesture}
-                        onClick={(e) => {
-                          if (e.defaultPrevented) return;
-                          e.stopPropagation();
-                          setPendingEdge(isPendingEdge ? null : { row, col });
-                          setPendingVertex(null);
-                        }}
-                      />
+                      {isMyTurn && (
+                          <rect
+                            x={mx - halfLen}
+                            y={my - halfThick}
+                            width={halfLen * 2}
+                            height={halfThick * 2}
+                            rx={halfThick}
+                            fill="transparent"
+                            stroke="white"
+                            strokeWidth={Math.max(1, R * 0.025)}
+                            transform={`rotate(${angle}, ${mx}, ${my})`}
+                            style={{ cursor: 'pointer' }}
+                            onPointerDown={stopBoardGesture}
+                            onTouchStart={stopBoardGesture}
+                            onClick={(e) => {
+                              if (e.defaultPrevented) return;
+                              e.stopPropagation();
+                              setPendingEdge(isPendingEdge ? null : { row, col });
+                              setPendingVertex(null);
+                            }}
+                          />
+                      )}
 
                       {isPendingEdge && (
                         <>
@@ -565,7 +577,7 @@ export default function Board({ client }: BoardProps) {
                               width={R * 0.24}
                               height={R * 0.06}
                               rx={R * 0.04}
-                              fill="#fd6758"
+                              fill={colorStringToColorHex.get(myColor)}
                               stroke="#2b2a2d"
                               strokeWidth={Math.max(1, R * 0.015)}
                               style={{ pointerEvents: 'none' }}
@@ -618,6 +630,7 @@ export default function Board({ client }: BoardProps) {
                           onClick={(e) => {
                             if (e.defaultPrevented) return;
                             if(!isSmall) return;
+                            if(!isMyTurn) return;
                             e.stopPropagation();
                             setPendingVertex(isPending ? null : { row, col });
                             setPendingEdge(null);
@@ -647,7 +660,7 @@ export default function Board({ client }: BoardProps) {
                                     strokeWidth={Math.max(1, R * 0.02)}
                                 />
                                 <image
-                                    href={colorToBigHouseImage.get('RED')}
+                                    href={colorToBigHouseImage.get(myColor)}
                                     x={cx - R * 0.13}
                                     y={cy - R * 0.32 - R * 0.13}
                                     width={R * 0.26}
@@ -665,23 +678,25 @@ export default function Board({ client }: BoardProps) {
 
                   return (
                     <g key={`vertex-${row}-${col}`}>
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={R * 0.09}
-                        fill="transparent"
-                        stroke="white"
-                        strokeWidth={Math.max(1, R * 0.025)}
-                        style={{ cursor: 'pointer' }}
-                        onPointerDown={stopBoardGesture}
-                        onTouchStart={stopBoardGesture}
-                        onClick={(e) => {
-                          if (e.defaultPrevented) return;
-                          e.stopPropagation();
-                          setPendingVertex(isPending ? null : { row, col });
-                          setPendingEdge(null);
-                        }}
-                      />
+                      {isMyTurn && (
+                          <circle
+                            cx={cx}
+                            cy={cy}
+                            r={R * 0.09}
+                            fill="transparent"
+                            stroke="white"
+                            strokeWidth={Math.max(1, R * 0.025)}
+                            style={{ cursor: 'pointer' }}
+                            onPointerDown={stopBoardGesture}
+                            onTouchStart={stopBoardGesture}
+                            onClick={(e) => {
+                              if (e.defaultPrevented) return;
+                              e.stopPropagation();
+                              setPendingVertex(isPending ? null : { row, col });
+                              setPendingEdge(null);
+                            }}
+                          />
+                      )}
 
                       {isPending && (
                         <>
@@ -707,7 +722,7 @@ export default function Board({ client }: BoardProps) {
                               strokeWidth={Math.max(1, R * 0.02)}
                             />
                             <image
-                              href={houseSmallRed}
+                              href={colorToSmallHouseImage.get(myColor)}
                               x={cx - R * 0.13}
                               y={cy - R * 0.32 - R * 0.13}
                               width={R * 0.26}

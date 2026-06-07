@@ -1,7 +1,7 @@
 import {useState} from "react";
 import Board from "./board/Board.tsx";
 import ControlPanel from "./control_pannel/controll_panel.tsx";
-import {usePlayers, useStompClient} from "./hooks.ts";
+import {useStompClient} from "./hooks.ts";
 import ResourcePanel from "./resource-panel/ResourcePanel.tsx";
 import DevPanel from "./dev-panel/DevPanel.tsx";
 import ExchangePanel from "./exchange-panel/ExchangePanel.tsx";
@@ -14,7 +14,6 @@ import "./Game.css";
 
 export default function Game() {
   const client = useStompClient();
-  const players = usePlayers(client);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
 
@@ -46,8 +45,8 @@ export default function Game() {
         </aside>
 
         <div className="game-layout__trade-offers" aria-label="Trade offers">
-          <RequestingExchangePanel client={client} players={players}/>
-          <RequestedExchangePanel client={client} players={players}/>
+          <RequestingExchangePanel client={client}/>
+          <RequestedExchangePanel client={client}/>
         </div>
 
         <div className="game-layout__floating-controls" aria-label="Turn controls">

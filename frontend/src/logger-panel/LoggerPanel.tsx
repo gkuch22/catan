@@ -35,7 +35,7 @@ export default function LoggerPanel({ client }: LoggerPanelProps) {
 
       <div className="logger-panel__list" ref={listRef}>
         {logs.map((entry) => (
-          <LogEntry key={entry.sequence} entry={entry} />
+          <LogEntry key={entry.id ?? entry.sequence} entry={entry} />
         ))}
       </div>
     </aside>

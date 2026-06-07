@@ -2,6 +2,7 @@
     width: 100%;
     max-height: none;
     min-height: 0;
+    overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 4px;
     background: linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92));
@@ -23,12 +24,15 @@
 .logger-panel__list {
     min-height: 0;
     overflow-y: auto;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 6px;
     padding-right: 2px;
 }
 
 .logger-panel__entry {
+    min-height: 0;
+    flex: 0 0 auto;
     display: grid;
     grid-template-columns: 12px minmax(0, 1fr);
     gap: 7px;
@@ -36,6 +40,7 @@
     border: 1px solid rgba(95, 50, 28, 0.12);
     border-radius: 6px;
     background: rgba(220, 216, 207, 0.72);
+    overflow: hidden;
 }
 
 .logger-panel__dot {
@@ -65,8 +70,10 @@
 
 .logger-panel__body {
     min-width: 0;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 3px;
+    overflow: hidden;
 }
 
 .logger-panel__message {
@@ -74,7 +81,13 @@
     font-size: 12px;
     font-weight: 800;
     line-height: 1.25;
+    max-height: 45px;
     overflow-wrap: anywhere;
+    word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .logger-panel__meta {
@@ -89,5 +102,14 @@
     .logger-panel {
         width: 100%;
         max-height: 150px;
+    }
+
+    .logger-panel__entry {
+        max-height: none;
+    }
+
+    .logger-panel__message {
+        max-height: 30px;
+        -webkit-line-clamp: 2;
     }
 }

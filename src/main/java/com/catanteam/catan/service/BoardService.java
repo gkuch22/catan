@@ -1,6 +1,7 @@
 package com.catanteam.catan.service;
 
 import com.catanteam.catan.model.board_models.*;
+import com.catanteam.catan.model.board_models.message.ExchangeCancelResponse;
 import com.catanteam.catan.model.board_models.message.PlayerExchangeAcceptedResponse;
 import com.catanteam.catan.model.board_models.message.PlayerExchangeOffer;
 import com.catanteam.catan.model.game_models.GameState;
@@ -777,6 +778,31 @@ public class BoardService {
     );
   }
 
+  public void exchangePlayerDecline(String offerId, String playerId){
+    PlayerExchangeOffer offer = activeOffers.get(offerId);
+    if (offer == null) {
+      log.error("offer {} not found", offerId);
+      return;
+    }
+
+    if (!offer.getFromPlayerId().equals(gameState.getCurrentPlayerId())) {
+      log.error("offer {} cannot be declined outside player {}'s current turn", offerId, offer.getFromPlayerId());
+      return;
+    }
+    if (offer.getFromPlayerId().equals(playerId)) {
+      log.error("player {} cannot decline their own offer {}", playerId, offerId);
+      return;
+    }
+
+    Player acceptingPlayer = gameState.getPlayers().get(playerId);
+    if (acceptingPlayer == null) return;
+
+    log.info("exchangePlayerDecline player {} declined offer {}",  playerId, offerId);
+    messagingTemplate.convertAndSend("/topic/player/" + offer.getFromPlayerId() + "/exchange-declined",
+            new PlayerExchangeAcceptedResponse(offerId, playerId)
+    );
+  }
+
   public void exchangePlayerConfirm(String offerId, String playerId, String acceptingPlayerId){
     PlayerExchangeOffer offer = activeOffers.get(offerId);
     if (offer == null) {
@@ -844,9 +870,17 @@ public class BoardService {
     activeOffers.remove(offerId);
   }
 
+  public void cancelAllOffers(){
+    log.info("clearing all active exchange player offers");
+    for (String offerId : activeOffers.keySet()) {
+      cancelOffer(offerId);
+    }
+    activeOffers.clear();
+  }
+
   private void cancelOffer(String offerId) {
-    for (Player other : gameState.getPlayers().values()) {
-      messagingTemplate.convertAndSend("/topic/player/" + other.getId() + "/exchange-done", offerId);
+    for (Player player : gameState.getPlayers().values()) {
+      messagingTemplate.convertAndSend("/topic/player/" + player.getId() + "/exchange-done", new ExchangeCancelResponse(offerId));
     }
   }
 
