@@ -1,25 +1,25 @@
 import type {Client} from "@stomp/stompjs";
 import {
-  requestExchangePlayerCancel, requestExchangePlayerConfirm, useOutgoingOffers
+  requestExchangePlayerCancel, requestExchangePlayerConfirm, useOutgoingOffers, useScoreboard
 } from "../hooks.ts";
 import {colorStringToColorHex, resourceToResourceCardImage} from "../board/mappings.ts";
-import {EXCHANGE_RESOURCES, type Player, type Resource} from "../board/types.ts";
+import {type Color, EXCHANGE_RESOURCES, type Resource} from "../board/types.ts";
 import './RequestingExchangePanel.css';
 
 interface RequestingExchangePanelProps {
   client: Client | null;
-  players: Record<string, Player>;
 }
 
-export default function RequestingExchangePanel({ client, players }: RequestingExchangePanelProps) {
+export default function RequestingExchangePanel({ client }: RequestingExchangePanelProps) {
   const { offers, accepted } = useOutgoingOffers(client);
+  const players = useScoreboard(client);
 
   const myId = localStorage.getItem('playerId');
 
   if (offers.length === 0) return null;
   if (!myId) return null;
 
-  const otherPlayers = Object.values(players).filter(p => p.id !== myId);
+  const otherPlayers = players.filter(p => p.id !== myId);
 
   return (
       <div className="req-panel">
@@ -75,9 +75,9 @@ export default function RequestingExchangePanel({ client, players }: RequestingE
                   </div>
 
                   <div className="req-offer__acceptors">
-                    {otherPlayers.map((player: Player) => {
+                    {otherPlayers.map(player => {
                       const hasAccepted = acceptorIds.has(player.id as string);
-                      const color = colorStringToColorHex.get(player.color);
+                      const color = colorStringToColorHex.get(player.color as Color);
                       return (
                           <button
                               key={player.id as string}

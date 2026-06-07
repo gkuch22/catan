@@ -1,7 +1,7 @@
 import {Client} from "@stomp/stompjs";
 import {useEffect, useRef, useState} from "react";
 import SockJS from "sockjs-client";
-import type {Board, ExchangeAccepted, Player, PlayerExchangeOffer} from "./board/types.ts";
+import type {Board, ExchangeAccepted, PlayerExchangeOffer} from "./board/types.ts";
 import type {DevCard as DevCardType} from "./GeneralTypes.ts";
 import {
   GAME_DEV_CARDS,
@@ -333,28 +333,6 @@ export function requestExchangePlayer(
   });
 }
 
-
-export function usePlayers(client: Client | null): Record<string, Player> {
-  const [players, setPlayers] = useState<Record<string, Player>>({});
-
-  useEffect(() => {
-    if (!client) return;
-
-    const playersSub = client.subscribe('/topic/players', (msg) => {
-      setPlayers(JSON.parse(msg.body) as Record<string, Player>);
-    });
-
-    client.publish({ destination: '/app/get-players' });
-
-    return () => {
-      playersSub.unsubscribe();
-    };
-  }, [client]);
-
-  return players;
-}
-
-
 export function useOutgoingOffers(client: Client | null) {
   const [offers, setOffers] = useState<PlayerExchangeOffer[]>([]);
   const [accepted, setAccepted] = useState<Record<string, ExchangeAccepted[]>>({});
@@ -378,6 +356,14 @@ export function useOutgoingOffers(client: Client | null) {
       }));
     });
 
+    const declinedSub = client.subscribe(`/topic/player/${playerId}/exchange-declined`, (msg) => {
+      const exchangeDeclined = JSON.parse(msg.body) as ExchangeAccepted;
+      setAccepted(prev => ({
+        ...prev,
+        [exchangeDeclined.offerId]: (prev[exchangeDeclined.offerId] ?? []).filter(a => a.fromPlayerId !== exchangeDeclined.fromPlayerId)
+      }));
+    });
+
     const doneSub = client.subscribe(`/topic/player/${playerId}/exchange-done`, (msg) => {
       const { offerId } = JSON.parse(msg.body) as { offerId: string };
       setOffers(prev => prev.filter(o => o.offerId !== offerId));
@@ -391,6 +377,7 @@ export function useOutgoingOffers(client: Client | null) {
     return () => {
       sentSub.unsubscribe();
       acceptedSub.unsubscribe();
+      declinedSub.unsubscribe();
       doneSub.unsubscribe();
     };
   }, [client]);
@@ -432,11 +419,28 @@ export function requestExchangePlayerAccept(client: Client | null, offerId: stri
 
   const playerId = localStorage.getItem('playerId');
   if (!playerId) return;
+
   const turnMetadata = getTurnRequestMetadata();
   if (!turnMetadata.turnPhase) return;
 
   client.publish({
     destination: '/app/exchange-player-accept',
+    body: JSON.stringify({ offerId, playerId, ...turnMetadata }),
+  });
+}
+
+
+export function requestExchangePlayerDecline(client: Client | null, offerId: string) {
+  if (!client) return;
+
+  const playerId = localStorage.getItem('playerId');
+  if (!playerId) return;
+
+  const turnMetadata = getTurnRequestMetadata();
+  if (!turnMetadata.turnPhase) return;
+
+  client.publish({
+    destination: '/app/exchange-player-decline',
     body: JSON.stringify({ offerId, playerId, ...turnMetadata }),
   });
 }

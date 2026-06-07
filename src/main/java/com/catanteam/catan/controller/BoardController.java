@@ -99,6 +99,13 @@ public class BoardController {
     sendTurnDelayIfNeeded(headerAccessor.getSessionId(), result, request.getTurnId(), request.getTurnPhase());
   }
 
+  @MessageMapping("/exchange-player-decline")
+  public void exchangePlayerDecline(ExchangePlayerAcceptRequest request, SimpMessageHeaderAccessor headerAccessor) {
+    log.info("exchange player decline request: offerId {}: from player: {}", request.getOfferId(), request.getPlayerId());
+    AdvanceTurnResponseType result = gameService.exchangePlayerDecline(request.getOfferId(), request.getPlayerId(), request.getTurnId(), request.getTurnPhase());
+    sendTurnDelayIfNeeded(headerAccessor.getSessionId(), result, request.getTurnId(), request.getTurnPhase());
+  }
+
   @MessageMapping("/exchange-player-confirm")
   public void exchangePlayerConfirm(ExchangePlayerConfirmRequest request, SimpMessageHeaderAccessor headerAccessor) {
     log.info("exchange player confirm: offerId {}: playerId {} - {} acceptedId", request.getOfferId(), request.getPlayerId(), request.getAcceptingPlayerId());
@@ -111,12 +118,6 @@ public class BoardController {
     log.info("exchange player cancel: offerId {}: playerId {}", request.getOfferId(), request.getPlayerId());
     AdvanceTurnResponseType result = gameService.exchangePlayerCancel(request.getOfferId(), request.getPlayerId(), request.getTurnId(), request.getTurnPhase());
     sendTurnDelayIfNeeded(headerAccessor.getSessionId(), result, request.getTurnId(), request.getTurnPhase());
-  }
-
-  @MessageMapping("/get-players")
-  public void getPlayers() {
-    log.info("get players request");
-    gameService.getPlayersMap();
   }
 
 }

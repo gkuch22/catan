@@ -764,6 +764,31 @@ public class BoardService {
     );
   }
 
+  public void exchangePlayerDecline(String offerId, String playerId){
+    PlayerExchangeOffer offer = activeOffers.get(offerId);
+    if (offer == null) {
+      log.error("offer {} not found", offerId);
+      return;
+    }
+
+    if (!offer.getFromPlayerId().equals(gameState.getCurrentPlayerId())) {
+      log.error("offer {} cannot be declined outside player {}'s current turn", offerId, offer.getFromPlayerId());
+      return;
+    }
+    if (offer.getFromPlayerId().equals(playerId)) {
+      log.error("player {} cannot decline their own offer {}", playerId, offerId);
+      return;
+    }
+
+    Player acceptingPlayer = gameState.getPlayers().get(playerId);
+    if (acceptingPlayer == null) return;
+
+    log.info("exchangePlayerDecline player {} declined offer {}",  playerId, offerId);
+    messagingTemplate.convertAndSend("/topic/player/" + offer.getFromPlayerId() + "/exchange-declined",
+            new PlayerExchangeAcceptedResponse(offerId, playerId)
+    );
+  }
+
   public void exchangePlayerConfirm(String offerId, String playerId, String acceptingPlayerId){
     PlayerExchangeOffer offer = activeOffers.get(offerId);
     if (offer == null) {

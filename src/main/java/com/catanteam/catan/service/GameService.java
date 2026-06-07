@@ -1031,6 +1031,15 @@ public class GameService {
       return AdvanceTurnResponseType.OK;
     }
 
+    public synchronized AdvanceTurnResponseType exchangePlayerDecline(String offerId, String playerId, int turnId, TurnPhase phase) {
+      AdvanceTurnResponseType preflight = validateExchangePhase(turnId, phase);
+      if (preflight != AdvanceTurnResponseType.OK) {
+        return preflight;
+      }
+      commandQueue.offer(() -> exchangePlayerDeclineIfValid(offerId, playerId, turnId, phase));
+      return AdvanceTurnResponseType.OK;
+    }
+
     public synchronized AdvanceTurnResponseType exchangePlayerConfirm(String offerId, String playerId, String acceptingPlayerId, int turnId, TurnPhase phase) {
       AdvanceTurnResponseType preflight = validateExchangeRequest(playerId, turnId, phase);
       if (preflight != AdvanceTurnResponseType.OK) {
@@ -1097,6 +1106,13 @@ public class GameService {
       boardService.exchangePlayerAccept(offerId, playerId);
     }
 
+    private void exchangePlayerDeclineIfValid(String offerId, String playerId, int turnId, TurnPhase phase) {
+      if (validateExchangePhase(turnId, phase) != AdvanceTurnResponseType.OK) {
+        return;
+      }
+      boardService.exchangePlayerDecline(offerId, playerId);
+    }
+
     private void exchangePlayerConfirmIfValid(String offerId, String playerId, String acceptingPlayerId, int turnId, TurnPhase phase) {
       if (validateExchangeRequest(playerId, turnId, phase) != AdvanceTurnResponseType.OK) {
         return;
@@ -1109,10 +1125,6 @@ public class GameService {
         return;
       }
       boardService.exchangePlayerCancel(offerId, playerId);
-    }
-
-    public void getPlayersMap() {
-      commandQueue.offer(() -> publishPlayers());
     }
 
     public synchronized String getCurrentPlayerId() {
@@ -1570,7 +1582,4 @@ public class GameService {
         );
     }
 
-    private void publishPlayers() {
-      this.simpMessagingTemplate.convertAndSend("/topic/players", gameState.getPlayers());
-    }
 }
