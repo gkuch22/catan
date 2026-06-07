@@ -3,6 +3,7 @@ import type {Resource} from "../board/types.ts";
 import {resourceToResourceCardImage} from "../board/mappings.ts";
 import {useBank} from "../hooks.ts";
 import "./BankPanel.css";
+import devCardBackImage from "../assets/dev/card_back.svg";
 
 interface BankPanelProps {
   client: Client | null;
@@ -31,7 +32,11 @@ export default function BankPanel({ client }: BankPanelProps) {
       ))}
 
       <div className="bank-panel__slot bank-panel__slot--dev" title="Development cards in bank">
-        <span className="bank-panel__dev-card">DEV</span>
+        <img
+          src={devCardBackImage}
+          alt="Development cards"
+          className="bank-panel__dev-card-image"
+        />
         <span className="bank-panel__count">{bank.devCardsLeft ?? 0}</span>
       </div>
     </div>

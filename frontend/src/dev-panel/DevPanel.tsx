@@ -33,6 +33,12 @@ import {BuyDevCardRequest} from "./messages/requests/BuyDevCardRequest.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
 import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
+import knightCardImage from "../assets/dev/knight.svg";
+import victoryPointCardImage from "../assets/dev/victory_point.svg";
+import roadBuildingCardImage from "../assets/dev/road_building.svg";
+import monopolyCardImage from "../assets/dev/monopoly.svg";
+import yearOfPlentyCardImage from "../assets/dev/year_of_planty.svg";
+import devCardBackImage from "../assets/dev/card_back.svg";
 
 const MONOPOLY_RESOURCES: Resource[] = ["WOOD", "STONE", "WHEAT", "BRICK", "SHEEP"];
 const ACTION_PHASES = new Set<TurnPhase>([
@@ -52,6 +58,29 @@ const DEV_CARD_PRICE: PriceItem[] = [
   { resource: "STONE", count: 1 },
   { resource: "SHEEP", count: 1 },
 ];
+
+const devCardToImage = new Map<DevCardType, string>([
+  [DevCard.KNIGHT, knightCardImage],
+  [DevCard.VICTORY_POINT, victoryPointCardImage],
+  [DevCard.ROAD_BUILDING, roadBuildingCardImage],
+  [DevCard.MONOPOLY, monopolyCardImage],
+  [DevCard.YEAR_OF_PLENTY, yearOfPlentyCardImage],
+]);
+
+const devCardDescriptions = new Map<DevCardType, string>([
+  [DevCard.KNIGHT, "Move the robber, then steal one random resource from a nearby player."],
+  [DevCard.ROAD_BUILDING, "Build two roads for free."],
+  [DevCard.MONOPOLY, "Choose one resource. Every other player gives you all cards of that type."],
+  [DevCard.YEAR_OF_PLENTY, "Take any two resources from the bank."],
+  [DevCard.VICTORY_POINT, "Adds one victory point. This card is kept revealed by your score."],
+]);
+
+function labelDevCard(devCard: DevCardType) {
+  return devCard
+    .split("_")
+    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
+    .join(" ");
+}
 
 function PricePopover({ price }: { price: PriceItem[] }) {
   const expandedPrice = price.flatMap((item) => Array.from({ length: item.count }, () => item.resource));
@@ -373,12 +402,12 @@ export default function DevPanel({ client }: DevPanelProps) {
 
   const selectDevCardForUse = (event: MouseEvent<HTMLButtonElement>, devCard: DevCardType) => {
     const rect = event.currentTarget.getBoundingClientRect();
-    const confirmHalfWidth = 36;
+    const confirmHalfWidth = 90;
 
     setSelectedDevCard(devCard);
     setDevCardConfirmPosition({
       left: Math.min(Math.max(rect.left + rect.width / 2, confirmHalfWidth + 8), window.innerWidth - confirmHalfWidth - 8),
-      top: Math.max(rect.top - 8, 8),
+      top: Math.max(rect.top - 10, 8),
     });
   };
 
@@ -685,12 +714,18 @@ export default function DevPanel({ client }: DevPanelProps) {
                 {filteredDevCards.map(([devCard, count]) => (
                   <div key={devCard} className="dev-card-item">
                     <button
-                        className="dev-card-slot"
+                        className="dev-card-slot dev-card-slot--image"
                         type="button"
                         disabled={devCard === DevCard.VICTORY_POINT}
                         onClick={(event) => selectDevCardForUse(event, devCard)}
+                        aria-label={labelDevCard(devCard)}
+                        title={labelDevCard(devCard)}
                     >
-                        <span className="dev-card-name">{devCard}</span>
+                        <img
+                          className="dev-card-image"
+                          src={devCardToImage.get(devCard)}
+                          alt=""
+                        />
                         <span className="dev-card-count">{count}</span>
                     </button>
 
@@ -704,6 +739,9 @@ export default function DevPanel({ client }: DevPanelProps) {
                           role="group"
                           aria-label={`Use ${devCard}`}
                         >
+                          <p className="dev-card-confirm-description">
+                            {devCardDescriptions.get(devCard)}
+                          </p>
                           <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
                             X
                           </button>
@@ -720,8 +758,18 @@ export default function DevPanel({ client }: DevPanelProps) {
 
             {client && (
               <div className="dev-card-item dev-card-price-anchor">
-                <button className="dev-card-slot" type="button" onClick={buyDevCard}>
-                  <span className="dev-card-name">BUY DEV CARD</span>
+                <button
+                  className="dev-card-slot dev-card-slot--image"
+                  type="button"
+                  onClick={buyDevCard}
+                  aria-label="Buy development card"
+                  title="Buy development card"
+                >
+                  <img
+                    className="dev-card-image"
+                    src={devCardBackImage}
+                    alt=""
+                  />
                 </button>
                 <PricePopover price={DEV_CARD_PRICE} />
               </div>
