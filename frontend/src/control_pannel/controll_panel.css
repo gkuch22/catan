@@ -5,8 +5,8 @@
   bottom: 0;
   display: flex;
   justify-content: space-between;
-  align-items: stretch;
-  gap: 4px;
+  align-items: flex-end;
+  gap: 10px;
   padding: 10px 14px 14px;
   /*background:*/
   /*  linear-gradient(180deg, rgba(17, 30, 42, 0), rgba(17, 30, 42, 0.28) 34%, rgba(17, 30, 42, 0.62)),*/
@@ -18,8 +18,8 @@
 
 .control-panel-cluster {
   display: flex;
-  align-items: stretch;
-  gap: 4px;
+  align-items: flex-end;
+  gap: 10px;
 }
 
 .timer-card,
@@ -30,25 +30,22 @@
 }
 
 .timer-card {
-  min-width: 64px;
-  padding: 5px 7px;
-  border-radius: 4px;
-  display: grid;
-  align-content: center;
-  justify-items: center;
+  min-width: 132px;
+  padding: 8px 12px 10px;
+  border-radius: 14px;
 }
 
 .timer-label {
-  font-size: 0;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: #8f5f2c;
-  margin-bottom: 0;
+  margin-bottom: 5px;
 }
 
 .timer-display {
-  font-size: 16px;
+  font-size: 30px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: #a74a14;
@@ -60,8 +57,8 @@
 
 .dice-panel {
   min-width: auto;
-  padding: 4px;
-  border-radius: 4px;
+  padding: 8px;
+  border-radius: 18px;
   text-align: center;
   color: #24343f;
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
@@ -123,7 +120,7 @@
 
 .dice-panel__tray {
   display: flex;
-  gap: 4px;
+  gap: 8px;
 }
 
 .dice-face {
@@ -131,11 +128,11 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
-  gap: 3px;
-  width: 34px;
-  height: 34px;
-  padding: 5px;
-  border-radius: 8px;
+  gap: 4px;
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+  border-radius: 12px;
   background: linear-gradient(180deg, var(--dice-face-top, #fffdf9), var(--dice-face-bottom, #f6ead6));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
@@ -161,8 +158,8 @@
 }
 
 .die-pip {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   background: transparent;
   place-self: center;
@@ -187,9 +184,9 @@
   align-self: center;
   background: linear-gradient(180deg, #f6cf7b, #df9f3f);
   border: 1px solid rgba(122, 73, 11, 0.22);
-  border-radius: 4px;
-  padding: 7px 10px;
-  font-size: 12px;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #4e2b04;
@@ -245,15 +242,12 @@
 @media (max-width: 700px) {
   .control-panel-footer {
     gap: 8px;
-    padding: 0;
-    align-items: center;
+    padding: 8px 10px 10px;
   }
 
   .control-panel-cluster {
     align-items: center;
-    justify-content: flex-start;
-    min-width: 0;
-    gap: 6px;
+    justify-content: center;
   }
 
   .timer-card,
@@ -263,9 +257,9 @@
   }
 
   .timer-card {
-    min-width: 58px;
-    padding: 5px 6px;
-    border-radius: 4px;
+    min-width: 108px;
+    padding: 7px 10px 8px;
+    border-radius: 14px;
   }
 
   .timer-label {
@@ -274,12 +268,12 @@
   }
 
   .timer-display {
-    font-size: 15px;
+    font-size: 24px;
   }
 
   .dice-panel {
-    padding: 4px;
-    border-radius: 4px;
+    padding: 6px;
+    border-radius: 14px;
   }
 
   .dice-panel__tray {
@@ -287,9 +281,9 @@
   }
 
   .dice-face {
-    width: 32px;
-    height: 32px;
-    padding: 4px;
+    width: 36px;
+    height: 36px;
+    padding: 5px;
     gap: 3px;
     border-radius: 10px;
   }
@@ -301,50 +295,8 @@
 
   .control-panel-button {
     align-self: center;
-    min-height: 40px;
-    padding: 8px 10px;
-    border-radius: 4px;
+    padding: 9px 12px;
+    border-radius: 12px;
     font-size: 12px;
-    white-space: nowrap;
-  }
-}
-
-@media (max-width: 430px) {
-  .control-panel-footer {
-    gap: 6px;
-  }
-
-  .control-panel-cluster {
-    gap: 5px;
-  }
-
-  .timer-card {
-    min-width: 54px;
-    padding: 4px 5px;
-  }
-
-  .timer-label {
-    font-size: 7px;
-    letter-spacing: 0.1em;
-  }
-
-  .timer-display {
-    font-size: 14px;
-  }
-
-  .dice-panel__tray {
-    gap: 4px;
-  }
-
-  .dice-face {
-    width: 28px;
-    height: 28px;
-    padding: 4px;
-  }
-
-  .control-panel-button {
-    min-height: 40px;
-    padding: 8px 8px;
-    font-size: 11px;
   }
 }

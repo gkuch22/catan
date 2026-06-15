@@ -11,21 +11,22 @@
 }
 
 .dev-panel {
+    position: relative;
     width: max-content;
     height: auto;
     max-width: min(520px, calc(100vw - var(--right-panel-width, 0px) - 180px));
-    border: none;
-    background: transparent;
-    box-shadow: none;
-    border-radius: 0;
-    padding: 0 8px 0 0;
+    border: var(--panel-border, 1px solid rgba(255, 255, 255, 0.16));
+    background: var(--panel-background, linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92)));
+    box-shadow: var(--panel-shadow, 0 12px 28px rgba(16, 24, 32, 0.22));
+    border-radius: 8px;
+    padding: 8px;
     display: flex;
     flex-direction: row;
     align-items: center;
     gap: 4px;
     flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
+    overflow: visible;
+    overscroll-behavior-x: none;
     scroll-padding-right: 12px;
     scrollbar-width: none;
 }
@@ -56,7 +57,8 @@
         width: 100%;
         max-width: 100%;
         height: auto;
-        padding: 0;
+        padding: 8px;
+        overflow: visible;
     }
 
     .dev-card-slot {
@@ -88,7 +90,7 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .dev-card-slot:hover {
@@ -225,6 +227,10 @@
     transform: translate(-50%, 0);
 }
 
+.dev-card-price-anchor {
+    position: relative;
+}
+
 .price-popover {
     position: absolute;
     top: auto;
@@ -240,7 +246,7 @@
     box-shadow: 0 10px 22px rgba(16, 24, 32, 0.24);
     opacity: 0;
     pointer-events: none;
-    transform: translate(-50%, 3px);
+    transform: translate(-50%, 4px);
     transition: opacity 140ms ease, transform 140ms ease;
 }
 
@@ -249,7 +255,7 @@
     width: 26px;
     height: 34px;
     border-radius: 4px;
-    overflow: hidden;
+    overflow: visible;
     box-shadow: 0 2px 5px rgba(44, 29, 13, 0.14);
 }
 
@@ -379,7 +385,7 @@
     border: 1px solid rgba(46, 125, 104, 0.42);
     background: rgba(255, 251, 241, 0.82);
     cursor: pointer;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .selected-resource-button:hover {
@@ -405,7 +411,7 @@
     border-radius: 5px;
     background: rgba(255, 251, 241, 0.76);
     cursor: pointer;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .monopoly-resource-button:disabled {

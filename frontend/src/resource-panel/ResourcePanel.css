@@ -2,11 +2,11 @@
     width: max-content;
     height: auto;
     max-width: none;
-    border: none;
-    background: transparent;
-    box-shadow: none;
-    border-radius: 0;
-    padding: 0;
+    border: var(--panel-border, 1px solid rgba(255, 255, 255, 0.16));
+    background: var(--panel-background, linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92)));
+    box-shadow: var(--panel-shadow, 0 12px 28px rgba(16, 24, 32, 0.22));
+    border-radius: 14px;
+    padding: 8px;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -58,7 +58,7 @@
     .resource-panel {
         width: 100%;
         height: auto;
-        padding: 0;
+        padding: 8px;
         justify-content: center;
     }
 

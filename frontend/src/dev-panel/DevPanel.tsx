@@ -708,53 +708,49 @@ export default function DevPanel({ client }: DevPanelProps) {
         )}
 
         {(filteredDevCards.length > 0 || client) && (
-          <>
-            {filteredDevCards.length > 0 && (
-              <div className="dev-panel">
-                {filteredDevCards.map(([devCard, count]) => (
-                  <div key={devCard} className="dev-card-item">
-                    <button
-                        className="dev-card-slot dev-card-slot--image"
-                        type="button"
-                        disabled={devCard === DevCard.VICTORY_POINT}
-                        onClick={(event) => selectDevCardForUse(event, devCard)}
-                        aria-label={labelDevCard(devCard)}
-                        title={labelDevCard(devCard)}
-                    >
-                        <img
-                          className="dev-card-image"
-                          src={devCardToImage.get(devCard)}
-                          alt=""
-                        />
-                        <span className="dev-card-count">{count}</span>
-                    </button>
+          <div className="dev-panel">
+            {filteredDevCards.map(([devCard, count]) => (
+              <div key={devCard} className="dev-card-item">
+                <button
+                    className="dev-card-slot dev-card-slot--image"
+                    type="button"
+                    disabled={devCard === DevCard.VICTORY_POINT}
+                    onClick={(event) => selectDevCardForUse(event, devCard)}
+                    aria-label={labelDevCard(devCard)}
+                    title={labelDevCard(devCard)}
+                >
+                    <img
+                      className="dev-card-image"
+                      src={devCardToImage.get(devCard)}
+                      alt=""
+                    />
+                    <span className="dev-card-count">{count}</span>
+                </button>
 
-                    {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && createPortal(
-                        <div
-                          className="dev-card-confirm"
-                          style={devCardConfirmPosition ? ({
-                            left: devCardConfirmPosition.left,
-                            top: devCardConfirmPosition.top,
-                          } satisfies CSSProperties) : undefined}
-                          role="group"
-                          aria-label={`Use ${devCard}`}
-                        >
-                          <p className="dev-card-confirm-description">
-                            {devCardDescriptions.get(devCard)}
-                          </p>
-                          <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
-                            X
-                          </button>
-                          <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
-                            v
-                          </button>
-                        </div>,
-                        document.body
-                    )}
-                  </div>
-                ))}
+                {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && createPortal(
+                    <div
+                      className="dev-card-confirm"
+                      style={devCardConfirmPosition ? ({
+                        left: devCardConfirmPosition.left,
+                        top: devCardConfirmPosition.top,
+                      } satisfies CSSProperties) : undefined}
+                      role="group"
+                      aria-label={`Use ${devCard}`}
+                    >
+                      <p className="dev-card-confirm-description">
+                        {devCardDescriptions.get(devCard)}
+                      </p>
+                      <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
+                        X
+                      </button>
+                      <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
+                        v
+                      </button>
+                    </div>,
+                    document.body
+                )}
               </div>
-            )}
+            ))}
 
             {client && (
               <div className="dev-card-item dev-card-price-anchor">
@@ -774,7 +770,7 @@ export default function DevPanel({ client }: DevPanelProps) {
                 <PricePopover price={DEV_CARD_PRICE} />
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
     </>

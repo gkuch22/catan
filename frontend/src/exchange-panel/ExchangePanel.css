@@ -18,8 +18,8 @@
 }
 
 .exchange-panel {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: linear-gradient(180deg, rgba(255, 251, 241, 0.97), rgba(238, 226, 202, 0.95));
+    border: var(--panel-border, 1px solid rgba(255, 255, 255, 0.16));
+    background: var(--panel-background, linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92)));
     box-shadow: 0 12px 40px rgba(16, 24, 32, 0.32);
     border-radius: 8px;
     padding: 14px 18px 18px;

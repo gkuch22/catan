@@ -5,9 +5,10 @@
     align-items: center;
     gap: 4px;
     padding: 5px 6px;
-    border-radius: 6px;
-    background: rgba(34, 60, 52, 0.42);
-    box-shadow: 0 2px 8px rgba(20, 31, 29, 0.18);
+    border: var(--panel-border, 1px solid rgba(255, 255, 255, 0.16));
+    border-radius: 8px;
+    background: var(--panel-background, linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92)));
+    box-shadow: var(--panel-shadow, 0 12px 28px rgba(16, 24, 32, 0.22));
 }
 
 .building-bank-panel__slot {
