@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import { LobbyEventType, LobbySocket, PlayerLobbyState } from './LobbySocket.ts'
 import './Lobby.css'
 import { EventOrganizer } from './LobbyEventOrginizer.ts'
@@ -31,6 +32,83 @@ function Lobby() {
     () => players.find((player) => player.id === currentPlayerId) ?? null,
     [players, currentPlayerId],
   )
+
+  const [shareUrl, setShareUrl] = useState('')
+  const [shareHost, setShareHost] = useState('')
+
+  const copyTextToClipboard = async (text: string) => {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return
+    }
+
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.top = '0'
+    textarea.style.left = '0'
+    textarea.style.width = '1px'
+    textarea.style.height = '1px'
+    textarea.style.padding = '0'
+    textarea.style.border = 'none'
+    textarea.style.outline = 'none'
+    textarea.style.boxShadow = 'none'
+    textarea.style.background = 'transparent'
+
+    document.body.appendChild(textarea)
+    textarea.select()
+    textarea.setSelectionRange(0, text.length)
+
+    const copied = document.execCommand('copy')
+    document.body.removeChild(textarea)
+
+    if (!copied) {
+      throw new Error('copy command failed')
+    }
+  }
+
+  const handleCopyShareAddress = async () => {
+    if (!shareHost) {
+      return
+    }
+
+    try {
+      await copyTextToClipboard(shareHost)
+      setStatusMessage('Lobby address copied to clipboard')
+    } catch (error) {
+      console.error('Unable to copy lobby address', error)
+      setStatusMessage('Unable to copy address; please select and copy manually')
+    }
+  }
+
+  useEffect(() => {
+    const fetchShareInfo = async () => {
+      try {
+        const response = await fetch('/api/lobby/share')
+        if (!response.ok) {
+          throw new Error('Failed to load lobby share info')
+        }
+
+        const data = await response.json() as { host?: string; url?: string }
+        if (data.url) {
+          setShareUrl(data.url)
+
+          try {
+            const parsedUrl = new URL(data.url)
+            const port = parsedUrl.port
+            setShareHost(port ? `${parsedUrl.hostname}:${port}` : parsedUrl.hostname)
+          } catch {
+            setShareHost(data.host ?? data.url.replace(/^https?:\/\//, ''))
+          }
+        }
+      } catch (error) {
+        console.error('Unable to load lobby share info', error)
+      }
+    }
+
+    void fetchShareInfo()
+  }, [])
 
   const publish = (destination: string, body: AbstractRequest) => {
     if (lobbySocketRef.current?.publish(destination, body)) {
@@ -221,6 +299,24 @@ function Lobby() {
             <button type="button" className="ghost" onClick={handleLeave}>
               Leave lobby
             </button>
+          </div>
+        )}
+
+        {shareUrl && (
+          <div className="share-card">
+            <div className="share-copy">
+              <p className="share-label">Join from another device</p>
+              <div className="share-host-row">
+                <p className="share-host">{shareHost}</p>
+                <button type="button" className="copy-button" onClick={handleCopyShareAddress}>
+                  Copy
+                </button>
+              </div>
+              <p className="share-hint">Scan the QR code or open the address on the same network.</p>
+            </div>
+            <div className="qr-wrapper">
+              <QRCodeSVG value={shareUrl} size={180} level="M" includeMargin />
+            </div>
           </div>
         )}
       </section>

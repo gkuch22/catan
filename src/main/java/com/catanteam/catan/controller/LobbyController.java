@@ -13,6 +13,8 @@ import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.PageOpenRes
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.LeaveResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.ReadyResponse;
 import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.GameStartedResponse;
+import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.LobbyShareInfo;
+import com.catanteam.catan.service.NetworkInfoService;
 
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -24,6 +26,7 @@ import org.springframework.messaging.simp.user.SimpUserRegistry;
 import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -34,16 +37,19 @@ public class LobbyController {
     private final LobbyService lobbyService;
     private final GameService gameService;
     private final SimpMessagingTemplate simpMessagingTemplate;
+    private final NetworkInfoService networkInfoService;
 
     public LobbyController(
         LobbyService lobbyService,
         GameService gameService,
         SimpMessagingTemplate simpMessagingTemplate,
-        SimpUserRegistry simpUserRegistry, GameState gameState
+        SimpUserRegistry simpUserRegistry, GameState gameState,
+        NetworkInfoService networkInfoService
     ) {
         this.lobbyService = lobbyService;
         this.gameService = gameService;
         this.simpMessagingTemplate = simpMessagingTemplate;
+        this.networkInfoService = networkInfoService;
         // this.gameState = gameState;
     }
 
@@ -58,6 +64,12 @@ public class LobbyController {
         }
 
         return "forward:/index.html";
+    }
+
+    @GetMapping("/api/lobby/share")
+    @ResponseBody
+    public LobbyShareInfo shareInfo() {
+        return networkInfoService.getLobbyShareInfo();
     }
 
     @MessageMapping("/lobby.ack")

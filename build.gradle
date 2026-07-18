@@ -33,7 +33,27 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }
 
+task installFrontend(type: Exec) {
+    workingDir 'frontend'
+    if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+        commandLine 'npm.cmd', 'ci'
+    } else {
+        commandLine 'npm', 'ci'
+    }
+}
+
+task auditFrontend(type: Exec) {
+    dependsOn installFrontend
+    workingDir 'frontend'
+    if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+        commandLine 'npm.cmd', 'audit', 'fix'
+    } else {
+        commandLine 'npm', 'audit', 'fix'
+    }
+}
+
 task buildFrontend(type: Exec) {
+    dependsOn auditFrontend
     workingDir 'frontend'
     if (System.getProperty('os.name').toLowerCase().contains('windows')) {
         commandLine 'npm.cmd', 'run', 'build'
