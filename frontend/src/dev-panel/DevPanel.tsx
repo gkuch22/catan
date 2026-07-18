@@ -637,25 +637,28 @@ export default function DevPanel({ client }: DevPanelProps) {
                 </button>
 
                 {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && createPortal(
-                    <div
-                      className="dev-card-confirm"
-                      style={devCardConfirmPosition ? ({
-                        left: devCardConfirmPosition.left,
-                        top: devCardConfirmPosition.top,
-                      } satisfies CSSProperties) : undefined}
-                      role="group"
-                      aria-label={`Use ${devCard}`}
-                    >
-                      <p className="dev-card-confirm-description">
-                        {devCardDescriptions.get(devCard)}
-                      </p>
-                      <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
-                        X
-                      </button>
-                      <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
-                        v
-                      </button>
-                    </div>,
+                    <>
+                      <div className="dev-card-confirm-backdrop" onClick={rejectDevCardUse} />
+                      <div
+                        className="dev-card-confirm"
+                        style={devCardConfirmPosition ? ({
+                          left: devCardConfirmPosition.left,
+                          top: devCardConfirmPosition.top,
+                        } satisfies CSSProperties) : undefined}
+                        role="group"
+                        aria-label={`Use ${devCard}`}
+                      >
+                        <p className="dev-card-confirm-description">
+                          {devCardDescriptions.get(devCard)}
+                        </p>
+                        <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
+                          ✕
+                        </button>
+                        <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
+                          ✓
+                        </button>
+                      </div>
+                    </>,
                     document.body
                 )}
               </div>

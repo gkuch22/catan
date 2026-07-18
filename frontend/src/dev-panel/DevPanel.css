@@ -172,41 +172,55 @@
     justify-content: center;
 }
 
+.dev-card-confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 119;
+    background: transparent;
+}
+
 .dev-card-confirm {
     position: fixed;
-    transform: translate(-50%, -100%);
+    transform: translate(calc(-40%), -100%);
     z-index: 120;
-    width: 180px;
-    border: 1px solid rgba(167, 74, 20, 0.18);
-    border-radius: 6px;
-    background: linear-gradient(180deg, rgba(255, 251, 241, 0.98), rgba(238, 226, 202, 0.98));
-    box-shadow: 0 10px 22px rgba(16, 24, 32, 0.24);
-    padding: 8px;
+    width: 190px;
+    border: var(--panel-border, 1px solid rgba(95, 50, 28, 0.18));
+    border-radius: 8px;
+    background: var(--panel-background, linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92)));
+    box-shadow: 0 12px 40px rgba(16, 24, 32, 0.32);
+    padding: 10px;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    gap: 8px;
 }
 
 .dev-card-confirm-description {
     grid-column: 1 / -1;
     margin: 0;
-    color: #5f321c;
+    color: #3f2a1d;
     font-size: 11px;
     font-weight: 700;
-    line-height: 1.25;
-    font-family: 'Monaco', 'Courier New', monospace;
+    line-height: 1.3;
     text-align: center;
 }
 
 .dev-card-confirm-button {
-    width: 100%;
-    height: 28px;
-    border: 1px solid rgba(95, 50, 28, 0.2);
-    border-radius: 4px;
+    height: 30px;
+    border: none;
+    border-radius: 6px;
     color: #fff;
-    font-weight: 800;
+    font-size: 15px;
+    font-weight: 900;
     font-family: 'Monaco', 'Courier New', monospace;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: filter 140ms ease, box-shadow 140ms ease;
+}
+
+.dev-card-confirm-button:hover {
+    filter: brightness(1.08);
 }
 
 .dev-card-confirm-button--accept {
@@ -234,8 +248,8 @@
     left: 50%;
     z-index: 30;
     display: flex;
-    gap: 4px;
-    padding: 6px;
+    gap: 3px;
+    padding: 5px;
     border: 1px solid rgba(95, 50, 28, 0.24);
     border-radius: 6px;
     background: linear-gradient(180deg, rgba(255, 251, 241, 0.98), rgba(238, 226, 202, 0.98));
@@ -248,8 +262,8 @@
 
 .price-popover-item {
     position: relative;
-    width: 26px;
-    height: 34px;
+    width: 22px;
+    height: 29px;
     border-radius: 4px;
     overflow: visible;
     box-shadow: 0 2px 5px rgba(44, 29, 13, 0.14);

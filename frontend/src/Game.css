@@ -13,6 +13,7 @@
   box-sizing: border-box;
   padding: 16px;
   overflow: visible;
+  isolation: isolate;
   background: #1a3a5c;
 }
 
@@ -50,7 +51,9 @@
 .game-layout__board {
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  position: relative;
+  z-index: -1;
+  overflow: visible;
   border-radius: 8px;
 }
 

@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import type {PointerEvent, TouchEvent} from 'react';
+import type {MouseEvent, PointerEvent, TouchEvent} from 'react';
 import "./Board.css";
 import {
   colorToBigHouseImage, colorStringToColorHex,
@@ -89,6 +89,10 @@ export default function Board({ client }: BoardProps) {
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
   const [knightMoveRobberActive, setKnightMoveRobberActive] = useState(false);
   const [hoveredPriceButton, setHoveredPriceButton] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ clientX: number; clientY: number; panX: number; panY: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
 
   const players = useScoreboard(client);
   const localPlayerId = localStorage.getItem("playerId") ?? "";
@@ -189,6 +193,30 @@ export default function Board({ client }: BoardProps) {
     };
   }, [client]);
 
+  // Mouse-wheel zoom for the board only (100% is the minimum, scroll back to reset).
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) => {
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        return Math.min(2.6, Math.max(1, z * factor));
+      });
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Reset pan when the board returns to its default 100% zoom.
+  useEffect(() => {
+    if (zoom === 1) {
+      setPan((p) => (p.x === 0 && p.y === 0 ? p : { x: 0, y: 0 }));
+    }
+  }, [zoom]);
+
   if (!board) {
     return (
         <div ref={boardRef} style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a3a5c' }}>
@@ -204,10 +232,10 @@ export default function Board({ client }: BoardProps) {
   const renderPricePopover = (x: number, y: number, price: PriceItem[], key: string) => {
     if (hoveredPriceButton !== key) return null;
 
-    const iconW = R * 0.18;
-    const iconH = R * 0.24;
-    const gap = R * 0.035;
-    const pad = R * 0.08;
+    const iconW = 22;
+    const iconH = 29;
+    const gap = 3;
+    const pad = 5;
     const expandedPrice = price.flatMap((item) => Array.from({ length: item.count }, () => item.resource));
     const width = expandedPrice.length * iconW + Math.max(0, expandedPrice.length - 1) * gap + pad * 2;
     const height = iconH + pad * 2;
@@ -215,17 +243,17 @@ export default function Board({ client }: BoardProps) {
     const startY = y - height / 2 + pad;
 
     return (
-      <g style={{ pointerEvents: 'none' }}>
+      <g style={{ pointerEvents: 'none' }} transform="translate(0, -5)">
         <rect
           x={x - width / 2}
           y={y - height / 2}
           width={width}
           height={height}
-          rx={R * 0.06}
+          rx={6}
           fill="#fffbf1"
           opacity={0.98}
           stroke="rgba(95, 50, 28, 0.24)"
-          strokeWidth={Math.max(1, R * 0.012)}
+          strokeWidth={1}
         />
         {expandedPrice.map((resource, index) => {
           const itemX = startX + index * (iconW + gap);
@@ -248,10 +276,47 @@ export default function Board({ client }: BoardProps) {
     );
   };
 
+  // Drag to pan (only while zoomed in). Uses window listeners so the drag keeps
+  // tracking outside the board; a movement threshold flags a drag so the trailing
+  // click doesn't also place a building.
+  const handleBoardPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (zoom <= 1) return;
+    dragRef.current = { clientX: e.clientX, clientY: e.clientY, panX: pan.x, panY: pan.y, moved: false };
+
+    const onMove = (ev: globalThis.PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const dx = ev.clientX - d.clientX;
+      const dy = ev.clientY - d.clientY;
+      if (!d.moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+        d.moved = true;
+        suppressClickRef.current = true;
+      }
+      setPan({ x: d.panX + dx, y: d.panY + dy });
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const handleBoardClickCapture = (e: MouseEvent<SVGSVGElement>) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      e.stopPropagation();
+    }
+  };
+
   const boardSvg = (
     <svg
               width={SVG_W}
               height={SVG_H}
+              style={{ overflow: 'visible', cursor: zoom > 1 ? 'grab' : undefined }}
+              onPointerDownCapture={handleBoardPointerDown}
+              onClickCapture={handleBoardClickCapture}
               onClick={(e) => {
                 if (e.defaultPrevented) return;
                 setPendingVertex(null);
@@ -259,6 +324,7 @@ export default function Board({ client }: BoardProps) {
               }}>
             <BoardDefs R={R} />
 
+          <g transform={`translate(${pan.x} ${pan.y}) translate(${SVG_W / 2} ${SVG_H / 2}) scale(${zoom}) translate(${-SVG_W / 2} ${-SVG_H / 2})`}>
           <g transform={`translate(${TX}, ${TY})`}>
             <polygon
                 points={outlinePoints}
@@ -784,6 +850,7 @@ export default function Board({ client }: BoardProps) {
                 })
             )}
 
+          </g>
           </g>
     </svg>
   );
