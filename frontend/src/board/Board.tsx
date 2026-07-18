@@ -91,8 +91,9 @@ export default function Board({ client }: BoardProps) {
   const [hoveredPriceButton, setHoveredPriceButton] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const dragRef = useRef<{ clientX: number; clientY: number; panX: number; panY: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ clientX: number; clientY: number; panX: number; panY: number; curX: number; curY: number; moved: boolean } | null>(null);
   const suppressClickRef = useRef(false);
+  const zoomGroupRef = useRef<SVGGElement>(null);
 
   const players = useScoreboard(client);
   const localPlayerId = localStorage.getItem("playerId") ?? "";
@@ -193,7 +194,6 @@ export default function Board({ client }: BoardProps) {
     };
   }, [client]);
 
-  // Mouse-wheel zoom for the board only (100% is the minimum, scroll back to reset).
   useEffect(() => {
     const el = boardRef.current;
     if (!el) return;
@@ -210,7 +210,6 @@ export default function Board({ client }: BoardProps) {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // Reset pan when the board returns to its default 100% zoom.
   useEffect(() => {
     if (zoom === 1) {
       setPan((p) => (p.x === 0 && p.y === 0 ? p : { x: 0, y: 0 }));
@@ -276,12 +275,9 @@ export default function Board({ client }: BoardProps) {
     );
   };
 
-  // Drag to pan (only while zoomed in). Uses window listeners so the drag keeps
-  // tracking outside the board; a movement threshold flags a drag so the trailing
-  // click doesn't also place a building.
   const handleBoardPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (zoom <= 1) return;
-    dragRef.current = { clientX: e.clientX, clientY: e.clientY, panX: pan.x, panY: pan.y, moved: false };
+    dragRef.current = { clientX: e.clientX, clientY: e.clientY, panX: pan.x, panY: pan.y, curX: pan.x, curY: pan.y, moved: false };
 
     const onMove = (ev: globalThis.PointerEvent) => {
       const d = dragRef.current;
@@ -292,12 +288,22 @@ export default function Board({ client }: BoardProps) {
         d.moved = true;
         suppressClickRef.current = true;
       }
-      setPan({ x: d.panX + dx, y: d.panY + dy });
+      d.curX = d.panX + dx;
+      d.curY = d.panY + dy;
+      const g = zoomGroupRef.current;
+      if (g) {
+        g.setAttribute(
+          'transform',
+          `translate(${d.curX} ${d.curY}) translate(${SVG_W / 2} ${SVG_H / 2}) scale(${zoom}) translate(${-SVG_W / 2} ${-SVG_H / 2})`,
+        );
+      }
     };
     const onUp = () => {
+      const d = dragRef.current;
       dragRef.current = null;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      if (d) setPan({ x: d.curX, y: d.curY });
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -324,7 +330,7 @@ export default function Board({ client }: BoardProps) {
               }}>
             <BoardDefs R={R} />
 
-          <g transform={`translate(${pan.x} ${pan.y}) translate(${SVG_W / 2} ${SVG_H / 2}) scale(${zoom}) translate(${-SVG_W / 2} ${-SVG_H / 2})`}>
+          <g ref={zoomGroupRef} transform={`translate(${pan.x} ${pan.y}) translate(${SVG_W / 2} ${SVG_H / 2}) scale(${zoom}) translate(${-SVG_W / 2} ${-SVG_H / 2})`}>
           <g transform={`translate(${TX}, ${TY})`}>
             <polygon
                 points={outlinePoints}

@@ -512,6 +512,11 @@
     cursor: default;
 }
 
+.picker-window__submit--discard {
+    border-color: rgba(155, 61, 47, 0.32);
+    background: #9b3d2f;
+}
+
 .knight-target-list {
     display: flex;
     flex-direction: column;

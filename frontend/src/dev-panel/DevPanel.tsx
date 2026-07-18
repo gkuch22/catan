@@ -578,7 +578,7 @@ export default function DevPanel({ client }: DevPanelProps) {
             </div>
 
             <button
-              className="picker-window__submit"
+              className="picker-window__submit picker-window__submit--discard"
               type="button"
               onClick={submitDropCardsResources}
               disabled={dropCardsResources.length !== dropCardsTargetCount}
