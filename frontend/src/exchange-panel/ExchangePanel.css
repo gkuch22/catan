@@ -1,33 +1,55 @@
 
 .exchange-toggle {
-    width: 48px;
-    height: 48px;
+    width: 34px;
+    height: 34px;
     cursor: pointer;
     user-select: none;
     display: block;
 }
 
-.exchange-overlay {
-    position: fixed;
-    inset: 0;
+.exchange-panel-root {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 1000;
-    background: rgba(16, 24, 32, 0.45);
+}
+
+.exchange-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: transparent;
+}
+
+.exchange-offers {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 40;
+    width: min(268px, calc(100vw - 24px));
+    display: grid;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.exchange-offers > * {
+    pointer-events: auto;
 }
 
 .exchange-panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 1000;
     border: var(--panel-border, 1px solid rgba(255, 255, 255, 0.16));
     background: var(--panel-background, linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92)));
     box-shadow: 0 12px 40px rgba(16, 24, 32, 0.32);
     border-radius: 8px;
-    padding: 14px 18px 18px;
+    padding: 14px 14px 18px;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    width: min(340px, calc(100vw - 24px));
-    max-height: calc(100svh - 32px);
+    width: min(268px, calc(100vw - 24px));
+    max-height: min(560px, calc(100svh - 330px));
     overflow-y: auto;
 }
 
@@ -73,16 +95,24 @@
 
 .exchange-slot {
     position: relative;
-    width: 52px;
-    height: 52px;
+    width: 42px;
+    height: 42px;
     border-radius: 8px;
     flex-shrink: 0;
     cursor: default;
 }
 
-.exchange-slot--hide {
-    opacity: 0.25;
+.exchange-slot--hide::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    height: 100%;
+    aspect-ratio: 660 / 1024;
+    transform: translate(-50%, -50%);
     border: 1.5px dashed rgba(167, 74, 20, 0.25);
+    border-radius: 5px;
+    box-sizing: border-box;
 }
 
 .exchange-slot--clickable {
@@ -123,8 +153,8 @@
 }
 
 .exchange-action-btn {
-    width: 48px;
-    height: 48px;
+    width: 42px;
+    height: 42px;
     cursor: pointer;
     user-select: none;
     display: block;
@@ -133,19 +163,13 @@
 
 @media (max-width: 560px) {
     .exchange-toggle {
-        width: 40px;
-        height: 40px;
-    }
-
-    .exchange-overlay {
-        align-items: flex-end;
-        padding: 6px;
-        box-sizing: border-box;
+        width: 34px;
+        height: 34px;
     }
 
     .exchange-panel {
-        width: 100%;
-        max-height: min(78svh, 620px);
+        width: min(320px, calc(100vw - 16px));
+        max-height: min(72svh, 560px);
         padding: 10px 10px 14px;
     }
 
@@ -154,7 +178,7 @@
     }
 
     .exchange-slot {
-        width: clamp(40px, 12vw, 52px);
-        height: clamp(40px, 12vw, 52px);
+        width: clamp(36px, 11vw, 42px);
+        height: clamp(36px, 11vw, 42px);
     }
 }

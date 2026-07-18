@@ -40,6 +40,7 @@ import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMove
 
 import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
+import robberImg from "../assets/robber.svg";
 import type {TurnPhase} from "../GeneralTypes.ts";
 import type {Color, Resource} from "./types.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
@@ -381,18 +382,15 @@ export default function Board({ client }: BoardProps) {
                         }
 
                         {hasRobber && (
-                            <text
-                                x={cx}
-                                y={cy + R * 0.36}
-                                textAnchor="middle"
-                                dominantBaseline="central"
-                                fill="black"
-                                fontSize={R * 0.14}
-                                fontWeight="bold"
+                            <image
+                                href={robberImg}
+                                x={cx - R * 0.550}
+                                y={cy - R * 0.32}
+                                width={R * 0.55}
+                                height={R * 0.74}
+                                preserveAspectRatio="xMidYMid meet"
                                 style={{ pointerEvents: 'none', userSelect: 'none' }}
-                            >
-                              robber
-                            </text>
+                            />
                         )}
 
                         {canPlaceRobberHere && (
