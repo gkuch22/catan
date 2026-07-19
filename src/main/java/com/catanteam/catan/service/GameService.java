@@ -10,6 +10,7 @@ import com.catanteam.catan.model.board_models.Road;
 import com.catanteam.catan.model.board_models.Vertex;
 import com.catanteam.catan.model.game_models.GameCommandSink;
 import com.catanteam.catan.model.game_models.GameContext;
+import com.catanteam.catan.model.game_models.GameStage;
 import com.catanteam.catan.model.game_models.GameState;
 import com.catanteam.catan.model.game_models.Player;
 import com.catanteam.catan.model.game_models.PlayerFinishStats;
@@ -189,9 +190,14 @@ public class GameService {
         this.gameState.setPlayerOrder(playerOrder);
         this.gameState.setCurrentPlayerIndex(0);
         this.gameState.setFinished(false);
+        this.gameState.setStage(GameStage.GAME);
         this.gameState.setWinnerPlayerId(null);
         this.gameState.setFinishedAtMs(0L);
         log.info("players copied to game state in order {}", playerOrder);
+    }
+
+    public synchronized GameStage getGameStage() {
+        return this.gameState.getStage();
     }
 
     private List<Color> getPlayerColors(int playerCount) {
@@ -1200,8 +1206,8 @@ public class GameService {
         return this.gameState.getPlayers().values().stream()
             .map(this::toFinishedPlayer)
             .sorted(Comparator
-                .comparingInt(PlayerFinishStats::getTotalPoints)
-                .thenComparingInt(PlayerFinishStats::getVisiblePoints)
+                .comparingInt((PlayerFinishStats stats) -> stats.getTotalPoints())
+                .thenComparingInt(stats -> stats.getVisiblePoints())
                 .reversed())
             .toList();
     }
@@ -1252,8 +1258,8 @@ public class GameService {
         Optional<Player> winner = this.gameState.getPlayers().values().stream()
             .filter(player -> getTotalPoints(player) >= 10)
             .max(Comparator
-                .comparingInt(this::getTotalPoints)
-                .thenComparingInt(Player::getPoint));
+                .comparingInt(this::getTotalPoints));
+                // .thenComparingInt(Player::getPoint));
 
         if (winner.isEmpty()) {
             return false;
@@ -1261,6 +1267,7 @@ public class GameService {
 
         Player winningPlayer = winner.get();
         this.gameState.setFinished(true);
+        this.gameState.setStage(GameStage.FINISH);
         this.gameState.setWinnerPlayerId(winningPlayer.getId());
         this.gameState.setFinishedAtMs(System.currentTimeMillis());
 

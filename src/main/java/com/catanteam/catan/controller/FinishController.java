@@ -5,7 +5,9 @@ import java.util.List;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
 
+import com.catanteam.catan.model.game_models.GameStage;
 import com.catanteam.catan.model.game_models.PlayerFinishStats;
 import com.catanteam.catan.service.GameService;
 
@@ -19,6 +21,18 @@ public class FinishController {
 
     private final GameService gameService;
 
+    @GetMapping("/finish")
+    public String finish(){
+        GameStage stage = gameService.getGameStage();
+        if (stage == GameStage.LOBBY) {
+            return "redirect:/lobby";
+        }
+        if (stage == GameStage.GAME) {
+            return "redirect:/game";
+        }
+
+        return "forward:/index.html";
+    }
     
     @MessageMapping("/playerStats")
     @SendTo("/queue/stats")

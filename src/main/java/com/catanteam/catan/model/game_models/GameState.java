@@ -34,6 +34,7 @@ public class GameState {
     private AtomicInteger turnId = new AtomicInteger(-1);
     private TurnState currentTurn;
     private DiceRoll lastDiceRoll;
+    private GameStage stage = GameStage.LOBBY;
     private boolean finished = false;
     private String winnerPlayerId;
     private long finishedAtMs;
