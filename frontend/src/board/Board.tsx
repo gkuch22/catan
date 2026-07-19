@@ -1,30 +1,13 @@
-import {useEffect, useRef, useState} from 'react';
-import type {PointerEvent, TouchEvent} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import type {MouseEvent, PointerEvent} from 'react';
 import "./Board.css";
-import {
-  colorToBigHouseImage, colorStringToColorHex,
-  colorToSmallHouseImage,
-  diceNumberToDotCount,
-  PORT_CONFIGS, portTypeToPortImage,
-  resourceToImage,
-  VERTEX_ROW_COUNTS
-} from "./mappings.ts";
 import {
   buildGeometry,
   getBoardOutlinePoints,
-  getEdgePixelMidpoint,
-  getEdgeRenderAngle,
-  getHexPixelCenter,
-  getPopupOffset,
-  getVertexPixelX,
-  getVertexPixelY,
   computeR,
   useElementSize
 } from "./geometry.ts";
 import {
-  requestBuildHouse,
-  requestBuildRoad,
-  requestUpgradeHouse,
   useBoard, useScoreboard
 } from "../hooks.ts";
 import {
@@ -40,38 +23,19 @@ import {KnightMoveRobberRequest} from "../dev-panel/messages/requests/KnightMove
 
 import type {Client} from "@stomp/stompjs";
 import BoardDefs from "./BoardDefs.tsx";
+import BoardMapLayer from "./BoardMapLayer.tsx";
+import BoardInteractiveLayer from "./BoardInteractiveLayer.tsx";
 import type {TurnPhase} from "../GeneralTypes.ts";
-import type {Color, Resource} from "./types.ts";
+import type {Color, Board as BoardData} from "./types.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
 import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
-import {resourceToResourceCardImage} from "./mappings.ts";
 
-import bridgeImg from '../assets/port/bridge.png';
+const EMPTY_HEX_MATRIX: BoardData['hexMatrix'] = [];
+const EMPTY_EDGE_MATRIX: BoardData['edgeMatrix'] = [];
+const EMPTY_VERTEX_MATRIX: BoardData['vertexMatrix'] = [];
 
-type PriceItem = {
-  resource: Exclude<Resource, "DESERT">;
-  count: number;
-};
-
-const ROAD_PRICE: PriceItem[] = [
-  { resource: "WOOD", count: 1 },
-  { resource: "BRICK", count: 1 },
-];
-
-const HOUSE_PRICE: PriceItem[] = [
-  { resource: "WOOD", count: 1 },
-  { resource: "BRICK", count: 1 },
-  { resource: "SHEEP", count: 1 },
-  { resource: "WHEAT", count: 1 },
-];
-
-const UPGRADE_PRICE: PriceItem[] = [
-  { resource: "WHEAT", count: 2 },
-  { resource: "STONE", count: 3 },
-];
-
-function stopBoardGesture(event: PointerEvent<SVGElement> | TouchEvent<SVGElement>) {
+function stopBoardGesture(event: { stopPropagation: () => void }) {
   event.stopPropagation();
 }
 
@@ -88,6 +52,20 @@ export default function Board({ client }: BoardProps) {
   const [pendingEdge, setPendingEdge] = useState<{ row: number; col: number } | null>(null);
   const [knightMoveRobberActive, setKnightMoveRobberActive] = useState(false);
   const [hoveredPriceButton, setHoveredPriceButton] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const panGestureRef = useRef<{ startX: number; startY: number; panX: number; panY: number; curX: number; curY: number; moved: boolean } | null>(null);
+  const pinchGestureRef = useRef<{ startDist: number; startZoom: number; curZoom: number } | null>(null);
+  const gestureListenersActiveRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const zoomGroupRef = useRef<SVGGElement>(null);
+  const waterOuterRef = useRef<SVGPolygonElement>(null);
+  const waterInnerRef = useRef<SVGPolygonElement>(null);
+  const islandRef = useRef<SVGPolygonElement>(null);
+  const isGesturingRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
+  const pendingTransformRef = useRef<{ x: number; y: number; z: number } | null>(null);
 
   const players = useScoreboard(client);
   const localPlayerId = localStorage.getItem("playerId") ?? "";
@@ -188,6 +166,232 @@ export default function Board({ client }: BoardProps) {
     };
   }, [client]);
 
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) => {
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        return Math.min(2.6, Math.max(1, z * factor));
+      });
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  useEffect(() => {
+    if (zoom === 1) {
+      setPan((p) => (p.x === 0 && p.y === 0 ? p : { x: 0, y: 0 }));
+    }
+  }, [zoom]);
+
+  const { HEX_W, HEX_H, HEX_DX, HEX_DY, SVG_W, SVG_H, TX, TY } = buildGeometry(R, boardSize.width, boardSize.height);
+  const hexMatrix = board?.hexMatrix ?? EMPTY_HEX_MATRIX;
+  const edgeMatrix = board?.edgeMatrix ?? EMPTY_EDGE_MATRIX;
+  const vertexMatrix = board?.vertexMatrix ?? EMPTY_VERTEX_MATRIX;
+
+  const outlinePoints = getBoardOutlinePoints(HEX_DX, HEX_DY, R);
+
+  const handleMoveRobberDone = () => setKnightMoveRobberActive(false);
+
+  const mapLayer = useMemo(() => (
+    <BoardMapLayer
+      hexMatrix={hexMatrix}
+      vertexMatrix={vertexMatrix}
+      R={R}
+      HEX_W={HEX_W}
+      HEX_H={HEX_H}
+      HEX_DX={HEX_DX}
+      HEX_DY={HEX_DY}
+      outlinePoints={outlinePoints}
+      knightMoveRobberActive={knightMoveRobberActive}
+      client={client}
+      waterOuterRef={waterOuterRef}
+      waterInnerRef={waterInnerRef}
+      islandRef={islandRef}
+      onMoveRobber={handleMoveRobberDone}
+    />
+  ), [hexMatrix, vertexMatrix, R, HEX_W, HEX_H, HEX_DX, HEX_DY, outlinePoints, knightMoveRobberActive, client]);
+
+  const interactiveLayer = useMemo(() => (
+    <BoardInteractiveLayer
+      edgeMatrix={edgeMatrix}
+      vertexMatrix={vertexMatrix}
+      R={R}
+      HEX_DX={HEX_DX}
+      HEX_DY={HEX_DY}
+      pendingEdge={pendingEdge}
+      pendingVertex={pendingVertex}
+      hoveredPriceButton={hoveredPriceButton}
+      canUseBuildControls={canUseBuildControls}
+      myColor={myColor}
+      client={client}
+      setPendingEdge={setPendingEdge}
+      setPendingVertex={setPendingVertex}
+      setHoveredPriceButton={setHoveredPriceButton}
+    />
+  ), [edgeMatrix, vertexMatrix, R, HEX_DX, HEX_DY, pendingEdge, pendingVertex, hoveredPriceButton, canUseBuildControls, myColor, client]);
+
+  const distanceBetween = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot(a.x - b.x, a.y - b.y);
+
+  const setGesturingVisuals = (active: boolean) => {
+    if (isGesturingRef.current === active) return;
+    isGesturingRef.current = active;
+
+    waterOuterRef.current?.setAttribute('filter', active ? 'none' : 'url(#waves)');
+    waterInnerRef.current?.setAttribute('filter', active ? 'none' : 'url(#waves)');
+    islandRef.current?.setAttribute('filter', active ? 'none' : 'url(#island)');
+
+    if (!active && rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      pendingTransformRef.current = null;
+    }
+  };
+
+  const applyLiveTransform = (px: number, py: number, z: number) => {
+    const g = zoomGroupRef.current;
+    if (g) {
+      g.setAttribute(
+        'transform',
+        `translate(${px} ${py}) translate(${SVG_W / 2} ${SVG_H / 2}) scale(${z}) translate(${-SVG_W / 2} ${-SVG_H / 2})`,
+      );
+    }
+  };
+
+  const scheduleLiveTransform = (px: number, py: number, z: number) => {
+    pendingTransformRef.current = { x: px, y: py, z };
+    if (rafRef.current != null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const t = pendingTransformRef.current;
+      if (t) applyLiveTransform(t.x, t.y, t.z);
+    });
+  };
+
+  const MOVE_THRESHOLD = 10;
+
+  const handlePointerMove = (ev: globalThis.PointerEvent) => {
+    if (!pointersRef.current.has(ev.pointerId)) return;
+    pointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+    if (pinchGestureRef.current && pointersRef.current.size === 2) {
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const dist = distanceBetween(p1, p2);
+      const ratio = dist / pinchGestureRef.current.startDist;
+      pinchGestureRef.current.curZoom = Math.min(2.6, Math.max(1, pinchGestureRef.current.startZoom * ratio));
+      suppressClickRef.current = true;
+      const p = panGestureRef.current;
+      scheduleLiveTransform(p ? p.curX : pan.x, p ? p.curY : pan.y, pinchGestureRef.current.curZoom);
+      return;
+    }
+
+    const d = panGestureRef.current;
+    if (!d) return;
+    const dx = ev.clientX - d.startX;
+    const dy = ev.clientY - d.startY;
+    if (!d.moved && (Math.abs(dx) > MOVE_THRESHOLD || Math.abs(dy) > MOVE_THRESHOLD)) {
+      d.moved = true;
+      suppressClickRef.current = true;
+      setGesturingVisuals(true);
+    }
+    d.curX = d.panX + dx;
+    d.curY = d.panY + dy;
+    scheduleLiveTransform(d.curX, d.curY, zoom);
+  };
+
+  const detachGestureListeners = () => {
+    window.removeEventListener('pointermove', handlePointerMove);
+    window.removeEventListener('pointerup', handlePointerEnd);
+    window.removeEventListener('pointercancel', handlePointerEnd);
+    gestureListenersActiveRef.current = false;
+  };
+
+  function handlePointerEnd(ev: globalThis.PointerEvent) {
+    pointersRef.current.delete(ev.pointerId);
+
+    if (pinchGestureRef.current && pointersRef.current.size < 2) {
+      setZoom(pinchGestureRef.current.curZoom);
+      pinchGestureRef.current = null;
+    }
+
+    if (pointersRef.current.size === 0) {
+      const d = panGestureRef.current;
+      panGestureRef.current = null;
+      if (d) setPan({ x: d.curX, y: d.curY });
+      setGesturingVisuals(false);
+      detachGestureListeners();
+    } else if (pointersRef.current.size === 1 && zoom > 1) {
+      const [remaining] = Array.from(pointersRef.current.values());
+      panGestureRef.current = {
+        startX: remaining.x,
+        startY: remaining.y,
+        panX: pan.x,
+        panY: pan.y,
+        curX: pan.x,
+        curY: pan.y,
+        moved: false,
+      };
+    }
+  }
+
+  const handleBoardPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (pointersRef.current.size >= 2 && !pinchGestureRef.current) {
+      pointersRef.current.clear();
+    }
+
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2) {
+      panGestureRef.current = null;
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      pinchGestureRef.current = { startDist: distanceBetween(p1, p2), startZoom: zoom, curZoom: zoom };
+      suppressClickRef.current = true;
+      setGesturingVisuals(true);
+    } else if (pointersRef.current.size === 1 && zoom > 1) {
+      pinchGestureRef.current = null;
+      panGestureRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        panX: pan.x,
+        panY: pan.y,
+        curX: pan.x,
+        curY: pan.y,
+        moved: false,
+      };
+    }
+
+    if (!gestureListenersActiveRef.current) {
+      gestureListenersActiveRef.current = true;
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', handlePointerEnd);
+      window.addEventListener('pointercancel', handlePointerEnd);
+    }
+  };
+
+  const handleBoardClickCapture = (e: MouseEvent<SVGSVGElement>) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      e.stopPropagation();
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (gestureListenersActiveRef.current) {
+        detachGestureListeners();
+      }
+      if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (!board) {
     return (
         <div ref={boardRef} style={{ minHeight: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a3a5c' }}>
@@ -196,61 +400,17 @@ export default function Board({ client }: BoardProps) {
     );
   }
 
-  const { HEX_W, HEX_H, HEX_DX, HEX_DY, SVG_W, SVG_H, TX, TY } = buildGeometry(R, boardSize.width, boardSize.height);
-  const { vertexMatrix, edgeMatrix, hexMatrix } = board;
-
-  const outlinePoints = getBoardOutlinePoints(HEX_DX, HEX_DY, R);
-  const renderPricePopover = (x: number, y: number, price: PriceItem[], key: string) => {
-    if (hoveredPriceButton !== key) return null;
-
-    const iconW = R * 0.18;
-    const iconH = R * 0.24;
-    const gap = R * 0.035;
-    const pad = R * 0.08;
-    const expandedPrice = price.flatMap((item) => Array.from({ length: item.count }, () => item.resource));
-    const width = expandedPrice.length * iconW + Math.max(0, expandedPrice.length - 1) * gap + pad * 2;
-    const height = iconH + pad * 2;
-    const startX = x - width / 2 + pad;
-    const startY = y - height / 2 + pad;
-
-    return (
-      <g style={{ pointerEvents: 'none' }}>
-        <rect
-          x={x - width / 2}
-          y={y - height / 2}
-          width={width}
-          height={height}
-          rx={R * 0.06}
-          fill="#fffbf1"
-          opacity={0.98}
-          stroke="rgba(95, 50, 28, 0.24)"
-          strokeWidth={Math.max(1, R * 0.012)}
-        />
-        {expandedPrice.map((resource, index) => {
-          const itemX = startX + index * (iconW + gap);
-          const itemY = startY;
-
-          return (
-            <g key={`${key}-${resource}-${index}`}>
-              <image
-                href={resourceToResourceCardImage.get(resource)}
-                x={itemX}
-                y={itemY}
-                width={iconW}
-                height={iconH}
-                preserveAspectRatio="xMidYMid slice"
-              />
-            </g>
-          );
-        })}
-      </g>
-    );
-  };
+  const livePanX = panGestureRef.current ? panGestureRef.current.curX : pan.x;
+  const livePanY = panGestureRef.current ? panGestureRef.current.curY : pan.y;
+  const liveZoom = pinchGestureRef.current ? pinchGestureRef.current.curZoom : zoom;
 
   const boardSvg = (
     <svg
               width={SVG_W}
               height={SVG_H}
+              style={{ overflow: 'visible', cursor: zoom > 1 ? 'grab' : undefined }}
+              onPointerDownCapture={handleBoardPointerDown}
+              onClickCapture={handleBoardClickCapture}
               onClick={(e) => {
                 if (e.defaultPrevented) return;
                 setPendingVertex(null);
@@ -258,490 +418,10 @@ export default function Board({ client }: BoardProps) {
               }}>
             <BoardDefs R={R} />
 
+          <g ref={zoomGroupRef} style={{ willChange: 'transform' }} transform={`translate(${livePanX} ${livePanY}) translate(${SVG_W / 2} ${SVG_H / 2}) scale(${liveZoom}) translate(${-SVG_W / 2} ${-SVG_H / 2})`}>
           <g transform={`translate(${TX}, ${TY})`}>
-            <polygon
-                points={outlinePoints}
-                fill="#346599"
-                stroke="#346599"
-                strokeWidth={R * 0.68}
-                filter="url(#waves)"
-            />
-            <polygon
-                points={outlinePoints}
-                fill="#a8d8ea"
-                stroke="#a8d8ea"
-                strokeWidth={R * 0.40}
-                filter="url(#waves)"
-            />
-            <polygon
-                points={outlinePoints}
-                fill="#f5d793"
-                stroke="#f5d793"
-                strokeWidth={R * 0.16}
-                filter="url(#island)"
-            />
-
-            {hexMatrix.flatMap((hexRow, row) =>
-                hexRow.map((hex, col) => {
-                  const { cx, cy } = getHexPixelCenter(HEX_DX, HEX_DY, hexRow.length, row, col);
-                  const image = resourceToImage.get(hex.resource);
-                  const diceNumber = hex.diceNumber;
-                  const dotCount = diceNumberToDotCount.get(diceNumber) ?? 0;
-                  const hasRobber = hex.robber != null;
-                  const canPlaceRobberHere = knightMoveRobberActive && !hasRobber;
-                  const hitAreaPoints = [
-                    `${cx},${cy - HEX_H / 2}`,
-                    `${cx + HEX_W / 2},${cy - HEX_H / 4}`,
-                    `${cx + HEX_W / 2},${cy + HEX_H / 4}`,
-                    `${cx},${cy + HEX_H / 2}`,
-                    `${cx - HEX_W / 2},${cy + HEX_H / 4}`,
-                    `${cx - HEX_W / 2},${cy - HEX_H / 4}`,
-                  ].join(' ');
-
-                  return (
-                      <g
-                          key={`hex-${row}-${col}`}
-                          style={{ cursor: canPlaceRobberHere ? 'pointer' : 'default' }}
-                          onClick={(e) => {
-                            if (e.defaultPrevented) return;
-                            if (!knightMoveRobberActive || hasRobber || !client) return;
-
-                            e.stopPropagation();
-                            const playerId = localStorage.getItem("playerId") ?? "";
-                            const { turnId, turnPhase } = getTurnRequestMetadata();
-                            if (!turnPhase) return;
-
-                            client.publish({
-                              destination: GAME_KNIGHT_MOVE_ROBBER,
-                              body: JSON.stringify(new KnightMoveRobberRequest(playerId, turnId, turnPhase as TurnPhase, row, col)),
-                            });
-                            setKnightMoveRobberActive(false);
-                          }}
-                      >
-                        {canPlaceRobberHere && (
-                            <polygon
-                                points={hitAreaPoints}
-                                fill="transparent"
-                                onPointerDown={stopBoardGesture}
-                                onTouchStart={stopBoardGesture}
-                                style={{ pointerEvents: 'all' }}
-                            />
-                        )}
-                        <image
-                            href={image}
-                            x={cx - HEX_W / 2}
-                            y={cy - HEX_H / 2}
-                            width={HEX_W}
-                            height={HEX_H}
-                            style={{ pointerEvents: 'none', userSelect: 'none' }}
-                        />
-
-                        {hex.resource !== "DESERT" &&
-                            (
-                            <>
-                              <circle
-                                  cx={cx}
-                                  cy={cy}
-                                  r={R * 0.24}
-                                  fill="#ffffff"
-                                  opacity={0.92}
-                              />
-
-                                <text
-                                    x={cx}
-                                    y={cy - R * 0.03}
-                                    textAnchor="middle"
-                                    dominantBaseline="central"
-                                    fill={diceNumber === 6 || diceNumber === 8 ? "red" : "black"}
-                                    fontSize={R * 0.20}
-                                    fontWeight="bold"
-                                    style={{ pointerEvents: 'none', userSelect: 'none' }}
-                                >
-                                  {diceNumber}
-                                </text>
-
-                               {[...Array(dotCount)].map((_, i) => {
-                                  const spacing = R * 0.035;
-                                  const startX = cx - spacing * (dotCount - 1) / 2;
-
-                                  return (
-                                      <circle
-                                          key={i}
-                                          cx={startX + i * spacing}
-                                          cy={cy + R * 0.11}
-                                          r={R * 0.012}
-                                          fill={diceNumber === 6 || diceNumber === 8 ? "red" : "black"}
-                                          opacity={0.85}
-                                          style={{ pointerEvents: 'none' }}
-                                      />
-                                  );
-                                })}
-                            </>
-                            )
-                        }
-
-                        {hasRobber && (
-                            <text
-                                x={cx}
-                                y={cy + R * 0.36}
-                                textAnchor="middle"
-                                dominantBaseline="central"
-                                fill="black"
-                                fontSize={R * 0.14}
-                                fontWeight="bold"
-                                style={{ pointerEvents: 'none', userSelect: 'none' }}
-                            >
-                              robber
-                            </text>
-                        )}
-
-                        {canPlaceRobberHere && (
-                            <g style={{ pointerEvents: 'none' }}>
-                          <circle
-                                  cx={cx}
-                                  cy={cy}
-                                  r={R * 0.30}
-                                  fill="none"
-                                  opacity={0.85}
-                                  stroke="#1a3a5c"
-                                  strokeWidth={Math.max(2, R * 0.035)}
-                              >
-                                <animate
-                                    attributeName="r"
-                                    values={`${R * 0.27};${R * 0.34};${R * 0.27}`}
-                                    dur="1.1s"
-                                    repeatCount="indefinite"
-                                />
-                                <animate
-                                    attributeName="opacity"
-                                    values="0.85;0.45;0.85"
-                                    dur="1.1s"
-                                    repeatCount="indefinite"
-                                />
-                              </circle>
-                              <circle
-                                  cx={cx}
-                                  cy={cy}
-                                  r={R * 0.38}
-                                  fill="none"
-                                  stroke="#ffffff"
-                                  strokeWidth={Math.max(1, R * 0.018)}
-                                  opacity={0.7}
-                              />
-                            </g>
-                        )}
-
-                      </g>
-                  );
-                })
-            )}
-
-
-            {PORT_CONFIGS.map((port, i) => {
-              const [r1, c1] = port.v1;
-              const [r2, c2] = port.v2;
-
-              const x1 = getVertexPixelX(HEX_DX, VERTEX_ROW_COUNTS[r1], c1);
-              const y1 = getVertexPixelY(R, HEX_DY, r1);
-              const x2 = getVertexPixelX(HEX_DX, VERTEX_ROW_COUNTS[r2], c2);
-              const y2 = getVertexPixelY(R, HEX_DY, r2);
-
-              const shipX = x1 + port.shipDx * R;
-              const shipY = y1 + port.shipDy * R;
-              const shipSize = R * 0.75;
-
-              const bridgeW = R * 0.24;
-              const bridgeH = R * 0.4;
-              const bx1 = x1 + port.bridgeDx1 * R;
-              const by1 = y1 + port.bridgeDy1 * R;
-              const bx2 = x2 + port.bridgeDx2 * R;
-              const by2 = y2 + port.bridgeDy2 * R;
-
-              const portType = vertexMatrix[r1][c1]?.port?.portType;
-              const shipImg = portTypeToPortImage.get(portType);
-
-              return (
-                  <g key={`port-${i}`}>
-                    <image
-                        href={bridgeImg}
-                        x={bx1}
-                        y={by1}
-                        width={bridgeW}
-                        height={bridgeH}
-                        transform={`rotate(${port.angle1}, ${bx1}, ${by1})`}
-                        style={{ pointerEvents: 'none', userSelect: 'none' }}
-                    />
-                    <image
-                        href={bridgeImg}
-                        x={bx2}
-                        y={by2}
-                        width={bridgeW}
-                        height={bridgeH}
-                        transform={`rotate(${port.angle2}, ${bx2}, ${by2})`}
-                        style={{ pointerEvents: 'none', userSelect: 'none' }}
-                    />
-
-                    <image
-                        href={shipImg}
-                        x={shipX}
-                        y={shipY}
-                        width={shipSize}
-                        height={shipSize}
-                        style={{ pointerEvents: 'none', userSelect: 'none' }}
-                    />
-                  </g>
-              );
-            })}
-
-            {edgeMatrix.flatMap((edgeRow, row) =>
-                edgeRow.map((edge, col) => {
-                  const { mx, my } = getEdgePixelMidpoint(R, HEX_DX, HEX_DY, edgeRow.length, row, col);
-                  const angle = getEdgeRenderAngle(row, col);
-                  const halfLen = R * 0.38;
-                  const halfThick = R * 0.05;
-
-                  const isPendingEdge = pendingEdge?.row === row && pendingEdge?.col === col;
-                  const road = edge.road;
-
-                  const { dx, dy } = getPopupOffset(angle, R);
-                  const popupx = mx + dx;
-                  const popupy = my + dy;
-                  const roadPriceKey = `road-${row}-${col}`;
-
-                  if (road) {
-                    const roadColor = colorStringToColorHex.get(road.owner.color)
-
-                    return (
-                        <rect
-                            key={`edge-${row}-${col}`}
-                            x={mx - halfLen}
-                            y={my - halfThick}
-                            width={halfLen * 2}
-                            height={halfThick * 2}
-                            rx={halfThick}
-                            fill={roadColor}
-                            stroke="#2b2a2d"
-                            strokeWidth={Math.max(1, R * 0.020)}
-                            transform={`rotate(${angle}, ${mx}, ${my})`}
-                            style={{ pointerEvents: 'none' }}
-                        />
-                    );
-                  }
-
-                  return (
-                    <g key={`edge-${row}-${col}`}>
-                      {canUseBuildControls && (
-                          <rect
-                            x={mx - halfLen}
-                            y={my - halfThick}
-                            width={halfLen * 2}
-                            height={halfThick * 2}
-                            rx={halfThick}
-                            fill="transparent"
-                            stroke="white"
-                            strokeWidth={Math.max(1, R * 0.025)}
-                            transform={`rotate(${angle}, ${mx}, ${my})`}
-                            style={{ cursor: 'pointer' }}
-                            onPointerDown={stopBoardGesture}
-                            onTouchStart={stopBoardGesture}
-                            onClick={(e) => {
-                              if (e.defaultPrevented) return;
-                              e.stopPropagation();
-                              setPendingEdge(isPendingEdge ? null : { row, col });
-                              setPendingVertex(null);
-                            }}
-                          />
-                      )}
-
-                      {isPendingEdge && canUseBuildControls && (
-                        <>
-                          <g
-                            style={{ cursor: 'pointer' }}
-                            onPointerDown={stopBoardGesture}
-                            onTouchStart={stopBoardGesture}
-                            onMouseEnter={() => setHoveredPriceButton(roadPriceKey)}
-                            onMouseLeave={() => setHoveredPriceButton(null)}
-                            onClick={(e) => {
-                              if (e.defaultPrevented) return;
-                              e.stopPropagation();
-                              requestBuildRoad(client, row, col);
-                              setPendingEdge(null);
-                            }}
-                          >
-                            <circle
-                              cx={popupx}
-                              cy={popupy}
-                              r={R * 0.18}
-                              fill="#2a5298"
-                              stroke="white"
-                              strokeWidth={Math.max(1, R * 0.02)}
-                            />
-                            <rect
-                              x={popupx - R * 0.12}
-                              y={popupy - R * 0.03}
-                              width={R * 0.24}
-                              height={R * 0.06}
-                              rx={R * 0.04}
-                              fill={colorStringToColorHex.get(myColor)}
-                              stroke="#2b2a2d"
-                              strokeWidth={Math.max(1, R * 0.015)}
-                              style={{ pointerEvents: 'none' }}
-                            />
-                          </g>
-                          {renderPricePopover(popupx, popupy - R * 0.42, ROAD_PRICE, roadPriceKey)}
-                        </>
-                      )}
-                    </g>
-                  );
-
-                })
-            )}
-
-            {vertexMatrix.flatMap((vertexRow, row) =>
-                vertexRow.map((vertex, col) => {
-                  const cx = getVertexPixelX(HEX_DX, vertexRow.length, col);
-                  const cy = getVertexPixelY(R, HEX_DY, row);
-
-                  const isPending = pendingVertex?.row === row && pendingVertex?.col === col;
-                  const house = vertex.house;
-                  const housePriceKey = `house-${row}-${col}`;
-                  const upgradePriceKey = `upgrade-${row}-${col}`;
-
-
-                  if (house) {
-                    const isSmall = house.houseType == 'SMALL';
-                    const houseColor = house.owner.color;
-                    let houseImage = null;
-                    if (isSmall) {
-                      houseImage = colorToSmallHouseImage.get(houseColor);
-                    } else {
-                      houseImage = colorToBigHouseImage.get(houseColor);
-                    }
-                    return (
-                      <g key={`vertex-${row}-${col}`}>
-                        <image
-                          href={houseImage}
-                          x={isSmall? cx - R * 0.24 : cx - R * 0.28}
-                          y={isSmall? cy - R * 0.34: cy - R * 0.40}
-                          width={isSmall? R * 0.52: R * 0.65}
-                          height={isSmall? R * 0.52: R * 0.65}
-                          style={{
-                            pointerEvents: isSmall && canUseBuildControls ? 'auto' : 'none',
-                            userSelect: 'none',
-                            cursor: isSmall && canUseBuildControls ? 'pointer' : 'default'
-                          }}
-                          onPointerDown={isSmall && canUseBuildControls ? stopBoardGesture : undefined}
-                          onTouchStart={isSmall && canUseBuildControls ? stopBoardGesture : undefined}
-                          onClick={(e) => {
-                            if (e.defaultPrevented) return;
-                            if(!isSmall) return;
-                            if(!canUseBuildControls) return;
-                            e.stopPropagation();
-                            setPendingVertex(isPending ? null : { row, col });
-                            setPendingEdge(null);
-                          }}
-                        />
-                        {isPending && isSmall && canUseBuildControls && (
-                            <>
-                              <g
-                                  style={{ cursor: 'pointer' }}
-                                  onPointerDown={stopBoardGesture}
-                                  onTouchStart={stopBoardGesture}
-                                  onMouseEnter={() => setHoveredPriceButton(upgradePriceKey)}
-                                  onMouseLeave={() => setHoveredPriceButton(null)}
-                                  onClick={(e) => {
-                                    if (e.defaultPrevented) return;
-                                    e.stopPropagation();
-                                    requestUpgradeHouse(client, row, col);
-                                    setPendingVertex(null);
-                                  }}
-                              >
-                                <circle
-                                    cx={cx}
-                                    cy={cy - R * 0.32}
-                                    r={R * 0.18}
-                                    fill="#2a5298"
-                                    stroke="white"
-                                    strokeWidth={Math.max(1, R * 0.02)}
-                                />
-                                <image
-                                    href={colorToBigHouseImage.get(myColor)}
-                                    x={cx - R * 0.13}
-                                    y={cy - R * 0.32 - R * 0.13}
-                                    width={R * 0.26}
-                                    height={R * 0.26}
-                                    style={{ pointerEvents: 'none', userSelect: 'none' }}
-                                />
-                              </g>
-                              {renderPricePopover(cx, cy - R * 0.74, UPGRADE_PRICE, upgradePriceKey)}
-                            </>
-                        )}
-
-                      </g>
-                    );
-                  }
-
-                  return (
-                    <g key={`vertex-${row}-${col}`}>
-                      {canUseBuildControls && (
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r={R * 0.09}
-                            fill="transparent"
-                            stroke="white"
-                            strokeWidth={Math.max(1, R * 0.025)}
-                            style={{ cursor: 'pointer' }}
-                            onPointerDown={stopBoardGesture}
-                            onTouchStart={stopBoardGesture}
-                            onClick={(e) => {
-                              if (e.defaultPrevented) return;
-                              e.stopPropagation();
-                              setPendingVertex(isPending ? null : { row, col });
-                              setPendingEdge(null);
-                            }}
-                          />
-                      )}
-
-                      {isPending && canUseBuildControls && (
-                        <>
-                          <g
-                            style={{ cursor: 'pointer' }}
-                            onPointerDown={stopBoardGesture}
-                            onTouchStart={stopBoardGesture}
-                            onMouseEnter={() => setHoveredPriceButton(housePriceKey)}
-                            onMouseLeave={() => setHoveredPriceButton(null)}
-                            onClick={(e) => {
-                              if (e.defaultPrevented) return;
-                              e.stopPropagation();
-                              requestBuildHouse(client, row, col);
-                              setPendingVertex(null);
-                            }}
-                          >
-                            <circle
-                              cx={cx}
-                              cy={cy - R * 0.32}
-                              r={R * 0.18}
-                              fill="#2a5298"
-                              stroke="white"
-                              strokeWidth={Math.max(1, R * 0.02)}
-                            />
-                            <image
-                              href={colorToSmallHouseImage.get(myColor)}
-                              x={cx - R * 0.13}
-                              y={cy - R * 0.32 - R * 0.13}
-                              width={R * 0.26}
-                              height={R * 0.26}
-                              style={{ pointerEvents: 'none', userSelect: 'none' }}
-                            />
-                          </g>
-                          {renderPricePopover(cx, cy - R * 0.74, HOUSE_PRICE, housePriceKey)}
-                        </>
-                      )}
-                    </g>
-                  );
-                })
-            )}
+            {mapLayer}
+            {interactiveLayer}
 
             {knightMoveRobberActive && hexMatrix.flatMap((hexRow, row) =>
                 hexRow.map((hex, col) => {
@@ -749,7 +429,8 @@ export default function Board({ client }: BoardProps) {
                     return null;
                   }
 
-                  const { cx, cy } = getHexPixelCenter(HEX_DX, HEX_DY, hexRow.length, row, col);
+                  const cx = -(hexRow.length - 1) / 2 * HEX_DX + col * HEX_DX;
+                  const cy = row * HEX_DY;
                   const hitAreaPoints = [
                     `${cx},${cy - HEX_H / 2}`,
                     `${cx + HEX_W / 2},${cy - HEX_H / 4}`,
@@ -786,6 +467,7 @@ export default function Board({ client }: BoardProps) {
                 })
             )}
 
+          </g>
           </g>
     </svg>
   );

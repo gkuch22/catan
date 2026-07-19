@@ -3,6 +3,7 @@
   --panel-border: 1px solid rgba(95, 50, 28, 0.18);
   --panel-shadow: 0 4px 10px rgba(16, 24, 32, 0.16);
   --panel-radius: 6px;
+  position: relative;
   width: 100vw;
   height: 100vh;
   display: grid;
@@ -12,6 +13,7 @@
   box-sizing: border-box;
   padding: 16px;
   overflow: visible;
+  isolation: isolate;
   background: #1a3a5c;
 }
 
@@ -33,30 +35,48 @@
   align-items: flex-start;
 }
 
+.game-layout__left-panels {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.game-layout__left-split {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
 .game-layout__right {
   align-items: stretch;
+}
+
+.game-layout__right-item {
+  display: contents;
+}
+
+.game-layout__mobile-tabs {
+  display: none;
+}
+
+.game-layout__mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: transparent;
 }
 
 .game-layout__board {
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  position: relative;
+  z-index: -1;
+  overflow: visible;
   border-radius: 8px;
-}
-
-.game-layout__trade-offers {
-  position: absolute;
-  left: 16px;
-  bottom: 102px;
-  width: 280px;
-  z-index: 35;
-  display: grid;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.game-layout__trade-offers > * {
-  pointer-events: auto;
 }
 
 .game-layout__floating-controls {
@@ -69,6 +89,21 @@
   padding: 0;
 }
 
+@media (min-width: 1121px) {
+  .game-layout {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .game-layout__floating-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    z-index: 30;
+    pointer-events: none;
+  }
+}
+
 .resource-panel,
 .building-bank-panel,
 .dev-panel,
@@ -79,7 +114,8 @@
 .req-offer,
 .reqd-offer,
 .timer-card,
-.dice-panel {
+.dice-panel,
+.control-panel-button {
   border: var(--panel-border) !important;
   border-radius: var(--panel-radius) !important;
   background: var(--panel-background) !important;
@@ -107,24 +143,98 @@
 
 @media (max-width: 760px) {
   .game-layout {
-    height: auto;
-    min-height: 100vh;
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(420px, 58vh) auto auto;
-    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 100dvh;
+    padding: 8px;
+    gap: 6px;
+    overflow: hidden;
   }
 
-  .game-layout__left,
-  .game-layout__right {
-    overflow: visible;
+  .game-layout__left {
+    order: 1;
+    flex: 0 0 auto;
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .game-layout__left-panels {
+    align-items: stretch;
+  }
+
+  .game-layout__left-split {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .game-layout__left-split > * {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .game-layout__board {
-    min-height: 420px;
+    order: 2;
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
-  .game-layout__trade-offers {
-    position: static;
-    width: 100%;
+  .game-layout__right {
+    order: 3;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .game-layout__right-item {
+    display: none;
+  }
+
+  .game-layout__right-item--active {
+    display: block;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+    z-index: 950;
+    max-height: min(58dvh, 460px);
+    overflow-y: auto;
+  }
+
+  .game-layout__floating-controls {
+    order: 4;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .game-layout__mobile-tabs {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    pointer-events: auto;
+  }
+
+  .game-layout__tab-button {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: var(--panel-border);
+    border-radius: var(--panel-radius);
+    background: var(--panel-background);
+    box-shadow: var(--panel-shadow);
+    color: #8f5f2c;
+    cursor: pointer;
+  }
+
+  .game-layout__tab-button--active {
+    border-color: rgba(167, 74, 20, 0.55);
+    color: #a74a14;
+    box-shadow: 0 0 0 2px rgba(167, 74, 20, 0.18), var(--panel-shadow);
   }
 }

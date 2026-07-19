@@ -3,13 +3,13 @@ import {useEffect, useState} from "react";
 import type {CSSProperties, MouseEvent} from "react";
 import {createPortal} from "react-dom";
 import "./DevPanel.css";
-import {useDevCards, useResources} from "../hooks.ts";
+import {useDevCards, useResources, useScoreboard} from "../hooks.ts";
+import {colorStringToColorHex} from "../board/mappings.ts";
 import {DevCard} from "../GeneralTypes.ts";
 import type {DevCard as DevCardType, TurnPhase} from "../GeneralTypes.ts";
 import {UseDevCardRequest} from "./messages/requests/UseDevCardRequest.ts";
 import {
   DROP_CARDS_TOPIC_URL,
-  GAME_BUY_DEV_CARD,
   EVENT_TOPIC_URL,
   GAME_DROP_CARDS,
   GAME_SYNC,
@@ -23,13 +23,12 @@ import {
   PLAYER_SYNC_TOPIC_SUFFIX,
   YEAR_OF_PLENTY_DEV_CARD_TOPIC_SUFFIX,
 } from "../control_pannel/GameConfig.ts";
-import type {Resource} from "../board/types.ts";
-import {resourceToResourceCardImage} from "../board/mappings.ts";
+import type {Color, ExchangeResource, Resource} from "../board/types.ts";
+import {Slot} from "../exchange-panel/ExchangePanel.tsx";
 import {MonopolyResourceRequest} from "./messages/requests/MonopolyResourceRequest.ts";
 import {YearOfPlentyResourceRequest} from "./messages/requests/YearOfPlentyResourceRequest.ts";
 import {KnightTakeResourceRequest} from "./messages/requests/KnightTakeResourceRequest.ts";
 import {DropCardsRequest} from "./messages/requests/DropCardsRequest.ts";
-import {BuyDevCardRequest} from "./messages/requests/BuyDevCardRequest.ts";
 import {EventType} from "../control_pannel/messages/responses/EventType.ts";
 import { applyTurnSnapshot, getTurnRequestMetadata } from "../turnSnapshot.ts";
 import type { GameSyncResponse } from "../control_pannel/messages/responses/GameSyncResponse.ts";
@@ -38,26 +37,14 @@ import victoryPointCardImage from "../assets/dev/victory_point.svg";
 import roadBuildingCardImage from "../assets/dev/road_building.svg";
 import monopolyCardImage from "../assets/dev/monopoly.svg";
 import yearOfPlentyCardImage from "../assets/dev/year_of_planty.svg";
-import devCardBackImage from "../assets/dev/card_back.svg";
 
-const MONOPOLY_RESOURCES: Resource[] = ["WOOD", "STONE", "WHEAT", "BRICK", "SHEEP"];
+const MONOPOLY_RESOURCES: ExchangeResource[] = ["WOOD", "STONE", "WHEAT", "BRICK", "SHEEP"];
 const ACTION_PHASES = new Set<TurnPhase>([
   "MONOPOLY_ACTION",
   "YEAR_OF_PLENTY_ACTION",
   "DROP_CARDS_ACTION",
   "KNIGHT_TAKE_RESOURCE_ACTION",
 ]);
-
-type PriceItem = {
-  resource: Exclude<Resource, "DESERT">;
-  count: number;
-};
-
-const DEV_CARD_PRICE: PriceItem[] = [
-  { resource: "WHEAT", count: 1 },
-  { resource: "STONE", count: 1 },
-  { resource: "SHEEP", count: 1 },
-];
 
 const devCardToImage = new Map<DevCardType, string>([
   [DevCard.KNIGHT, knightCardImage],
@@ -82,24 +69,6 @@ function labelDevCard(devCard: DevCardType) {
     .join(" ");
 }
 
-function PricePopover({ price }: { price: PriceItem[] }) {
-  const expandedPrice = price.flatMap((item) => Array.from({ length: item.count }, () => item.resource));
-
-  return (
-    <div className="price-popover" aria-hidden="true">
-      {expandedPrice.map((resource, index) => (
-        <span key={`${resource}-${index}`} className="price-popover-item">
-          <img
-            className="price-popover-image"
-            src={resourceToResourceCardImage.get(resource)}
-            alt=""
-          />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 interface DevPanelProps {
   client: Client | null;
 }
@@ -107,6 +76,7 @@ interface DevPanelProps {
 export default function DevPanel({ client }: DevPanelProps) {
   const devCards = useDevCards(client);
   const resources = useResources(client);
+  const players = useScoreboard(client);
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType | null>(null);
   const [devCardConfirmPosition, setDevCardConfirmPosition] = useState<{ left: number; top: number } | null>(null);
   const [monopolyPromptOpen, setMonopolyPromptOpen] = useState(false);
@@ -125,12 +95,6 @@ export default function DevPanel({ client }: DevPanelProps) {
   const resourceCount = (resource: Resource) => resources[resource] ?? 0;
   const totalResourceCards = MONOPOLY_RESOURCES.reduce((total, resource) => total + resourceCount(resource), 0);
   const dropCardsTargetCount = Math.floor(totalResourceCards / 2);
-  const selectedResourceCounts = (selectedResources: Resource[]) => MONOPOLY_RESOURCES
-    .map((resource) => ({
-      resource,
-      count: selectedResources.filter((selectedResource) => selectedResource === resource).length,
-    }))
-    .filter(({ count }) => count > 0);
 
   const closeActionPrompts = () => {
     setSelectedDevCard(null);
@@ -407,20 +371,7 @@ export default function DevPanel({ client }: DevPanelProps) {
     setSelectedDevCard(devCard);
     setDevCardConfirmPosition({
       left: Math.min(Math.max(rect.left + rect.width / 2, confirmHalfWidth + 8), window.innerWidth - confirmHalfWidth - 8),
-      top: Math.max(rect.top - 10, 8),
-    });
-  };
-
-  const buyDevCard = () => {
-    if (!client) return;
-
-    const playerId = localStorage.getItem("playerId") ?? "";
-    const { turnId, turnPhase } = getTurnRequestMetadata();
-    if (!playerId || !turnPhase) return;
-
-    client.publish({
-      destination: GAME_BUY_DEV_CARD,
-      body: JSON.stringify(new BuyDevCardRequest(playerId, turnId, turnPhase as TurnPhase)),
+      top: rect.bottom + 10,
     });
   };
 
@@ -524,190 +475,148 @@ export default function DevPanel({ client }: DevPanelProps) {
     setKnightTargetPlayerIds([]);
   };
 
-  if (!client && filteredDevCards.length === 0 && !monopolyPromptOpen && !yearOfPlentyPromptOpen && !dropCardsPromptOpen && knightTargetPlayerIds.length === 0) return null;
+  if (filteredDevCards.length === 0 && !monopolyPromptOpen && !yearOfPlentyPromptOpen && !dropCardsPromptOpen && knightTargetPlayerIds.length === 0) return null;
 
   return (
     <>
       <div className="dev-panel-shell">
         {monopolyPromptOpen && createPortal(
-          <div className="monopoly-resource-picker" role="dialog" aria-label="Choose Monopoly resource">
-            {MONOPOLY_RESOURCES.map((resource) => (
-              <button
-                key={resource}
-                className="monopoly-resource-button"
-                type="button"
-                onClick={() => selectMonopolyResource(resource)}
-                aria-label={resource}
-                title={resource}
-              >
-                <img
-                  className="monopoly-resource-image"
-                  src={resourceToResourceCardImage.get(resource)}
-                  alt=""
+          <div className="picker-window" role="dialog" aria-label="Choose Monopoly resource">
+            <div className="picker-window__title">Monopoly</div>
+
+            <div className="exchange-label">take all of one resource</div>
+            <div className="exchange-row">
+              {MONOPOLY_RESOURCES.map((resource) => (
+                <Slot
+                  key={resource}
+                  resource={resource}
+                  onClick={() => selectMonopolyResource(resource)}
                 />
-              </button>
-            ))}
+              ))}
+            </div>
           </div>,
-          document.body
+          document.getElementById("left-panels-anchor") ?? document.body
         )}
 
         {yearOfPlentyPromptOpen && createPortal(
-          <div className="year-of-plenty-picker" role="dialog" aria-label="Choose Year of Plenty resources">
-            <div className="resource-selection-stack">
-              <div className="year-of-plenty-resource-grid">
-                {MONOPOLY_RESOURCES.map((resource) => (
-                  <button
-                    key={resource}
-                    className="monopoly-resource-button"
-                    type="button"
-                    onClick={() => selectYearOfPlentyResource(resource)}
-                    disabled={yearOfPlentyResources.length >= 2}
-                    aria-label={resource}
-                    title={resource}
-                  >
-                    <img
-                      className="monopoly-resource-image"
-                      src={resourceToResourceCardImage.get(resource)}
-                      alt=""
-                    />
-                  </button>
-                ))}
-              </div>
-              <div className="selected-resource-grid selected-resource-grid--two">
-                {selectedResourceCounts(yearOfPlentyResources).map(({ resource, count }) => (
-                    <button
-                      key={`year-of-plenty-selected-${resource}`}
-                      className="selected-resource-button"
-                      type="button"
-                      onClick={() => unselectOneYearOfPlentyResource(resource)}
-                      aria-label={resource}
-                      title={resource}
-                    >
-                      <img
-                        className="monopoly-resource-image"
-                        src={resourceToResourceCardImage.get(resource)}
-                        alt=""
-                      />
-                      {count > 1 && (
-                        <span className="year-of-plenty-resource-count">
-                          {count}
-                        </span>
-                      )}
-                    </button>
-                ))}
-                {Array.from({ length: Math.max(0, 2 - selectedResourceCounts(yearOfPlentyResources).length) }, (_, index) => (
-                  <span key={`year-of-plenty-empty-${index}`} className="selected-resource-placeholder" />
-                ))}
-              </div>
+          <div className="picker-window" role="dialog" aria-label="Choose Year of Plenty resources">
+            <div className="picker-window__title">Take 2 resources</div>
+
+            <div className="exchange-label">from bank</div>
+            <div className="exchange-row">
+              {MONOPOLY_RESOURCES.map((resource) => (
+                <Slot
+                  key={resource}
+                  resource={resource}
+                  onClick={yearOfPlentyResources.length < 2 ? () => selectYearOfPlentyResource(resource) : undefined}
+                />
+              ))}
             </div>
+
+            <div className="exchange-label">taking</div>
+            <div className="exchange-row">
+              {MONOPOLY_RESOURCES.map((resource) => {
+                const selectedCount = yearOfPlentyResources.filter((selectedResource) => selectedResource === resource).length;
+                return (
+                  <Slot
+                    key={resource}
+                    resource={resource}
+                    count={selectedCount}
+                    hide={selectedCount <= 0}
+                    onClick={selectedCount > 0 ? () => unselectOneYearOfPlentyResource(resource) : undefined}
+                  />
+                );
+              })}
+            </div>
+
             <button
-              className="year-of-plenty-submit"
+              className="picker-window__submit"
               type="button"
               onClick={submitYearOfPlentyResources}
               disabled={yearOfPlentyResources.length !== 2}
             >
-              Submit
+              Take {yearOfPlentyResources.length}/2
             </button>
           </div>,
-          document.body
+          document.getElementById("left-panels-anchor") ?? document.body
         )}
 
         {dropCardsPromptOpen && totalResourceCards >= 8 && createPortal(
-          <div className="year-of-plenty-picker" role="dialog" aria-label="Drop resource cards">
-            <div className="resource-selection-stack">
-              <div className="year-of-plenty-resource-grid">
-                {MONOPOLY_RESOURCES.map((resource) => {
-                  const ownedCount = resourceCount(resource);
-                  const selectedCount = dropCardsResources.filter((selectedResource) => selectedResource === resource).length;
+          <div className="picker-window" role="dialog" aria-label="Discard resource cards">
+            <div className="picker-window__title">Discard {dropCardsTargetCount} cards</div>
 
-                  return (
-                    <button
-                      key={resource}
-                      className="monopoly-resource-button"
-                      type="button"
-                      onClick={() => selectDropCardResource(resource)}
-                      disabled={ownedCount === 0 || selectedCount >= ownedCount || dropCardsResources.length >= dropCardsTargetCount}
-                      aria-label={resource}
-                      title={resource}
-                    >
-                      <img
-                        className="monopoly-resource-image"
-                        src={resourceToResourceCardImage.get(resource)}
-                        alt=""
-                      />
-                      {ownedCount > 0 && (
-                        <span className="drop-cards-owned-count">
-                          {ownedCount}
-                        </span>
-                      )}
-                      {selectedCount > 0 && (
-                        <span className="year-of-plenty-resource-count">
-                          {selectedCount}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="selected-resource-grid">
-                {selectedResourceCounts(dropCardsResources).map(({ resource, count }) => (
-                  <button
-                    key={`drop-card-selected-${resource}`}
-                    className="selected-resource-button"
-                    type="button"
-                    onClick={() => unselectOneDropCardResource(resource)}
-                    aria-label={resource}
-                    title={resource}
-                  >
-                    <img
-                      className="monopoly-resource-image"
-                      src={resourceToResourceCardImage.get(resource)}
-                      alt=""
-                    />
-                    {count > 1 && (
-                      <span className="year-of-plenty-resource-count">
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                ))}
-                {Array.from({ length: Math.max(0, Math.min(5, dropCardsTargetCount) - selectedResourceCounts(dropCardsResources).length) }, (_, index) => (
-                  <span key={`drop-card-empty-${index}`} className="selected-resource-placeholder" />
-                ))}
-              </div>
+            <div className="exchange-label">your resources</div>
+            <div className="exchange-row">
+              {MONOPOLY_RESOURCES.map((resource) => {
+                const remaining = resourceCount(resource) - dropCardsResources.filter((selectedResource) => selectedResource === resource).length;
+                return (
+                  <Slot
+                    key={resource}
+                    resource={resource}
+                    count={remaining}
+                    hide={remaining <= 0}
+                    onClick={remaining > 0 ? () => selectDropCardResource(resource) : undefined}
+                  />
+                );
+              })}
             </div>
+
+            <div className="exchange-label">discarding</div>
+            <div className="exchange-row">
+              {MONOPOLY_RESOURCES.map((resource) => {
+                const selectedCount = dropCardsResources.filter((selectedResource) => selectedResource === resource).length;
+                return (
+                  <Slot
+                    key={resource}
+                    resource={resource}
+                    count={selectedCount}
+                    hide={selectedCount <= 0}
+                    onClick={selectedCount > 0 ? () => unselectOneDropCardResource(resource) : undefined}
+                  />
+                );
+              })}
+            </div>
+
             <button
-              className="year-of-plenty-submit"
+              className="picker-window__submit picker-window__submit--discard"
               type="button"
               onClick={submitDropCardsResources}
               disabled={dropCardsResources.length !== dropCardsTargetCount}
             >
-              {dropCardsResources.length}/{dropCardsTargetCount}
+              Discard {dropCardsResources.length}/{dropCardsTargetCount}
             </button>
           </div>,
-          document.body
+          document.getElementById("left-panels-anchor") ?? document.body
         )}
 
         {knightTargetPlayerIds.length > 0 && createPortal(
-          <div className="year-of-plenty-picker" role="dialog" aria-label="Choose Knight target">
-            <div className="year-of-plenty-resource-grid">
-              {knightTargetPlayerIds.map((targetPlayerId) => (
-                <button
-                  key={targetPlayerId}
-                  className="dev-card-slot"
-                  type="button"
-                  onClick={() => selectKnightTarget(targetPlayerId)}
-                  title={targetPlayerId}
-                >
-                  <span className="dev-card-name">{targetPlayerId}</span>
-                </button>
-              ))}
+          <div className="picker-window" role="dialog" aria-label="Choose player to steal from">
+            <div className="picker-window__title">Steal from</div>
+
+            <div className="exchange-label">choose a player</div>
+            <div className="knight-target-list">
+              {knightTargetPlayerIds.map((targetPlayerId) => {
+                const targetPlayer = players.find((player) => player.id === targetPlayerId);
+                const swatchColor = colorStringToColorHex.get(targetPlayer?.color as Color);
+                return (
+                  <button
+                    key={targetPlayerId}
+                    className="knight-target"
+                    type="button"
+                    onClick={() => selectKnightTarget(targetPlayerId)}
+                    title={targetPlayer?.name ?? targetPlayerId}
+                  >
+                    <span className="knight-target__swatch" style={{ background: swatchColor }} />
+                    <span className="knight-target__name">{targetPlayer?.name ?? targetPlayerId}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>,
-          document.body
+          document.getElementById("left-panels-anchor") ?? document.body
         )}
 
-        {(filteredDevCards.length > 0 || client) && (
+        {filteredDevCards.length > 0 && (
           <div className="dev-panel">
             {filteredDevCards.map(([devCard, count]) => (
               <div key={devCard} className="dev-card-item">
@@ -728,48 +637,32 @@ export default function DevPanel({ client }: DevPanelProps) {
                 </button>
 
                 {devCard !== DevCard.VICTORY_POINT && selectedDevCard === devCard && createPortal(
-                    <div
-                      className="dev-card-confirm"
-                      style={devCardConfirmPosition ? ({
-                        left: devCardConfirmPosition.left,
-                        top: devCardConfirmPosition.top,
-                      } satisfies CSSProperties) : undefined}
-                      role="group"
-                      aria-label={`Use ${devCard}`}
-                    >
-                      <p className="dev-card-confirm-description">
-                        {devCardDescriptions.get(devCard)}
-                      </p>
-                      <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
-                        X
-                      </button>
-                      <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
-                        v
-                      </button>
-                    </div>,
+                    <>
+                      <div className="dev-card-confirm-backdrop" onClick={rejectDevCardUse} />
+                      <div
+                        className="dev-card-confirm"
+                        style={devCardConfirmPosition ? ({
+                          left: devCardConfirmPosition.left,
+                          top: devCardConfirmPosition.top,
+                        } satisfies CSSProperties) : undefined}
+                        role="group"
+                        aria-label={`Use ${devCard}`}
+                      >
+                        <p className="dev-card-confirm-description">
+                          {devCardDescriptions.get(devCard)}
+                        </p>
+                        <button className="dev-card-confirm-button dev-card-confirm-button--reject" type="button" onClick={rejectDevCardUse} aria-label="Reject">
+                          ✕
+                        </button>
+                        <button className="dev-card-confirm-button dev-card-confirm-button--accept" type="button" onClick={acceptDevCardUse} aria-label="Accept">
+                          ✓
+                        </button>
+                      </div>
+                    </>,
                     document.body
                 )}
               </div>
             ))}
-
-            {client && (
-              <div className="dev-card-item dev-card-price-anchor">
-                <button
-                  className="dev-card-slot dev-card-slot--image"
-                  type="button"
-                  onClick={buyDevCard}
-                  aria-label="Buy development card"
-                  title="Buy development card"
-                >
-                  <img
-                    className="dev-card-image"
-                    src={devCardBackImage}
-                    alt=""
-                  />
-                </button>
-                <PricePopover price={DEV_CARD_PRICE} />
-              </div>
-            )}
           </div>
         )}
       </div>

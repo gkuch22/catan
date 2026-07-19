@@ -7,48 +7,61 @@
     border-radius: 4px;
     background: var(--panel-background, linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92)));
     box-shadow: var(--panel-shadow, 0 12px 28px rgba(16, 24, 32, 0.22));
-    padding: 6px;
+    padding: 8px;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     gap: 8px;
 }
 
 .logger-panel__title {
-    color: #5f321c;
+    color: #8f5f2c;
     font-family: 'Monaco', 'Courier New', monospace;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 900;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
+    text-align: center;
+    padding-bottom: 7px;
+    border-bottom: 1px solid rgba(95, 50, 28, 0.14);
 }
 
 .logger-panel__list {
     min-height: 0;
+    max-height: 208px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding-right: 2px;
+    scrollbar-width: none;
+}
+
+.logger-panel__list::-webkit-scrollbar {
+    display: none;
 }
 
 .logger-panel__entry {
     min-height: 0;
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: 12px minmax(0, 1fr);
-    gap: 7px;
-    padding: 7px;
-    border: 1px solid rgba(95, 50, 28, 0.12);
-    border-radius: 6px;
-    background: rgba(220, 216, 207, 0.72);
+    grid-template-columns: 4px minmax(0, 1fr);
+    gap: 9px;
+    padding: 7px 8px;
+    border: 1px solid rgba(95, 50, 28, 0.1);
+    border-radius: 7px;
+    background: linear-gradient(180deg, rgba(255, 252, 245, 0.9), rgba(236, 228, 213, 0.78));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
     overflow: visible;
 }
 
+.logger-panel__entry--latest {
+    border-color: rgba(167, 74, 20, 0.3);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0 1px rgba(167, 74, 20, 0.12);
+}
+
 .logger-panel__dot {
-    width: 9px;
-    height: 9px;
-    margin-top: 4px;
-    border: 1px solid rgba(95, 50, 28, 0.22);
-    border-radius: 50%;
+    align-self: stretch;
+    width: 4px;
+    border-radius: 999px;
     background: #7a6f61;
 }
 
@@ -70,42 +83,44 @@
 
 .logger-panel__body {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    overflow: visible;
-}
-
-.logger-panel__message {
     color: #3f2a1d;
     font-size: 12px;
-    font-weight: 800;
-    line-height: 1.25;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: left;
     overflow-wrap: anywhere;
     word-break: break-word;
+}
+
+.logger-panel__body::after {
+    content: '';
     display: block;
-    overflow: visible;
+    clear: both;
 }
 
 .logger-panel__meta {
-    color: #7a421f;
+    float: right;
+    margin-left: 10px;
+    margin-top: 1px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(95, 50, 28, 0.08);
+    color: #8f5f2c;
     font-family: 'Monaco', 'Courier New', monospace;
-    font-size: 9px;
+    font-size: 8px;
     font-weight: 800;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
+    white-space: nowrap;
 }
 
 @media (max-width: 760px) {
     .logger-panel {
         width: 100%;
-        max-height: 150px;
+        max-height: 160px;
     }
 
     .logger-panel__entry {
-        max-height: none;
-    }
-
-    .logger-panel__message {
         max-height: none;
     }
 }

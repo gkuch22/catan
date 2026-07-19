@@ -1,10 +1,10 @@
 .building-bank-panel {
-    height: 76px;
     display: grid;
-    grid-template-columns: repeat(3, 54px);
+    grid-auto-flow: column;
+    grid-auto-columns: 44px;
     align-items: center;
-    gap: 4px;
-    padding: 5px 6px;
+    gap: 8px;
+    padding: 8px;
     border: var(--panel-border, 1px solid rgba(255, 255, 255, 0.16));
     border-radius: 8px;
     background: var(--panel-background, linear-gradient(180deg, rgba(255, 251, 241, 0.94), rgba(238, 226, 202, 0.92)));
@@ -13,31 +13,32 @@
 
 .building-bank-panel__slot {
     position: relative;
-    width: 54px;
-    height: 62px;
+    width: 44px;
+    height: 48px;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
 .building-bank-panel__image {
-    max-width: 44px;
-    max-height: 44px;
+    max-width: 34px;
+    max-height: 34px;
     object-fit: contain;
     display: block;
 }
 
-.building-bank-panel__slot--roads .building-bank-panel__image {
-    width: 50px;
-    max-width: 50px;
+.building-bank-panel__road {
+    width: 42px;
+    height: 42px;
+    display: block;
 }
 
 .building-bank-panel__count {
     position: absolute;
-    right: 4px;
-    bottom: 2px;
-    width: 18px;
-    height: 18px;
+    right: 2px;
+    bottom: 1px;
+    width: 16px;
+    height: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -45,14 +46,62 @@
     background: linear-gradient(180deg, rgba(255, 251, 241, 0.96), rgba(238, 226, 202, 0.94));
     color: #6f3e13;
     font-family: Monaco, "Courier New", monospace;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 900;
+}
+
+.building-bank-panel__buy-button {
+    width: 28px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    box-shadow: 0 5px 10px rgba(16, 24, 32, 0.18);
+    transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.building-bank-panel__buy-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 7px 14px rgba(16, 24, 32, 0.24);
+}
+
+.building-bank-panel__buy-button:focus-visible {
+    outline: 2px solid #2e7d68;
+    outline-offset: 2px;
+}
+
+.building-bank-panel__buy-image {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
 }
 
 @media (max-width: 760px) {
     .building-bank-panel {
-        width: max-content;
-        min-width: max-content;
-        flex: 0 0 auto;
+        width: 100%;
+        justify-content: center;
+        grid-auto-columns: 40px;
+    }
+
+    .building-bank-panel__slot {
+        width: 40px;
+        height: 44px;
+    }
+
+    .building-bank-panel__image {
+        max-width: 30px;
+        max-height: 30px;
+    }
+
+    .building-bank-panel__road {
+        width: 34px;
+        height: 34px;
+    }
+
+    .building-bank-panel__buy-button {
+        width: 26px;
+        height: 36px;
     }
 }

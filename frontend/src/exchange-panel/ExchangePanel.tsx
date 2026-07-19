@@ -13,6 +13,8 @@ import {
   useScoreboard
 } from "../hooks.ts";
 import {EXCHANGE_RESOURCES, type ExchangeResource, type Resource} from "../board/types.ts";
+import RequestingExchangePanel from './RequestingExchangePanel.tsx';
+import RequestedExchangePanel from './RequestedExchangePanel.tsx';
 import './ExchangePanel.css';
 
 const EMPTY: Record<ExchangeResource, number> = { WOOD: 0, STONE: 0, WHEAT: 0, BRICK: 0, SHEEP: 0 };
@@ -87,16 +89,18 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
   }
 
   return (
-      <>
+      <div className="exchange-panel-root">
         <img
             src={buttonExchange}
             alt="exchange"
+            title="Exchange resources"
             onClick={isMyTurn ? handleOpen : undefined}
             className="exchange-toggle"
         />
 
         {open && (
-            <div className="exchange-overlay" onClick={handleClose}>
+            <>
+              <div className="exchange-backdrop" onClick={handleClose} />
               <div className="exchange-panel" onClick={e => e.stopPropagation()}>
 
                 <div className="exchange-header">
@@ -129,7 +133,7 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
                   })}
                 </div>
 
-                <div className="exchange-label">pick resource</div>
+                <div className="exchange-label">pick resources</div>
                 <div className="exchange-row">
                   {EXCHANGE_RESOURCES.map(r => (
                       <Slot key={r} resource={r} onClick={() => addRequesting(r)} />
@@ -152,8 +156,13 @@ export default function ExchangePanel({ client }: ExchangePanelProps) {
                 </div>
 
               </div>
-            </div>
+            </>
         )}
-      </>
+
+        <div className="exchange-offers" aria-label="Trade offers">
+          <RequestingExchangePanel client={client} />
+          <RequestedExchangePanel client={client} />
+        </div>
+      </div>
   );
 }

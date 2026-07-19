@@ -31,26 +31,26 @@ export default function LoggerPanel({ client }: LoggerPanelProps) {
 
   return (
     <aside className="logger-panel" aria-label="Game log">
-      <div className="logger-panel__title">Log</div>
+      <div className="logger-panel__title">Logs</div>
 
       <div className="logger-panel__list" ref={listRef}>
-        {logs.map((entry) => (
-          <LogEntry key={entry.id ?? entry.sequence} entry={entry} />
+        {logs.map((entry, index) => (
+          <LogEntry key={entry.id ?? entry.sequence} entry={entry} isLatest={index === logs.length - 1} />
         ))}
       </div>
     </aside>
   );
 }
 
-function LogEntry({ entry }: { entry: GameLogEntry }) {
+function LogEntry({ entry, isLatest }: { entry: GameLogEntry; isLatest: boolean }) {
   const colorClass = getPlayerColorClass(entry);
 
   return (
-    <article className="logger-panel__entry">
+    <article className={`logger-panel__entry ${isLatest ? "logger-panel__entry--latest" : ""}`}>
       <div className={`logger-panel__dot ${colorClass}`} />
       <div className="logger-panel__body">
-        <div className="logger-panel__message">{entry.message}</div>
-        <div className="logger-panel__meta">Turn {entry.turnId}</div>
+        {entry.message}
+        <span className="logger-panel__meta">Turn {entry.turnId}</span>
       </div>
     </article>
   );
