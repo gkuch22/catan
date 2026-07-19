@@ -1,5 +1,6 @@
 package com.catanteam.catan.service;
 
+import java.net.DatagramSocket;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -14,6 +15,11 @@ import com.catanteam.catan.model.LobbyModels.LobbyMessages.responses.LobbyShareI
 
 @Service
 public class NetworkInfoService {
+    private static final String[] VIRTUAL_NAME_HINTS = {
+        "vethernet", "hyper-v", "virtualbox", "vmware", "docker",
+        "wsl", "tailscale", "zerotier", "npcap", "tap-", "ppp",
+    };
+
     private final int serverPort;
 
     public NetworkInfoService(@Value("${server.port:8080}") int serverPort) {
@@ -27,11 +33,28 @@ public class NetworkInfoService {
     }
 
     private Optional<String> resolveHost() {
+        return resolveHostByOutboundRoute().or(this::resolveHostByInterfaceScan);
+    }
+
+    private Optional<String> resolveHostByOutboundRoute() {
+        try (DatagramSocket socket = new DatagramSocket()) {
+            socket.connect(InetAddress.getByName("8.8.8.8"), 53);
+            InetAddress local = socket.getLocalAddress();
+            if (local instanceof Inet4Address && !local.isAnyLocalAddress() && !local.isLoopbackAddress()) {
+                return Optional.of(local.getHostAddress());
+            }
+        } catch (Exception e) {
+        }
+        return Optional.empty();
+    }
+
+    private Optional<String> resolveHostByInterfaceScan() {
         try {
             Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
             while (interfaces.hasMoreElements()) {
                 NetworkInterface networkInterface = interfaces.nextElement();
-                if (!networkInterface.isUp() || networkInterface.isLoopback() || networkInterface.isVirtual()) {
+                if (!networkInterface.isUp() || networkInterface.isLoopback() || networkInterface.isVirtual()
+                        || looksVirtual(networkInterface)) {
                     continue;
                 }
 
@@ -51,5 +74,15 @@ public class NetworkInfoService {
         }
 
         return Optional.empty();
+    }
+
+    private boolean looksVirtual(NetworkInterface networkInterface) {
+        String name = (networkInterface.getName() + " " + networkInterface.getDisplayName()).toLowerCase();
+        for (String hint : VIRTUAL_NAME_HINTS) {
+            if (name.contains(hint)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
