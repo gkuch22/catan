@@ -56,15 +56,6 @@
         overflow: visible;
     }
 
-    .dev-card-slot {
-        min-width: 78px;
-        height: 46px;
-        padding: 6px 20px 6px 8px;
-    }
-
-    .dev-card-name {
-        font-size: 10px;
-    }
 }
 
 .dev-card-item {
@@ -181,7 +172,7 @@
 
 .dev-card-confirm {
     position: fixed;
-    transform: translate(calc(-40%), -100%);
+    transform: translate(calc(-40%), 0);
     z-index: 120;
     width: 190px;
     border: var(--panel-border, 1px solid rgba(95, 50, 28, 0.18));
@@ -601,4 +592,52 @@
     height: 100%;
     object-fit: cover;
     display: block;
+}
+
+@media (max-width: 760px) {
+    .dev-panel-shell {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .dev-panel {
+        width: 100%;
+        max-width: 100%;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 24px;
+        justify-content: center;
+        gap: 9px;
+        padding: 8px 16px;
+        overflow-x: auto;
+    }
+
+    .dev-card-item {
+        width: 24px;
+    }
+
+    .dev-card-slot--image {
+        width: 27px;
+        min-width: 27px;
+        height: 41px;
+    }
+
+    .dev-card-count {
+        right: -3px;
+        bottom: 1px;
+        width: 12px;
+        height: 12px;
+        font-size: 8px;
+    }
+}
+
+@media (max-width: 760px) {
+    .picker-window {
+        left: calc(50vw - 8px);
+        transform: translateX(-50%);
+    }
+
+    .dev-card-confirm {
+        transform: translate(calc(-58%), 0);
+    }
 }

@@ -32,7 +32,6 @@
 .timer-card {
   min-width: 132px;
   padding: 8px 12px 10px;
-  border-radius: 14px;
 }
 
 .timer-label {
@@ -58,8 +57,11 @@
 .dice-panel {
   min-width: auto;
   margin-left: 1px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 8px;
-  border-radius: 18px;
   text-align: center;
   color: #24343f;
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
@@ -188,7 +190,6 @@
   justify-content: center;
   background: #fffbf1;
   border: 1px solid rgba(95, 50, 28, 0.18);
-  border-radius: 6px;
   padding: 10px 16px;
   font-size: 11px;
   font-weight: 800;
@@ -244,7 +245,7 @@
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .control-panel-footer {
     gap: 8px;
     padding: 8px 10px 10px;
@@ -264,7 +265,6 @@
   .timer-card {
     min-width: 108px;
     padding: 7px 10px 8px;
-    border-radius: 14px;
   }
 
   .timer-label {
@@ -278,7 +278,6 @@
 
   .dice-panel {
     padding: 6px;
-    border-radius: 14px;
   }
 
   .dice-panel__tray {
@@ -299,9 +298,42 @@
   }
 
   .control-panel-button {
-    align-self: center;
     padding: 9px 12px;
-    border-radius: 12px;
     font-size: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .control-panel-footer {
+    gap: 6px;
+  }
+
+  .timer-card {
+    min-width: 84px;
+    padding: 6px 8px 7px;
+  }
+
+  .timer-label {
+    font-size: 7px;
+  }
+
+  .timer-display {
+    font-size: 20px;
+  }
+
+  .dice-panel {
+    padding: 5px;
+  }
+
+  .dice-face {
+    width: 30px;
+    height: 30px;
+    padding: 4px;
+  }
+
+  .control-panel-button {
+    padding: 8px 9px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
   }
 }

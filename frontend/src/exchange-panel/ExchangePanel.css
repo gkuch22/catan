@@ -182,3 +182,11 @@
         height: clamp(36px, 11vw, 42px);
     }
 }
+
+@media (max-width: 760px) {
+    .exchange-offers,
+    .exchange-panel {
+        left: calc(50vw - 8px);
+        transform: translateX(-50%);
+    }
+}

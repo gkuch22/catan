@@ -371,7 +371,7 @@ export default function DevPanel({ client }: DevPanelProps) {
     setSelectedDevCard(devCard);
     setDevCardConfirmPosition({
       left: Math.min(Math.max(rect.left + rect.width / 2, confirmHalfWidth + 8), window.innerWidth - confirmHalfWidth - 8),
-      top: Math.max(rect.top - 10, 8),
+      top: rect.bottom + 10,
     });
   };
 

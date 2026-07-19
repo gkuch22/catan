@@ -80,8 +80,28 @@
 
 @media (max-width: 760px) {
     .building-bank-panel {
-        width: max-content;
-        min-width: max-content;
-        flex: 0 0 auto;
+        width: 100%;
+        justify-content: center;
+        grid-auto-columns: 40px;
+    }
+
+    .building-bank-panel__slot {
+        width: 40px;
+        height: 44px;
+    }
+
+    .building-bank-panel__image {
+        max-width: 30px;
+        max-height: 30px;
+    }
+
+    .building-bank-panel__road {
+        width: 34px;
+        height: 34px;
+    }
+
+    .building-bank-panel__buy-button {
+        width: 26px;
+        height: 36px;
     }
 }
