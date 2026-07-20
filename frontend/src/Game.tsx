@@ -10,6 +10,7 @@ import LoggerPanel from "./logger-panel/LoggerPanel.tsx";
 import BankPanel from "./bank-panel/BankPanel.tsx";
 import BuildingBankPanel from "./building_bank_panel/buildingbank.tsx";
 import {BankIcon, LogsIcon, ScoreboardIcon} from "./mobile-panel-icons.tsx";
+import * as GameConfig from "./control_pannel/GameConfig.ts";
 import "./Game.css";
 
 type MobilePanel = "bank" | "scoreboard" | "logs" | null;
@@ -21,6 +22,7 @@ export default function Game() {
   const [shareHost, setShareHost] = useState("");
   const [isConnectionOpen, setIsConnectionOpen] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState("");
+  const [exitStatus, setExitStatus] = useState<"idle" | "closed" | "error">("idle");
   const connected = Boolean(client);
 
   useEffect(() => {
@@ -77,6 +79,16 @@ export default function Game() {
     setMobilePanel((current) => (current === panel ? null : panel));
   };
 
+  const handleExit = () => {
+    if (!client?.connected) {
+      setExitStatus("error");
+      return;
+    }
+
+    client.publish({ destination: GameConfig.GAME_EXIT, body: "{}" });
+    setExitStatus("closed");
+  };
+
   const itemClass = (panel: MobilePanel) =>
     `game-layout__right-item${mobilePanel === panel ? " game-layout__right-item--active" : ""}`;
 
@@ -96,12 +108,19 @@ export default function Game() {
         </aside>
 
         <main className="game-layout__board" aria-label="Catan board">
-          <button
-            type="button"
+          <div
+            role="button"
+            tabIndex={0}
             className="game-layout__connection-chip"
             aria-label={`Connection status ${connected ? "connected" : "connecting"}`}
             aria-expanded={isConnectionOpen}
             onClick={() => setIsConnectionOpen((current) => !current)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setIsConnectionOpen((current) => !current);
+              }
+            }}
           >
             <span className={`game-layout__connection-dot${connected ? "" : " game-layout__connection-dot--offline"}`} />
             <span className="game-layout__connection-label">{connected ? "Online" : "Connecting"}</span>
@@ -121,9 +140,17 @@ export default function Game() {
                     <QRCodeSVG value={shareUrl} size={120} level="M" includeMargin />
                   </div>
                 )}
+                <button
+                  type="button"
+                  className={`game-layout__connection-exit${exitStatus === "error" ? " game-layout__connection-exit--error" : ""}`}
+                  onClick={handleExit}
+                  disabled={exitStatus === "closed"}
+                >
+                  {exitStatus === "closed" ? "Closed" : "Exit"}
+                </button>
               </div>
             )}
-          </button>
+          </div>
           <Board client={client} />
         </main>
 

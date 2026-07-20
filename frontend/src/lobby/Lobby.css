@@ -129,6 +129,8 @@
 .share-card {
   margin-top: 18px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 12px;
   padding: 14px;
   border: 1px dashed rgba(231, 203, 158, 0.18);
@@ -197,6 +199,12 @@
   color: #6a5338;
 }
 
+.share-qr-actions {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+
 .qr-wrapper {
   display: flex;
   justify-content: center;
@@ -206,6 +214,19 @@
   background: #ffffff;
   border: 1px solid #e8dcc5;
   width: fit-content;
+}
+
+.lobby-exit-button {
+  width: 100%;
+  max-width: 180px;
+  border: 1px solid rgba(188, 154, 104, 0.65) !important;
+  background: rgba(240, 229, 206, 0.95) !important;
+  color: #5a4329 !important;
+  box-shadow: none !important;
+}
+
+.lobby-exit-button:disabled {
+  opacity: 0.76;
 }
 
 .players-head {
@@ -292,6 +313,22 @@
 
   .card {
     padding: 18px;
+  }
+
+  .share-card {
+    grid-template-columns: 1fr;
+  }
+
+  .share-qr-actions {
+    justify-items: stretch;
+  }
+
+  .qr-wrapper {
+    justify-self: center;
+  }
+
+  .lobby-exit-button {
+    max-width: none;
   }
 
   .players-head {

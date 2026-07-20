@@ -20,6 +20,7 @@ function Lobby() {
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null)
   const [connected, setConnected] = useState(false)
   const [statusMessage, setStatusMessage] = useState('Connecting to lobby server...')
+  const [exitStatus, setExitStatus] = useState<'idle' | 'closed' | 'error'>('idle')
   const lobbySocketRef = useRef<LobbySocket | null>(null)
   const currentPlayerIdRef = useRef<string | null>(null)
   const pendingJoinNameRef = useRef<string | null>(null)
@@ -261,6 +262,16 @@ function Lobby() {
     publish(LobbyConfig.LOBBY_START_URL, new AbstractRequest(currentPlayer.id))
   }
 
+  const handleExit = () => {
+    if (lobbySocketRef.current?.publish(LobbyConfig.SERVER_EXIT_URL, new AbstractRequest(currentPlayerId ?? ''))) {
+      setExitStatus('closed')
+      return
+    }
+
+    setExitStatus('error')
+    setStatusMessage('Could not send exit request')
+  }
+
   const canStart = useMemo(() => players.length >= 1 && players.every((player) => player.ready), [players])
 
   return (
@@ -322,8 +333,18 @@ function Lobby() {
               </div>
               <p className="share-hint">Scan the QR code or open the address on the same network.</p>
             </div>
-            <div className="qr-wrapper">
-              <QRCodeSVG value={shareUrl} size={180} level="M" includeMargin />
+            <div className="share-qr-actions">
+              <div className="qr-wrapper">
+                <QRCodeSVG value={shareUrl} size={180} level="M" includeMargin />
+              </div>
+              <button
+                type="button"
+                className="lobby-exit-button"
+                onClick={handleExit}
+                disabled={exitStatus === 'closed'}
+              >
+                {exitStatus === 'closed' ? 'Closed' : 'Exit'}
+              </button>
             </div>
           </div>
         )}
