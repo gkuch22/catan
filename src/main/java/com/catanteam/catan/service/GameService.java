@@ -45,6 +45,7 @@ import com.catanteam.catan.model.game_models.messages.responses.GeneralResponse;
 import com.catanteam.catan.model.game_models.TurnModels.TurnState;
 import com.catanteam.catan.model.game_models.TurnModels.TurnPhase;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.List;
@@ -71,6 +72,7 @@ import static com.catanteam.catan.model.board_models.BoardConstants.PLAYER_COLOR
 @Service
 public class GameService {
     private static final String SCOREBOARD_TOPIC_PREFIX = "/game/scoreboard/";
+    private static final Duration FINISH_SHUTDOWN_DELAY = Duration.ofMinutes(1);
 
     private interface GameCommand {
         void execute();
@@ -83,6 +85,7 @@ public class GameService {
     private final DevCardOrginizer devCardOrginizer;
     private final DevBank devCardBank;
     private final GameLogService gameLogService;
+    private final GameShutdownService shutdownService;
 
     private final BlockingQueue<GameCommand> commandQueue = new LinkedBlockingQueue<>();
     private final Set<String> readyPlayers;
@@ -95,13 +98,15 @@ public class GameService {
         SimpMessagingTemplate simpMessagingTemplate,
         GameState state, BoardService boardService,
         DevCardOrginizer orginizer,
-        GameLogService gameLogService
+        GameLogService gameLogService,
+        GameShutdownService shutdownService
     ) {
         this.gameState = state;
         this.boardService = boardService;
         this.turnEvents = new ArrayList<>();
         this.simpMessagingTemplate = simpMessagingTemplate;
         this.gameLogService = gameLogService;
+        this.shutdownService = shutdownService;
         this.readyPlayers = new HashSet<>();
         this.gameLoopThread = null;
         this.devCardOrginizer = orginizer;
@@ -122,7 +127,14 @@ public class GameService {
         BoardService boardService,
         DevCardOrginizer orginizer
     ) {
-        this(simpMessagingTemplate, state, boardService, orginizer, new GameLogService(simpMessagingTemplate, state));
+        this(
+            simpMessagingTemplate,
+            state,
+            boardService,
+            orginizer,
+            new GameLogService(simpMessagingTemplate, state),
+            GameShutdownService.noop()
+        );
     }
 
     private GameContext getGameContext(){
@@ -174,6 +186,7 @@ public class GameService {
 
     public synchronized void copyPlayersToGameState(PlayerLobbyState[] players) {
         log.info("copying {} players to game state", players.length);
+        this.shutdownService.cancelScheduledShutdown();
         this.gameState.resetPublicEventSequence();
         Map<String, Player> playerMap = new ConcurrentHashMap<>();
         List<Color> colors = getPlayerColors(players.length);
@@ -198,6 +211,14 @@ public class GameService {
 
     public synchronized GameStage getGameStage() {
         return this.gameState.getStage();
+    }
+
+    public synchronized long getFinishedAtMs() {
+        return this.gameState.getFinishedAtMs();
+    }
+
+    public long getFinishShutdownDelayMs() {
+        return FINISH_SHUTDOWN_DELAY.toMillis();
     }
 
     private List<Color> getPlayerColors(int playerCount) {
@@ -1280,6 +1301,7 @@ public class GameService {
             winningPlayer.getId()
         );
         log.info("game finished: winner={}, totalPoints={}", winningPlayer.getName(), getTotalPoints(winningPlayer));
+        this.shutdownService.scheduleShutdown(FINISH_SHUTDOWN_DELAY, "game finished");
 
         Thread loopThread = this.gameLoopThread;
         if (loopThread != null) {
@@ -1287,6 +1309,10 @@ public class GameService {
         }
 
         return true;
+    }
+
+    public void shutdownGameProcess(String reason) {
+        this.shutdownService.shutdownNow(reason);
     }
 
 

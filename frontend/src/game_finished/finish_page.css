@@ -1,4 +1,5 @@
 .finish-page {
+  position: relative;
   min-height: 100vh;
   display: grid;
   grid-template-rows: minmax(240px, 36vh) 1fr;
@@ -51,6 +52,53 @@
   font-size: 1.15rem;
   font-weight: 700;
   color: #dbeafe;
+}
+
+.finish-page__actions {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 10;
+  display: grid;
+  justify-items: end;
+  gap: 7px;
+  max-width: min(260px, calc(100vw - 36px));
+}
+
+.finish-page__exit-button {
+  min-width: 120px;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #17324a;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.22);
+}
+
+.finish-page__exit-button:hover:not(:disabled),
+.finish-page__exit-button:focus-visible:not(:disabled) {
+  background: #fde68a;
+}
+
+.finish-page__exit-button:disabled {
+  cursor: wait;
+  opacity: 0.74;
+}
+
+.finish-page__shutdown-note {
+  margin: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.34);
+  color: #dbeafe;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: right;
 }
 
 .finish-page__scoreboard {
@@ -159,7 +207,38 @@
 
 @media (max-width: 640px) {
   .finish-page {
-    grid-template-rows: minmax(220px, 32vh) 1fr;
+    grid-template-rows: minmax(250px, 34vh) 1fr;
+  }
+
+  .finish-page__header {
+    padding-top: 86px;
+  }
+
+  .finish-page__actions {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
+    align-items: center;
+    justify-items: stretch;
+    max-width: none;
+    padding: 8px;
+    border: 1px solid rgba(226, 232, 240, 0.22);
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.38);
+    backdrop-filter: blur(10px);
+  }
+
+  .finish-page__exit-button {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .finish-page__shutdown-note {
+    padding: 0;
+    background: transparent;
+    font-size: 0.78rem;
+    text-align: right;
   }
 
   .finish-page__scoreboard {
