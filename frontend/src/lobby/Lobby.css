@@ -1,26 +1,24 @@
 .lobby-shell {
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  color: #2f2213;
+  color: #3d2a13;
   min-height: 100vh;
-  height: 100vh;
+  min-height: 100dvh;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  padding: 28px;
-  background:
-    radial-gradient(circle at 8% 12%, rgba(255, 180, 120, 0.25), transparent 40%),
-    radial-gradient(circle at 88% 86%, rgba(88, 190, 160, 0.2), transparent 36%),
-    linear-gradient(160deg, #f8f4e8 0%, #efe7d4 60%, #f4eee0 100%);
+  grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 0.95fr);
+  gap: 28px;
+  padding: 32px;
+  background-color: #f6efd9;
   box-sizing: border-box;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: visible;
+  position: relative;
 }
 
-@media (max-width: 900px) {
-  .lobby-shell {
-    grid-template-columns: 1fr;
-    padding: 18px;
-  }
+.lobby-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, rgba(255, 247, 232, 0.16) 0%, rgba(255, 255, 255, 0.06) 60%, rgba(247, 236, 213, 0.12) 100%);
+  pointer-events: none;
 }
 
 .lobby-shell,
@@ -28,23 +26,29 @@
   box-sizing: border-box;
 }
 
+.lobby-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
 .card {
-  border-radius: 18px;
-  border: 1px solid #d3c8b4;
-  background: rgba(255, 252, 246, 0.9);
-  box-shadow: 0 14px 34px rgba(87, 66, 32, 0.12);
+  border-radius: 24px;
+  border: 1px solid rgba(196, 162, 110, 0.12);
+  background: rgba(255, 248, 236, 0.3);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 24px rgba(101, 74, 40, 0.08);
   padding: 24px;
 }
 
 .card-join h1 {
   margin: 0 0 8px;
   font-size: clamp(1.8rem, 3vw, 2.4rem);
-  color: #2f2213;
+  color: #6d4320;
 }
 
 .subtitle {
   margin: 0 0 10px;
-  color: #6a5338;
+  color: #7b5732;
 }
 
 .conn {
@@ -54,11 +58,11 @@
 }
 
 .conn.ok {
-  color: #1d6d3a;
+  color: #2f7a3d;
 }
 
 .conn.bad {
-  color: #a33b31;
+  color: #b24b3a;
 }
 
 .join-form {
@@ -69,20 +73,21 @@
 .join-form label {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #3f2f1d;
+  color: #5d3a21;
 }
 
 .join-form input {
   height: 44px;
   border-radius: 10px;
-  border: 1px solid #cbbda4;
+  border: 1px solid rgba(231, 203, 158, 0.35);
   padding: 0 14px;
   font-size: 1rem;
-  background: #fffdf8;
+  background: rgba(255, 248, 232, 0.95);
+  color: #2d1f10;
 }
 
 .join-form input:focus {
-  outline: 2px solid #c0822f;
+  outline: 2px solid #f0b15b;
   outline-offset: 1px;
 }
 
@@ -94,12 +99,14 @@
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
-  background: linear-gradient(180deg, #c88731 0%, #b2711f 100%);
+  background: linear-gradient(180deg, #e0a24b 0%, #b77223 100%);
   color: #fff;
+  transition: transform 120ms ease, box-shadow 120ms ease;
 }
 
 .lobby-shell button:hover:not(:disabled) {
-  filter: brightness(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
 }
 
 .lobby-shell button:disabled {
@@ -108,15 +115,15 @@
 }
 
 .lobby-shell .ghost {
-  background: #f0e5ce;
+  background: rgba(239, 227, 200, 0.95);
   color: #5a4329;
-  border: 1px solid #d2bf9a;
+  border: 1px solid rgba(188, 154, 104, 0.65);
 }
 
 .joined {
   display: grid;
   gap: 10px;
-  color: #3f2f1d;
+  color: #4a3017;
 }
 
 .share-card {
@@ -124,9 +131,10 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px dashed #d6c2a0;
+  border: 1px dashed rgba(231, 203, 158, 0.18);
   border-radius: 14px;
-  background: #fffdf8;
+  background: rgba(255, 248, 232, 0.3);
+  color: #3d2a13;
 }
 
 .share-copy {
@@ -159,8 +167,8 @@
 }
 
 .share-copy .copy-button {
-  border: 1px solid #d2bf9a;
-  background: #f0e5ce;
+  border: 1px solid rgba(188, 154, 104, 0.65);
+  background: rgba(240, 229, 206, 0.95);
   color: #5a4329;
   border-radius: 8px;
   height: 24px;
@@ -210,7 +218,7 @@
 
 .players-head h2 {
   margin: 0;
-  color: #2f2213;
+  color: #6d4320;
   font-size: clamp(1.2rem, 2.2vw, 1.6rem);
 }
 
@@ -228,28 +236,28 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid #dbcdb6;
+  border: 1px solid rgba(196, 162, 110, 0.12);
   border-radius: 12px;
-  background: #fffefb;
+  background: rgba(255, 250, 241, 0.28);
 }
 
 .player-row label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #4d3a26;
+  color: #5d3a21;
   font-weight: 600;
 }
 
 .player-row input[type='checkbox'] {
   width: 18px;
   height: 18px;
-  accent-color: #c27c24;
+  accent-color: #e0a24b;
 }
 
 .name {
   margin: 0;
-  color: #2f2213;
+  color: #4a3017;
   font-weight: 700;
 }
 
@@ -267,10 +275,10 @@
 .empty {
   padding: 16px;
   text-align: center;
-  color: #67533b;
-  border: 1px dashed #d3c2a8;
+  color: #6a4c2a;
+  border: 1px dashed rgba(196, 162, 110, 0.16);
   border-radius: 12px;
-  background: rgba(255, 250, 242, 0.9);
+  background: rgba(255, 250, 242, 0.24);
 }
 
 @media (max-width: 900px) {
@@ -278,6 +286,8 @@
     grid-template-columns: 1fr;
     padding: 16px;
     gap: 16px;
+    min-height: auto;
+    align-content: start;
   }
 
   .card {

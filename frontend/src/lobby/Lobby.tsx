@@ -12,7 +12,7 @@ import type { LeaveResponse } from './LobbyMessages/Responses/LeaveResponse.ts'
 import type { ReadyResponse } from './LobbyMessages/Responses/ReadyResponse.ts'
 import type { GameStartedResponse } from './LobbyMessages/Responses/GameStarteResponse.ts'
 import { applyTurnSnapshot } from '../turnSnapshot.ts'
-
+import lobbyBackground from '../assets/lobby_background.png'
 
 function Lobby() {
   const [playerName, setPlayerName] = useState('')
@@ -264,7 +264,15 @@ function Lobby() {
   const canStart = useMemo(() => players.length >= 1 && players.every((player) => player.ready), [players])
 
   return (
-    <div className="lobby-shell">
+    <div
+      className="lobby-shell"
+      style={{
+        backgroundImage: `linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08)), url(${lobbyBackground})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }}
+    >
       <section className="card card-join">
         <h1>Catan Lobby</h1>
         <p className="subtitle">Create your seat, ready up, and start when everyone is ready.</p>

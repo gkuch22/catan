@@ -79,6 +79,110 @@
   border-radius: 8px;
 }
 
+.game-layout__connection-chip {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(95, 50, 28, 0.2);
+  border-radius: 999px;
+  background: rgba(255, 251, 241, 0.95);
+  box-shadow: 0 8px 20px rgba(17, 24, 39, 0.12);
+  color: #5d3b1a;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.game-layout__connection-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #1f9d56;
+  box-shadow: 0 0 0 3px rgba(31, 157, 86, 0.18);
+}
+
+.game-layout__connection-dot--offline {
+  background: #c75a3b;
+  box-shadow: 0 0 0 3px rgba(199, 90, 59, 0.2);
+}
+
+.game-layout__connection-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.game-layout__connection-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 220px;
+  padding: 12px;
+  border: 1px solid rgba(95, 50, 28, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 252, 245, 0.98);
+  box-shadow: 0 12px 24px rgba(17, 24, 39, 0.16);
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+
+.game-layout__connection-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #2f2213;
+}
+
+.game-layout__connection-host-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-layout__connection-host {
+  flex: 1;
+  margin: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid rgba(95, 50, 28, 0.12);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #5d3b1a;
+  background: #fffdf8;
+  word-break: break-all;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.game-layout__connection-copy {
+  border: 0;
+  border-radius: 8px;
+  background: #e8d4a8;
+  color: #5d3b1a;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.game-layout__connection-qr {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(95, 50, 28, 0.12);
+}
+
 .game-layout__floating-controls {
   grid-column: 1 / -1;
   min-width: 0;
@@ -208,6 +312,12 @@
     align-items: center;
     gap: 6px;
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .game-layout__connection-chip {
+    top: 8px;
+    right: 8px;
+    padding: 7px 9px;
   }
 
   .game-layout__mobile-tabs {

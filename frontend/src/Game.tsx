@@ -1,4 +1,5 @@
-import {useState} from "react";
+import {useEffect, useState} from "react";
+import { QRCodeSVG } from "qrcode.react";
 import Board from "./board/Board.tsx";
 import ControlPanel from "./control_pannel/controll_panel.tsx";
 import {useStompClient} from "./hooks.ts";
@@ -16,6 +17,61 @@ type MobilePanel = "bank" | "scoreboard" | "logs" | null;
 export default function Game() {
   const client = useStompClient();
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>(null);
+  const [shareUrl, setShareUrl] = useState("");
+  const [shareHost, setShareHost] = useState("");
+  const [isConnectionOpen, setIsConnectionOpen] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState("");
+  const connected = Boolean(client);
+
+  useEffect(() => {
+    const fallbackUrl = typeof window !== "undefined" ? window.location.href : "";
+    const fallbackHost = typeof window !== "undefined" ? window.location.host : "";
+
+    setShareUrl(fallbackUrl);
+    setShareHost(fallbackHost);
+
+    const loadShareInfo = async () => {
+      try {
+        const response = await fetch("/api/lobby/share");
+        if (!response.ok) {
+          throw new Error("Failed to load lobby share info");
+        }
+
+        const data = await response.json() as { host?: string; url?: string };
+        if (data.url) {
+          setShareUrl(data.url);
+
+          try {
+            const parsedUrl = new URL(data.url);
+            const port = parsedUrl.port;
+            setShareHost(port ? `${parsedUrl.hostname}:${port}` : parsedUrl.hostname);
+          } catch {
+            setShareHost(data.host ?? data.url.replace(/^https?:\/\//, ""));
+          }
+        }
+      } catch (error) {
+        console.error("Unable to load lobby share info", error);
+      }
+    };
+
+    void loadShareInfo();
+  }, []);
+
+  const handleCopyHost = async () => {
+    if (!shareHost) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareHost);
+      setCopyFeedback("Copied");
+      window.setTimeout(() => setCopyFeedback(""), 1400);
+    } catch (error) {
+      console.error("Unable to copy host info", error);
+      setCopyFeedback("Copy failed");
+      window.setTimeout(() => setCopyFeedback(""), 1400);
+    }
+  };
 
   const toggleMobilePanel = (panel: MobilePanel) => {
     setMobilePanel((current) => (current === panel ? null : panel));
@@ -40,6 +96,34 @@ export default function Game() {
         </aside>
 
         <main className="game-layout__board" aria-label="Catan board">
+          <button
+            type="button"
+            className="game-layout__connection-chip"
+            aria-label={`Connection status ${connected ? "connected" : "connecting"}`}
+            aria-expanded={isConnectionOpen}
+            onClick={() => setIsConnectionOpen((current) => !current)}
+          >
+            <span className={`game-layout__connection-dot${connected ? "" : " game-layout__connection-dot--offline"}`} />
+            <span className="game-layout__connection-label">{connected ? "Online" : "Connecting"}</span>
+            {isConnectionOpen && (
+              <div className="game-layout__connection-popover" onClick={(event) => event.stopPropagation()}>
+                <p className="game-layout__connection-title">{connected ? "Connected" : "Connecting"}</p>
+                <div className="game-layout__connection-host-row">
+                  <div className="game-layout__connection-host" onClick={handleCopyHost}>
+                    {shareHost || "Waiting for host info"}
+                  </div>
+                  <button type="button" className="game-layout__connection-copy" onClick={handleCopyHost}>
+                    {copyFeedback || "Copy"}
+                  </button>
+                </div>
+                {shareUrl && (
+                  <div className="game-layout__connection-qr">
+                    <QRCodeSVG value={shareUrl} size={120} level="M" includeMargin />
+                  </div>
+                )}
+              </div>
+            )}
+          </button>
           <Board client={client} />
         </main>
 

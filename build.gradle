@@ -80,6 +80,29 @@ launch4j {
 
 createExe.dependsOn bootJar
 
+task packageLinux(type: Exec) {
+    dependsOn bootJar
+    group = 'distribution'
+    description = 'Package the application for Linux using jpackage'
+    def outputDir = file("${buildDir}/installer/linux")
+
+    doFirst {
+        if (outputDir.exists()) {
+            delete outputDir
+        }
+        outputDir.mkdirs()
+    }
+
+    commandLine 'jpackage',
+        '--type', 'app-image',
+        '--name', 'Catan',
+        '--input', "${buildDir}/libs",
+        '--main-jar', 'catan.jar',
+        '--main-class', 'org.springframework.boot.loader.launch.JarLauncher',
+        '--dest', outputDir.absolutePath,
+        '--app-version', version
+}
+
 tasks.named('test') {
     useJUnitPlatform()
     testLogging {
