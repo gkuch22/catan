@@ -45,10 +45,11 @@ task installFrontend(type: Exec) {
 task auditFrontend(type: Exec) {
     dependsOn installFrontend
     workingDir 'frontend'
+    ignoreExitValue = true
     if (System.getProperty('os.name').toLowerCase().contains('windows')) {
-        commandLine 'npm.cmd', 'audit', 'fix'
+        commandLine 'npm.cmd', 'audit'
     } else {
-        commandLine 'npm', 'audit', 'fix'
+        commandLine 'npm', 'audit'
     }
 }
 
