@@ -139,7 +139,7 @@ function FinishPage() {
           ? 'Could not send the exit message.'
           : exitStatus === 'sent'
             ? 'Server close requested.'
-          : `Server closes automatically in ${secondsRemaining}s.`}
+          : `Server closes automatically in ${secondsRemaining}s`}
       </p>
     </div>
   )
@@ -147,11 +147,12 @@ function FinishPage() {
   if (status !== 'ready') {
     return (
       <main className="finish-page">
-        <section className="finish-page__header">
-          <p className="finish-page__eyebrow">{status === 'error' ? 'Scoreboard unavailable' : 'Loading final scores'}</p>
-          <h1>{status === 'error' ? 'Game Finished' : 'Final Scoreboard'}</h1>
-          <p className="finish-page__score">{status === 'error' ? errorMessage : 'Collecting player stats...'}</p>
-          {finishActions}
+        {finishActions}
+        <section className="finish-page__hero finish-page__hero--plain">
+          <p className="finish-page__eyebrow">{status === 'error' ? 'Scoreboard unavailable' : 'Final scoreboard'}</p>
+          <h1>{status === 'error' ? 'Game Finished' : 'Counting Points'}</h1>
+          <p className="finish-page__note">{status === 'error' ? errorMessage : 'Collecting player stats...'}</p>
+          {status !== 'error' && <span className="finish-page__spinner" />}
         </section>
       </main>
     )
@@ -160,11 +161,11 @@ function FinishPage() {
   if (!winner) {
     return (
       <main className="finish-page">
-        <section className="finish-page__header">
+        {finishActions}
+        <section className="finish-page__hero finish-page__hero--plain">
           <p className="finish-page__eyebrow">Game Finished</p>
           <h1>No Scores</h1>
-          <p className="finish-page__score">The final scoreboard is empty.</p>
-          {finishActions}
+          <p className="finish-page__note">The final scoreboard is empty.</p>
         </section>
       </main>
     )
@@ -172,38 +173,105 @@ function FinishPage() {
 
   return (
     <main className="finish-page">
-      <section className="finish-page__header">
-        <div className={`finish-page__winner-token ${getPlayerColorClass(winner)}`} />
+      {finishActions}
+
+      <section className={`finish-page__hero ${getPlayerColorClass(winner)}`}>
+        <div className="finish-page__winner-token">
+          <TrophyIcon />
+        </div>
         <p className="finish-page__eyebrow">{localPlayerWon ? 'You won' : 'Winner'}</p>
         <h1>{winner.name}</h1>
-        <p className="finish-page__score">{winner.totalPoints} points</p>
-        {finishActions}
+        <p className="finish-page__score">
+          <strong>{winner.totalPoints}</strong>
+          <span>points</span>
+        </p>
       </section>
 
       <section className="finish-page__scoreboard" aria-label="Final scoreboard">
         {players.map((player, index) => (
           <article
             key={player.id}
-            className={`finish-page__row ${player.id === winner.id ? 'finish-page__row--winner' : ''}`}
+            style={{ animationDelay: `${120 + index * 90}ms` }}
+            className={[
+              'finish-page__row',
+              getPlayerColorClass(player),
+              player.id === winner.id ? 'finish-page__row--winner' : '',
+            ].join(' ')}
           >
-            <div className="finish-page__rank">{index + 1}</div>
-            <div className={`finish-page__color ${getPlayerColorClass(player)}`} />
+            <div className={`finish-page__rank ${getRankClass(index)}`}>{index + 1}</div>
+            <div className="finish-page__color">{player.name.trim().charAt(0) || '?'}</div>
             <div className="finish-page__player">
               <div className="finish-page__name">{player.name}</div>
               <div className="finish-page__badges">
-                {player.hasLongestRoad && <span>Longest Road</span>}
-                {player.hasLargestArmy && <span>Largest Army</span>}
+                {player.hasLongestRoad && (
+                  <span className="finish-page__badge">
+                    <RoadIcon />
+                    Longest Road
+                  </span>
+                )}
+                {player.hasLargestArmy && (
+                  <span className="finish-page__badge">
+                    <ArmyIcon />
+                    Largest Army
+                  </span>
+                )}
               </div>
             </div>
             <div className="finish-page__points">
+              <span>{player.visiblePoints} visible + {player.victoryPoints} hidden</span>
               <strong>{player.totalPoints}</strong>
-              <span>{player.visiblePoints} visible + {player.victoryPoints} victory points</span>
             </div>
           </article>
         ))}
       </section>
     </main>
   )
+}
+
+function TrophyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M18 4h2.2c.5 0 .8.4.8.8v1.4c0 2.5-1.8 4.6-4.2 5.1a5.3 5.3 0 0 1-3.3 2.5v2.7h2.3c.6 0 1 .4 1 1V19h1.7c.5 0 .9.4.9.9s-.4.9-.9.9H5.5a.9.9 0 0 1 0-1.8h1.7v-1.5c0-.6.4-1 1-1h2.3v-2.7a5.3 5.3 0 0 1-3.3-2.5C4.8 10.8 3 8.7 3 6.2V4.8c0-.4.3-.8.8-.8H6V3c0-.6.4-1 1-1h10c.6 0 1 .4 1 1v1ZM6 6H4.8v.2c0 1.4.9 2.6 2.1 3.1A9.6 9.6 0 0 1 6 6Zm12 0a9.6 9.6 0 0 1-.9 3.3 3.4 3.4 0 0 0 2.1-3.1V6H18Z"
+      />
+    </svg>
+  )
+}
+
+function RoadIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M9.2 3h5.6l3.6 18h-4.1l-.5-3.4h-3.6L9.7 21H5.6L9.2 3Zm2 4.6-.5 3.2h2.6l-.5-3.2h-1.6Zm-.9 5.6-.5 3h4.4l-.5-3h-3.4Z"
+      />
+    </svg>
+  )
+}
+
+function ArmyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M12 2.2 20 5v6.3c0 4.7-3.2 9-8 10.5-4.8-1.5-8-5.8-8-10.5V5l8-2.8Zm0 3.4L7 7.3v4c0 3.3 2 6.4 5 7.7 3-1.3 5-4.4 5-7.7v-4l-5-1.7Z"
+      />
+    </svg>
+  )
+}
+
+function getRankClass(index: number): string {
+  if (index === 0) {
+    return 'finish-page__rank--gold'
+  }
+  if (index === 1) {
+    return 'finish-page__rank--silver'
+  }
+  if (index === 2) {
+    return 'finish-page__rank--bronze'
+  }
+  return ''
 }
 
 function normalizePlayerStats(stats: PlayerStat[]): PlayerStat[] {

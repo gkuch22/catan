@@ -183,7 +183,7 @@
 .join-form button,
 .players-head button,
 .share-copy .copy-button,
-.players-foot .lobby-exit-button {
+.lobby-shell .lobby-exit-button {
   color: #fff6e4;
   border-color: rgba(104, 52, 16, 0.5);
   background: linear-gradient(180deg, #e08a3c 0%, #a75c18 100%);
@@ -335,16 +335,17 @@
   border-radius: 4px;
 }
 
-.players-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-  padding-top: 16px;
+.players-head button {
+  min-width: 148px;
 }
 
-.players-head button,
-.lobby-exit-button {
-  min-width: 148px;
+.lobby-shell .lobby-exit-button {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 10;
+  min-width: 132px;
+  box-shadow: 0 10px 22px rgba(12, 7, 2, 0.32);
 }
 
 .card-players {

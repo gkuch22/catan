@@ -263,6 +263,15 @@ function Lobby() {
         backgroundRepeat: 'no-repeat',
       }}
     >
+      <button
+        type="button"
+        className="lobby-exit-button"
+        onClick={handleExit}
+        disabled={exitStatus === 'closed'}
+      >
+        {exitStatus === 'closed' ? 'Closed' : 'Exit'}
+      </button>
+
       <section className="card card-join">
         <h1>Catan</h1>
 
@@ -361,17 +370,6 @@ function Lobby() {
             })
           )}
         </ul>
-
-        <div className="players-foot">
-          <button
-            type="button"
-            className="lobby-exit-button"
-            onClick={handleExit}
-            disabled={exitStatus === 'closed'}
-          >
-            {exitStatus === 'closed' ? 'Closed' : 'Exit'}
-          </button>
-        </div>
       </section>
     </div>
   )
