@@ -75,7 +75,7 @@ launch4j {
     outfile = 'Catan.exe'
     bundledJrePath = 'jre'
     jreMinVersion = '21'
-    headerType = 'console'
+    headerType = 'gui'
     icon = "${projectDir}/src/main/resources/catan.ico"
 }
 
