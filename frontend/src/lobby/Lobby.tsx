@@ -12,6 +12,7 @@ import type { LeaveResponse } from './LobbyMessages/Responses/LeaveResponse.ts'
 import type { ReadyResponse } from './LobbyMessages/Responses/ReadyResponse.ts'
 import type { GameStartedResponse } from './LobbyMessages/Responses/GameStarteResponse.ts'
 import { applyTurnSnapshot } from '../turnSnapshot.ts'
+import { copyTextToClipboard } from '../clipboard.ts'
 import lobbyBackground from '../assets/lobby_background.png'
 
 function Lobby() {
@@ -36,38 +37,6 @@ function Lobby() {
 
   const [shareUrl, setShareUrl] = useState('')
   const [shareHost, setShareHost] = useState('')
-
-  const copyTextToClipboard = async (text: string) => {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return
-    }
-
-    const textarea = document.createElement('textarea')
-    textarea.value = text
-    textarea.setAttribute('readonly', '')
-    textarea.style.position = 'fixed'
-    textarea.style.top = '0'
-    textarea.style.left = '0'
-    textarea.style.width = '1px'
-    textarea.style.height = '1px'
-    textarea.style.padding = '0'
-    textarea.style.border = 'none'
-    textarea.style.outline = 'none'
-    textarea.style.boxShadow = 'none'
-    textarea.style.background = 'transparent'
-
-    document.body.appendChild(textarea)
-    textarea.select()
-    textarea.setSelectionRange(0, text.length)
-
-    const copied = document.execCommand('copy')
-    document.body.removeChild(textarea)
-
-    if (!copied) {
-      throw new Error('copy command failed')
-    }
-  }
 
   const handleCopyShareAddress = async () => {
     if (!shareHost) {

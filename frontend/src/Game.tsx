@@ -11,6 +11,7 @@ import BankPanel from "./bank-panel/BankPanel.tsx";
 import BuildingBankPanel from "./building_bank_panel/buildingbank.tsx";
 import {BankIcon, LogsIcon, ScoreboardIcon} from "./mobile-panel-icons.tsx";
 import * as GameConfig from "./control_pannel/GameConfig.ts";
+import { copyTextToClipboard } from "./clipboard.ts";
 import "./Game.css";
 
 type MobilePanel = "bank" | "scoreboard" | "logs" | null;
@@ -65,7 +66,7 @@ export default function Game() {
     }
 
     try {
-      await navigator.clipboard.writeText(shareHost);
+      await copyTextToClipboard(shareHost);
       setCopyFeedback("Copied");
       window.setTimeout(() => setCopyFeedback(""), 1400);
     } catch (error) {
