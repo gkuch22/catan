@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import { QRCodeSVG } from "qrcode.react";
 import Board from "./board/Board.tsx";
 import ControlPanel from "./control_pannel/controll_panel.tsx";
@@ -11,6 +11,7 @@ import BankPanel from "./bank-panel/BankPanel.tsx";
 import BuildingBankPanel from "./building_bank_panel/buildingbank.tsx";
 import {BankIcon, LogsIcon, ScoreboardIcon} from "./mobile-panel-icons.tsx";
 import * as GameConfig from "./control_pannel/GameConfig.ts";
+import { copyTextToClipboard } from "./clipboard.ts";
 import "./Game.css";
 
 type MobilePanel = "bank" | "scoreboard" | "logs" | null;
@@ -23,6 +24,7 @@ export default function Game() {
   const [isConnectionOpen, setIsConnectionOpen] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState("");
   const [exitStatus, setExitStatus] = useState<"idle" | "closed" | "error">("idle");
+  const connectionChipRef = useRef<HTMLDivElement | null>(null);
   const connected = Boolean(client);
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function Game() {
     }
 
     try {
-      await navigator.clipboard.writeText(shareHost);
+      await copyTextToClipboard(shareHost);
       setCopyFeedback("Copied");
       window.setTimeout(() => setCopyFeedback(""), 1400);
     } catch (error) {
@@ -92,6 +94,22 @@ export default function Game() {
   const itemClass = (panel: MobilePanel) =>
     `game-layout__right-item${mobilePanel === panel ? " game-layout__right-item--active" : ""}`;
 
+  useEffect(() => {
+    if (!isConnectionOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const chip = connectionChipRef.current;
+      if (chip && !chip.contains(event.target as Node)) {
+        setIsConnectionOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isConnectionOpen]);
+
   const tabClass = (panel: MobilePanel) =>
     `game-layout__tab-button${mobilePanel === panel ? " game-layout__tab-button--active" : ""}`;
 
@@ -109,6 +127,7 @@ export default function Game() {
 
         <main className="game-layout__board" aria-label="Catan board">
           <div
+            ref={connectionChipRef}
             role="button"
             tabIndex={0}
             className="game-layout__connection-chip"

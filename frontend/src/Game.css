@@ -162,6 +162,10 @@
 }
 
 .game-layout__connection-copy {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: 8px;
   background: #e8d4a8;
