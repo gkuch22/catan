@@ -37,6 +37,7 @@ function Lobby() {
 
   const [shareUrl, setShareUrl] = useState('')
   const [shareHost, setShareHost] = useState('')
+  const [copyFeedback, setCopyFeedback] = useState('')
 
   const handleCopyShareAddress = async () => {
     if (!shareHost) {
@@ -45,11 +46,13 @@ function Lobby() {
 
     try {
       await copyTextToClipboard(shareHost)
-      setStatusMessage('Lobby address copied to clipboard')
+      setCopyFeedback('Copied')
     } catch (error) {
       console.error('Unable to copy lobby address', error)
-      setStatusMessage('Unable to copy address; please select and copy manually')
+      setCopyFeedback('Copy failed')
     }
+
+    window.setTimeout(() => setCopyFeedback(''), 1400)
   }
 
   useEffect(() => {
@@ -192,7 +195,8 @@ function Lobby() {
   }, [])
 
   const handleJoin = () => {
-    const name = playerName.trim()
+    const trimmed = playerName.trim()
+    const name = trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
 
     // DOTO: add simple front side validation checks for player name
     if (name.length === 0) {
@@ -243,6 +247,12 @@ function Lobby() {
 
   const canStart = useMemo(() => players.length >= 1 && players.every((player) => player.ready), [players])
 
+  const connectionPill = (
+    <p className={`conn ${connected ? 'ok' : 'bad'}`}>
+      {connected ? 'Online' : 'Offline'} - {statusMessage}
+    </p>
+  )
+
   return (
     <div
       className="lobby-shell"
@@ -254,11 +264,7 @@ function Lobby() {
       }}
     >
       <section className="card card-join">
-        <h1>Catan Lobby</h1>
-        <p className="subtitle">Create your seat, ready up, and start when everyone is ready.</p>
-        <p className={`conn ${connected ? 'ok' : 'bad'}`}>
-          {connected ? 'Online' : 'Offline'} - {statusMessage}
-        </p>
+        <h1>Catan</h1>
 
         {!currentPlayer ? (
           <form className="join-form"
@@ -266,11 +272,17 @@ function Lobby() {
             e.preventDefault();
             handleJoin();
           }}>
-            <label htmlFor="name">Player name</label>
+            <div className="form-head">
+              <label htmlFor="name">Player name</label>
+              {connectionPill}
+            </div>
             <input
               id="name"
               value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value
+                setPlayerName(value.charAt(0).toUpperCase() + value.slice(1))
+              }}
               placeholder="Type your nickname"
               autoComplete="off"
               maxLength={24}
@@ -281,6 +293,9 @@ function Lobby() {
           </form>
         ) : (
           <div className="joined">
+            <div className="form-head form-head--solo">
+              {connectionPill}
+            </div>
             <p>
               Welcome, <strong>{currentPlayer?.name}</strong>
             </p>
@@ -297,23 +312,12 @@ function Lobby() {
               <div className="share-host-row">
                 <p className="share-host">{shareHost}</p>
                 <button type="button" className="copy-button" onClick={handleCopyShareAddress}>
-                  Copy
+                  {copyFeedback || 'Copy'}
                 </button>
               </div>
-              <p className="share-hint">Scan the QR code or open the address on the same network.</p>
             </div>
-            <div className="share-qr-actions">
-              <div className="qr-wrapper">
-                <QRCodeSVG value={shareUrl} size={180} level="M" includeMargin />
-              </div>
-              <button
-                type="button"
-                className="lobby-exit-button"
-                onClick={handleExit}
-                disabled={exitStatus === 'closed'}
-              >
-                {exitStatus === 'closed' ? 'Closed' : 'Exit'}
-              </button>
+            <div className="qr-wrapper">
+              <QRCodeSVG value={shareUrl} size={148} level="M" fgColor="#3d2a13" bgColor="#fffefb" includeMargin />
             </div>
           </div>
         )}
@@ -335,9 +339,12 @@ function Lobby() {
               const isCurrent = player.id === currentPlayer?.id
               return (
                 <li key={player.id} className="player-row">
-                  <div>
-                    <p className="name">{player.name}</p>
-                    {isCurrent && <span className="you">You</span>}
+                  <div className="player-identity">
+                    <span className="player-avatar">{player.name.trim().charAt(0) || '?'}</span>
+                    <div>
+                      <p className="name">{player.name}</p>
+                      {isCurrent && <span className="you">You</span>}
+                    </div>
                   </div>
 
                   <label>
@@ -354,6 +361,17 @@ function Lobby() {
             })
           )}
         </ul>
+
+        <div className="players-foot">
+          <button
+            type="button"
+            className="lobby-exit-button"
+            onClick={handleExit}
+            disabled={exitStatus === 'closed'}
+          >
+            {exitStatus === 'closed' ? 'Closed' : 'Exit'}
+          </button>
+        </div>
       </section>
     </div>
   )
