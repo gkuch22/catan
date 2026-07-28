@@ -53,7 +53,7 @@ task auditFrontend(type: Exec) {
 }
 
 task buildFrontend(type: Exec) {
-    dependsOn auditFrontend
+    dependsOn installFrontend
     workingDir 'frontend'
     if (System.getProperty('os.name').toLowerCase().contains('windows')) {
         commandLine 'npm.cmd', 'run', 'build'
