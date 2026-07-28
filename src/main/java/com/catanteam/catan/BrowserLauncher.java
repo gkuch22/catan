@@ -1,5 +1,6 @@
 package com.catanteam.catan;
 
+import com.catanteam.catan.service.NetworkInfoService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -10,10 +11,16 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class BrowserLauncher {
 
+  private final NetworkInfoService networkInfoService;
+
+  public BrowserLauncher(NetworkInfoService networkInfoService) {
+    this.networkInfoService = networkInfoService;
+  }
+
   @EventListener(ApplicationReadyEvent.class)
   public void openBrowser() {
     try {
-      String url = "http://localhost:8080";
+      String url = networkInfoService.getLobbyShareInfo().getUrl();
       String os = System.getProperty("os.name").toLowerCase();
 
       if (os.contains("win")) {
