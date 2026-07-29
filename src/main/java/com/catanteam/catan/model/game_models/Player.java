@@ -52,9 +52,14 @@ public class Player {
 
   private final Map<DevCard, List<OwnedDevCard>> devCardInventory = emptyDevCardInventory();
 
+  private static final int STARTING_DEV_CARD_COUNT = 3;
+
   private void initializeDevCards() {
     for (DevCard devCard : DevCard.values()) {
-      giveDevCard(devCard, 3);
+      giveDevCard(devCard, STARTING_DEV_CARD_COUNT);
+      if (devCard == DevCard.VICTORY_POINT) {
+        this.victoryPoints.addAndGet(STARTING_DEV_CARD_COUNT);
+      }
     }
   }
 

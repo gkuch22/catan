@@ -22,8 +22,9 @@ class VictoryPointHandlerTest {
 
     GameContext ctx = new GameContext(gameState, null, null, null, null);
 
+    int pointsBefore = player.getVictoryPoints();
     new VictoryPointHandler().handleDev(ctx);
 
-    assertEquals(1, player.getVictoryPoints());
+    assertEquals(pointsBefore + 1, player.getVictoryPoints());
   }
 }
