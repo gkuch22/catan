@@ -4,6 +4,12 @@ LAN-first multiplayer Catan web application built with Spring Boot, React, TypeS
 
 Project's goal is to make Catan playable by several people on the same local network without depending on a stable internet connection. One player's computer runs the game server, and the other players join from a browser using the shared local address or QR code.
 
+![Catan lobby](docs/images/lobby.png)
+
+![Catan game page](docs/images/game_page.png)
+
+![Catan finish page](docs/images/finish.png)
+
 ## Features
 
 - Local-network multiplayer: host a game from one machine and let nearby players join from laptops, phones, or tablets.
@@ -114,17 +120,6 @@ Open the Vite URL, usually:
 ```text
 http://localhost:5173
 ```
-
-### Docker Compose
-
-```bash
-docker compose up --build
-```
-
-Services:
-
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:8080`
 
 ## Build
 
