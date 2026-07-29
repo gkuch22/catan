@@ -53,7 +53,7 @@ public class LobbyController {
         // this.gameState = gameState;
     }
 
-    @GetMapping({"/lobby", "/Lobby"})
+    @GetMapping("/lobby")
     public String lobby(){
         GameStage stage = gameService.getGameStage();
         if(stage == GameStage.GAME){

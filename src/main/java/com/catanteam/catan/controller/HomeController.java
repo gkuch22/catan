@@ -26,7 +26,7 @@ public class HomeController {
             return "redirect:/finish";
         }
 
-        return "redirect:/Lobby";
+        return "redirect:/lobby";
     }
 
     @GetMapping(value = {

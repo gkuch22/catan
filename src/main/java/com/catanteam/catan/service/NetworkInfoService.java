@@ -28,7 +28,7 @@ public class NetworkInfoService {
 
     public LobbyShareInfo getLobbyShareInfo() {
         String host = resolveHost().orElse("localhost");
-        String url = "http://" + host + ":" + serverPort + "/Lobby";
+        String url = "http://" + host + ":" + serverPort + "/lobby";
         return new LobbyShareInfo(host, url);
     }
 

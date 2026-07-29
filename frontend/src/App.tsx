@@ -21,14 +21,14 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/Lobby" replace />} />
-        <Route path="/Lobby" element={<Lobby />} />
+        <Route path="/" element={<Navigate to="/lobby" replace />} />
+        <Route path="/lobby" element={<Lobby />} />
         <Route path="/game" element={<Game />} />
         <Route path="/board" element={<BoardRoute />} />
         <Route path="/game/control" element={<ControlPanel />} />
         <Route path="/game/devcards" element={<DevPanel client={client} />} />
         <Route path="/finish" element={ <FinishPage /> } />
-        <Route path="*" element={<Navigate to="/Lobby" replace />} />
+        <Route path="*" element={<Navigate to="/lobby" replace />} />
       </Routes>
     </BrowserRouter>
   )
