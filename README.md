@@ -1,5 +1,7 @@
 # Catan
 
+https://gkuch22.github.io/catan/
+
 LAN-first multiplayer Catan web application built with Spring Boot, React, TypeScript, and WebSocket/STOMP.
 
 Project's goal is to make Catan playable by several people on the same local network without depending on a stable internet connection. One player's computer runs the game server, and the other players join from a browser using the shared local address or QR code.
