@@ -134,7 +134,7 @@
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #8f5f2c;
+  color: #b3631c;
 }
 
 .join-form input {
@@ -167,32 +167,18 @@
   justify-content: center;
   height: 42px;
   padding: 0 18px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: linear-gradient(180deg, #fffdf6 0%, #f1e3c9 100%);
+  border: 1px solid rgba(104, 52, 16, 0.5);
+  border-radius: 8px;
+  background: #b3631c;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: #fff6e4;
+  text-shadow: 0 1px 0 rgba(96, 46, 10, 0.45);
   cursor: pointer;
   box-shadow: 0 4px 10px rgba(16, 24, 32, 0.16);
   transition: transform 180ms ease, filter 180ms ease, box-shadow 180ms ease;
-}
-
-.join-form button,
-.players-head button,
-.share-copy .copy-button,
-.lobby-shell .lobby-exit-button {
-  color: #fff6e4;
-  border-color: rgba(104, 52, 16, 0.5);
-  background: linear-gradient(180deg, #e08a3c 0%, #a75c18 100%);
-  text-shadow: 0 1px 0 rgba(96, 46, 10, 0.45);
-}
-
-.lobby-shell .ghost {
-  color: #6b4a24;
-  background: linear-gradient(180deg, rgba(255, 253, 248, 0.92), rgba(237, 226, 205, 0.92));
 }
 
 .lobby-shell button:hover:not(:disabled) {
@@ -537,5 +523,12 @@
 
   .players-head button {
     width: 100%;
+  }
+
+  .lobby-shell .lobby-exit-button {
+    position: static;
+    order: 1;
+    width: 100%;
+    box-shadow: 0 4px 10px rgba(16, 24, 32, 0.16);
   }
 }

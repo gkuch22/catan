@@ -175,8 +175,8 @@
   height: 42px;
   padding: 0 18px;
   border: 1px solid rgba(104, 52, 16, 0.5);
-  border-radius: 10px;
-  background: linear-gradient(180deg, #e08a3c 0%, #a75c18 100%);
+  border-radius: 8px;
+  background: #b3631c;
   color: #fff6e4;
   font: inherit;
   font-size: 11px;
@@ -333,6 +333,10 @@
 
 .finish-page__player {
   min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .finish-page__name {
@@ -345,15 +349,14 @@
 
 .finish-page__badges {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 5px;
 }
 
 .finish-page__badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
   border: 1px solid rgba(176, 124, 22, 0.35);
@@ -363,11 +366,6 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.finish-page__badge svg {
-  width: 12px;
-  height: 12px;
 }
 
 .finish-page__points {
@@ -493,13 +491,15 @@
     font-size: 0.9rem;
   }
 
+  .finish-page__player {
+    gap: 6px;
+  }
+
   .finish-page__badges {
     gap: 4px;
-    margin-top: 4px;
   }
 
   .finish-page__badge {
-    gap: 4px;
     padding: 2px 6px;
     font-size: 9px;
     letter-spacing: 0.04em;
